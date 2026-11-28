@@ -250,6 +250,39 @@ func (ix *Index) Count() int { return int(ix.m.Documents.Count) }
  */
 func (ix *Index) Chunks() int { return len(ix.m.Chunks) }
 
+/** Listed returns how many distinct files the manifest names besides itself
+ * (word chunks, document ranges and field filters) and their total size in
+ * bytes, as the manifest lists them. A client uses it to say what a download
+ * will cost before it fetches anything.
+ *
+ * Returns:
+ *   files (int)  — distinct files named
+ *   bytes (int64) — their sizes added up
+ *
+ * Example:
+ *   n, size := ix.Listed()
+ */
+func (ix *Index) Listed() (files int, bytes int64) {
+	seen := map[string]bool{}
+	add := func(f fileRef) {
+		if !seen[f.Digest] {
+			seen[f.Digest] = true
+			files++
+			bytes += f.Size
+		}
+	}
+	for _, c := range ix.m.Chunks {
+		add(c.File)
+	}
+	for _, r := range ix.m.Documents.Ranges {
+		add(r.File)
+	}
+	for _, f := range ix.m.Filters {
+		add(f.File)
+	}
+	return files, bytes
+}
+
 /** Generation returns the build generation recorded in the manifest.
  *
  * Returns:

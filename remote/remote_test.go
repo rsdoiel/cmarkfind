@@ -53,12 +53,13 @@ type server struct {
 	*httptest.Server
 	mu   sync.Mutex
 	reqs []string
+	dir  string
 	over func(w http.ResponseWriter, r *http.Request, rel string) bool
 }
 
 func serve(t *testing.T, dir string) *server {
 	t.Helper()
-	s := &server{}
+	s := &server{dir: dir}
 	files := http.StripPrefix("/cmarkfind/", http.FileServer(http.Dir(dir)))
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
@@ -73,6 +74,8 @@ func serve(t *testing.T, dir string) *server {
 	t.Cleanup(s.Close)
 	return s
 }
+
+func (s *server) dirOf() string { return s.dir }
 
 func (s *server) manifest() string { return s.URL + "/cmarkfind/manifest.json" }
 

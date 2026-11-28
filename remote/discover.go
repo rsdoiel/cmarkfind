@@ -44,6 +44,14 @@ type Found struct {
 	Pages      int
 	Built      string
 	SiteRoot   string
+	// Files is how many files the index has besides its manifest (the files the
+	// manifest names, and a page-text file for each page); Bytes is the size of the files
+	// the manifest names, so at least what a download fetches (the page-text files'
+	// sizes are not listed anywhere); ManifestBytes is the manifest's own size. All are
+	// known from the manifest alone, with no further request.
+	Files         int
+	Bytes         int64
+	ManifestBytes int64
 
 	offersSearch bool // cmarkfind.json has a "search" string: said in the message when no index is published
 }
@@ -96,6 +104,41 @@ func IsManifestAddress(addr string) bool {
 	return err == nil && path.Base(u.Path) == "manifest.json"
 }
 
+/** OpenIndex opens the index published at a manifest address, reading the
+ * manifest alone: no other file is fetched until a search needs it, and every
+ * file is checked against the manifest as it is read. It is the one way a client
+ * opens a published index; Discover uses it. Nothing is stored.
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels the requests the index makes, now and at each search
+ *   opts (fetch.Options)  — the fetcher's options; SameOrigin is always on
+ *   manifestURL (string)  — an http or https address ending in /manifest.json
+ *
+ * Returns:
+ *   *index.Index — the index, to search
+ *   error        — index.ErrData for an address that is not a manifest, a manifest that is wrong or needs a feature this program lacks, or a redirect to another origin; index.IsMissing when there is no manifest; a wrapped fetch.ErrUnavailable when the server cannot be reached
+ *
+ * Example:
+ *   ix, err := remote.OpenIndex(ctx, fetch.Options{}, "https://example.org/cmarkfind/manifest.json")
+ */
+func OpenIndex(ctx context.Context, opts fetch.Options, manifestURL string) (*index.Index, error) {
+	ix, _, err := open(ctx, opts, manifestURL)
+	return ix, err
+}
+
+// open is OpenIndex that also returns the source, which knows the manifest's size.
+func open(ctx context.Context, opts fetch.Options, manifestURL string) (*index.Index, *Source, error) {
+	src, err := NewSource(ctx, opts, manifestURL)
+	if err != nil {
+		return nil, nil, err
+	}
+	ix, err := index.OpenSource(src)
+	if err != nil {
+		return nil, nil, err
+	}
+	return ix, src, nil
+}
+
 /** Discover finds the manifest of the index a site publishes and reads it (the
  * manifest alone: no other file is fetched, nothing is stored).
  *
@@ -139,11 +182,7 @@ func Discover(ctx context.Context, opts fetch.Options, addr string) (*Found, err
 			manifest, found.Via = root+DefaultManifestPath, "default"
 		}
 	}
-	src, err := NewSource(ctx, opts, manifest)
-	if err != nil {
-		return nil, err
-	}
-	ix, err := index.OpenSource(src)
+	ix, src, err := open(ctx, opts, manifest)
 	if err != nil {
 		if index.IsMissing(err) {
 			if found.Via == "default" {
@@ -157,6 +196,9 @@ func Discover(ctx context.Context, opts fetch.Options, addr string) (*Found, err
 		return nil, err
 	}
 	found.Manifest, found.Generation, found.Pages, found.Built = manifest, ix.Generation(), ix.Count(), ix.Built()
+	listed, bytes := ix.Listed()
+	found.Files, found.Bytes = listed+ix.Count(), bytes // a page-text file for each page, and the sizes the manifest lists
+	found.ManifestBytes = src.ManifestBytes()
 	return &found, nil
 }
 

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/rsdoiel/cmarkfind/index"
 )
 
 /** Hit is one search result.
@@ -99,6 +101,28 @@ type SearchOptions struct {
 
 	Offset  int  // hits to skip before the Limit hits returned (a query search); 0 starts at the best
 	NoBuild bool // never build an index on the way: a set that needs one is left out (ErrNeedsBuild when it is the one named)
+
+	// Extra are index sets that are not stored in the corpus, opened by the caller (a site's
+	// published index): searched with the stored sets in one ranking, as a reference set would
+	// be, and never written. A name that is already a stored set is ignored.
+	Extra []ExtraSet
+}
+
+/** ExtraSet is an index the caller opened, searched with the stored sets and
+ * never stored: nothing is written for it, not the corpus file, not the index
+ * folder, not meta.
+ *
+ * Fields:
+ *   Name  (string)       — what it is known by: the site key a stored set would have, so hits, curation by address and facets read the same
+ *   Index (*index.Index) — the opened index; nil is ignored
+ *
+ * Example:
+ *   ix, err := remote.OpenIndex(ctx, fetch.Options{}, "https://example.org/cmarkfind/manifest.json")
+ *   r, err := db.SearchWith(ctx, "otter", corpus.SearchOptions{Extra: []corpus.ExtraSet{{Name: "https://example.org/.well-known/toc.opml", Index: ix}}})
+ */
+type ExtraSet struct {
+	Name  string
+	Index *index.Index
 }
 
 const hitColumns = `p.address, p.title, p.site, p.tier, EXISTS(SELECT 1 FROM pins k WHERE k.address = p.address)`
@@ -159,10 +183,11 @@ func (d *DB) SearchWith(ctx context.Context, query string, opts SearchOptions) (
 	if err != nil {
 		return nil, err
 	}
-	sites, err := d.setsToSearch(ctx, opts.Set)
+	sites, extras, err := d.setsAndExtras(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
+	opts.Extra = extras
 	res := &Results{}
 	in, inArgs := inList(sites)
 	if err := d.sql.QueryRowContext(ctx, `SELECT count(*) FROM pages WHERE gone_at = '' AND site IN `+in, inArgs...).Scan(&res.Searched); err != nil {
@@ -172,6 +197,9 @@ func (d *DB) SearchWith(ctx context.Context, query string, opts SearchOptions) (
 		return nil, err
 	} else {
 		res.Searched += n
+	}
+	for _, e := range extras {
+		res.Searched += e.Index.Count()
 	}
 	if res.Pending, err = d.pending(ctx); err != nil {
 		return nil, err
@@ -204,6 +232,46 @@ func (d *DB) SearchWith(ctx context.Context, query string, opts SearchOptions) (
 	}
 	res.Hits = hits
 	return res, nil
+}
+
+// setsAndExtras says which stored sets and which extra sets a search reads. An
+// extra set with no index, one named twice, or one named like a stored set is
+// dropped (the stored one wins). Set names one set: a stored one alone, or an
+// extra one alone; a name that is neither is ErrNoSet.
+func (d *DB) setsAndExtras(ctx context.Context, opts SearchOptions) ([]string, []ExtraSet, error) {
+	stored, err := d.Sets(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	have := map[string]bool{}
+	for _, s := range stored {
+		have[s.Name] = true
+	}
+	var extras []ExtraSet
+	seen := map[string]bool{}
+	for _, e := range opts.Extra {
+		if e.Index == nil || have[e.Name] || seen[e.Name] {
+			continue
+		}
+		seen[e.Name] = true
+		extras = append(extras, e)
+	}
+	if opts.Set != "" && !have[opts.Set] {
+		for _, e := range extras {
+			if e.Name == opts.Set {
+				return nil, []ExtraSet{e}, nil
+			}
+		}
+		return nil, nil, fmt.Errorf("%w: %s", ErrNoSet, opts.Set)
+	}
+	sites, err := d.setsToSearch(ctx, opts.Set)
+	if err != nil {
+		return nil, nil, err
+	}
+	if opts.Set != "" {
+		extras = nil // a stored set named alone
+	}
+	return sites, extras, nil
 }
 
 func (d *DB) run(ctx context.Context, q string, args []any) ([]Hit, error) {

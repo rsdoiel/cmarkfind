@@ -300,6 +300,20 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 	fieldSet := map[string]bool{}
 	var fields, dateFields []string
 	dateSeen := map[string]bool{}
+	addFields := func(ix *index.Index) {
+		for _, f := range ix.DateFields() {
+			if !dateSeen[f] {
+				dateSeen[f] = true
+				dateFields = append(dateFields, f)
+			}
+		}
+		for _, f := range ix.QueryFields() {
+			if !fieldSet[f] {
+				fieldSet[f] = true
+				fields = append(fields, f)
+			}
+		}
+	}
 	for _, site := range sites {
 		ix, err := d.currentSetOpt(ctx, site, opts.NoBuild)
 		if aggregate && index.IsAnalyzerError(err) {
@@ -317,18 +331,12 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 			return nil, 0, nil, err
 		}
 		sets = append(sets, opened{site, sources[site], ix})
-		for _, f := range ix.DateFields() {
-			if !dateSeen[f] {
-				dateSeen[f] = true
-				dateFields = append(dateFields, f)
-			}
-		}
-		for _, f := range ix.QueryFields() {
-			if !fieldSet[f] {
-				fieldSet[f] = true
-				fields = append(fields, f)
-			}
-		}
+		addFields(ix)
+	}
+	// extra sets: opened by the caller, searched like a reference set, never stored
+	for _, e := range opts.Extra {
+		sets = append(sets, opened{e.Name, "reference", e.Index})
+		addFields(e.Index)
 	}
 	if len(sets) == 0 && firstFail != nil {
 		return nil, 0, nil, firstFail

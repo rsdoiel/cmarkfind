@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing/fstest"
 	"time"
 
@@ -52,6 +53,8 @@ type Source struct {
 	ctx  context.Context
 	f    *fetch.Fetcher
 	base *url.URL // the folder of the manifest, with a trailing slash
+
+	manifestBytes atomic.Int64 // the size of manifest.json once it has been read
 }
 
 /** NewSource makes a Source for the index whose manifest is at manifestURL.
@@ -107,8 +110,21 @@ func (s *Source) Open(name string) (fs.File, error) {
 	case res.Status < 200 || res.Status > 299:
 		return nil, fmt.Errorf("%w: %s answered HTTP %d", fetch.ErrUnavailable, href, res.Status)
 	}
+	if name == "manifest.json" {
+		s.manifestBytes.Store(int64(len(res.Body)))
+	}
 	return &file{name: name, r: bytes.NewReader(res.Body), size: int64(len(res.Body))}, nil
 }
+
+/** ManifestBytes is the size of manifest.json as it was read, 0 before it has been.
+ *
+ * Returns:
+ *   int64 — bytes
+ *
+ * Example:
+ *   n := src.ManifestBytes()
+ */
+func (s *Source) ManifestBytes() int64 { return s.manifestBytes.Load() }
 
 // classify makes a fetch error one the index package's classes recognise: a
 // body too large or a cross-origin redirect is wrong data, whatever the
