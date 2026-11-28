@@ -3,6 +3,7 @@ package corpus
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/rsdoiel/cmarkfind/index"
@@ -231,6 +232,70 @@ func (d *DB) SearchWith(ctx context.Context, query string, opts SearchOptions) (
 		}
 	}
 	res.Hits = hits
+	return res, nil
+}
+
+/** SearchIndex searches one opened index with no corpus at all, such as a site's
+ * published index for a reader who has no corpus. It gives the hits an extra set
+ * gives when it is searched alone (same order, titles, snippets and tier), with
+ * no facets and no curation, and opens and writes nothing.
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels the search
+ *   ix (*index.Index)     — the opened index
+ *   name (string)         — what the hits' Site says
+ *   query (string)        — what to look for; empty finds nothing
+ *   opts (SearchOptions)  — Limit (0 means 20) and Offset
+ *
+ * Returns:
+ *   *Results — the hits, Total every match, Searched the index's pages
+ *   error    — a nil index; an error reading the index
+ *
+ * Example:
+ *   ix, _ := remote.OpenIndex(ctx, fetch.Options{}, "https://example.org/cmarkfind/manifest.json")
+ *   r, err := corpus.SearchIndex(ctx, ix, "https://example.org/.well-known/toc.opml", "otter", corpus.SearchOptions{})
+ */
+func SearchIndex(ctx context.Context, ix *index.Index, name, query string, opts SearchOptions) (*Results, error) {
+	if ix == nil {
+		return nil, fmt.Errorf("%w: no index to search", ErrNoSet)
+	}
+	res := &Results{Searched: ix.Count()}
+	if strings.TrimSpace(query) == "" {
+		return res, nil
+	}
+	limit := opts.Limit
+	if limit <= 0 {
+		limit = 20
+	}
+	node, err := index.ParseQueryFields(query, ix.QueryFields(), ix.DateFields())
+	if err != nil || node == nil {
+		return res, nil // a query that does not parse finds nothing, as in a search of a corpus
+	}
+	found, err := ix.Search(node, 0)
+	if err != nil {
+		return nil, err
+	}
+	score := func(h index.Hit) float64 { return float64(int64(h.Score*100+0.5)) / 100 }
+	sort.SliceStable(found, func(i, j int) bool {
+		if a, b := score(found[i]), score(found[j]); a != b {
+			return a > b
+		}
+		return found[i].Address < found[j].Address
+	})
+	res.Total = len(found)
+	from := min(max(opts.Offset, 0), len(found))
+	found = found[from:min(from+limit, len(found))]
+	for _, h := range found {
+		snip, anchor, err := snippet(ix, node, h.Doc)
+		if err != nil {
+			return nil, err
+		}
+		title := ""
+		if fr, err := ix.Fragment(h.Doc); err == nil {
+			title = fr.Title
+		}
+		res.Hits = append(res.Hits, Hit{Address: h.Address, Title: title, Site: name, Tier: "reference", Snippet: snip, Anchor: anchor})
+	}
 	return res, nil
 }
 
