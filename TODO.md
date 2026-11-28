@@ -11,6 +11,10 @@
 
 - [x] The partitioned static index is the search engine (Phase 4 done 2026-11-27). Still to explore: a site publishing its own index for cmarkfind and cmarkbrowser to read (Phase 5 index sets).
 
+## Someday, Maybe
+
+- [ ] A web GUI to configure and manage a cmarkfind instance (sets, fill, curation, server settings).
+
 ## Modernization (2026-11-16)
 
 To match the workspace standard (knowledge and opml are the models; Go 1.27.3 across repositories). Do one repository at a time; run the tests and `make -n release` after each step.
