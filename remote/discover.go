@@ -44,6 +44,8 @@ type Found struct {
 	Pages      int
 	Built      string
 	SiteRoot   string
+
+	offersSearch bool // cmarkfind.json has a "search" string: said in the message when no index is published
 }
 
 /** SiteRoot returns the folder of a site address: the address with any query
@@ -126,10 +128,11 @@ func Discover(ctx context.Context, opts fetch.Options, addr string) (*Found, err
 			return nil, err
 		}
 		found.SiteRoot = root
-		pointed, err := readPointer(ctx, opts, root)
+		pointed, offersSearch, err := readPointer(ctx, opts, root)
 		if err != nil {
 			return nil, err
 		}
+		found.offersSearch = offersSearch
 		if pointed != "" {
 			manifest, found.Via = pointed, "cmarkfind.json"
 		} else {
@@ -144,6 +147,9 @@ func Discover(ctx context.Context, opts fetch.Options, addr string) (*Found, err
 	if err != nil {
 		if index.IsMissing(err) {
 			if found.Via == "default" {
+				if found.offersSearch {
+					return nil, fmt.Errorf("%w at %s: the site offers a search service but no published index (%s names no index, and nothing is at %s)", ErrNoIndex, found.SiteRoot, PointerPath, DefaultManifestPath)
+				}
 				return nil, fmt.Errorf("%w at %s (no %s, and nothing at %s)", ErrNoIndex, found.SiteRoot, PointerPath, DefaultManifestPath)
 			}
 			return nil, fmt.Errorf("%w: %s is not there (named by %s)", ErrNoIndex, manifest, found.Via)
@@ -154,69 +160,79 @@ func Discover(ctx context.Context, opts fetch.Options, addr string) (*Found, err
 	return &found, nil
 }
 
-// readPointer reads root's cmarkfind.json: "" when there is none (a 404), the
-// manifest address it names otherwise.
-func readPointer(ctx context.Context, opts fetch.Options, root string) (string, error) {
+// readPointer reads root's cmarkfind.json: "" when there is none (a 404) or it
+// names no manifest (a good file with no "index"), the manifest address it
+// names otherwise. offersSearch is true when the file has a "search" string.
+func readPointer(ctx context.Context, opts fetch.Options, root string) (pointed string, offersSearch bool, err error) {
 	opts.SameOrigin, opts.MaxBody = true, maxPointerSize
 	href := root + PointerPath
 	res, err := fetch.New(opts).Get(ctx, href, "application/json")
 	if err != nil {
-		return "", classify(err)
+		return "", false, classify(err)
 	}
 	switch {
 	case res.Status == 404 || res.Status == 410:
-		return "", nil
+		return "", false, nil
 	case res.Status < 200 || res.Status > 299:
-		return "", fmt.Errorf("%w: %s answered HTTP %d", fetch.ErrUnavailable, href, res.Status)
+		return "", false, fmt.Errorf("%w: %s answered HTTP %d", fetch.ErrUnavailable, href, res.Status)
 	}
-	ref, err := pointerIndex(res.Body)
+	ref, search, err := pointerIndex(res.Body)
 	if err != nil {
-		return "", fmt.Errorf("%w (%s)", err, href)
+		return "", false, fmt.Errorf("%w (%s)", err, href)
+	}
+	if ref == "" {
+		return "", search, nil // a good file that names no manifest, as if it were absent
 	}
 	base, _ := url.Parse(href)
-	return resolvePointer(base, ref)
+	pointed, err = resolvePointer(base, ref)
+	return pointed, search, err
 }
 
-// pointerIndex reads the "index" string of a cmarkfind.json: an object with no
-// repeated key, whose other keys are ignored.
-func pointerIndex(b []byte) (string, error) {
+// pointerIndex reads a cmarkfind.json: an object with no repeated key, whose
+// other keys are ignored. ref is its "index" string, "" when the key is absent
+// (a site that publishes search only, or neither); an "index" that is present
+// but not a non-empty string is bad data. search is true when "search" is a
+// non-empty string.
+func pointerIndex(b []byte) (ref string, search bool, err error) {
+	bad := func(why string) (string, bool, error) {
+		return "", false, fmt.Errorf("%w: cmarkfind.json %s", index.ErrData, why)
+	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
-		return "", fmt.Errorf("%w: cmarkfind.json is not a JSON object", index.ErrData)
+		return bad("is not a JSON object")
 	}
 	seen := map[string]bool{}
-	ref, have := "", false
 	for dec.More() {
 		t, err := dec.Token()
 		key, ok := t.(string)
 		if err != nil || !ok {
-			return "", fmt.Errorf("%w: cmarkfind.json is not valid JSON", index.ErrData)
+			return bad("is not valid JSON")
 		}
 		if seen[key] {
-			return "", fmt.Errorf("%w: cmarkfind.json repeats the key %q", index.ErrData, key)
+			return bad(fmt.Sprintf("repeats the key %q", key))
 		}
 		seen[key] = true
 		var raw json.RawMessage
 		if err := dec.Decode(&raw); err != nil {
-			return "", fmt.Errorf("%w: cmarkfind.json is not valid JSON", index.ErrData)
+			return bad("is not valid JSON")
 		}
-		if key == "index" {
-			if err := json.Unmarshal(raw, &ref); err != nil {
-				return "", fmt.Errorf("%w: cmarkfind.json: index is not a string", index.ErrData)
+		switch key {
+		case "index":
+			if err := json.Unmarshal(raw, &ref); err != nil || ref == "" {
+				return bad("has an \"index\" that is not a non-empty string")
 			}
-			have = true
+		case "search":
+			var v string
+			search = json.Unmarshal(raw, &v) == nil && strings.TrimSpace(v) != ""
 		}
 	}
 	if _, err := dec.Token(); err != nil { // the closing brace
-		return "", fmt.Errorf("%w: cmarkfind.json is not valid JSON", index.ErrData)
+		return bad("is not valid JSON")
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		return "", fmt.Errorf("%w: cmarkfind.json has more than one value", index.ErrData)
+		return bad("has more than one value")
 	}
-	if !have || ref == "" {
-		return "", fmt.Errorf("%w: cmarkfind.json has no \"index\"", index.ErrData)
-	}
-	return ref, nil
+	return ref, search, nil
 }
 
 // resolvePointer makes the manifest address a pointer names: a same-origin

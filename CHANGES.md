@@ -3,6 +3,7 @@
 
 ## Unreleased
 
+- `/.well-known/cmarkfind.json` without an `"index"` is a good file that names no manifest, and `indexer discover` and `indexer add` treat it as if it were absent (they try `/cmarkfind/manifest.json`, then report that the site publishes no index: exit 1, and 66 for `add`), instead of exit 65. A site may publish `"index"`, a `"search"` key naming its search service's OpenSearch description, or both; discover never follows `"search"`, and says in its message when a site offers one but no index. An `"index"` that is present but empty or not a string is still exit 65.
 - `fill -site-url ADDRESS` (folders): store every page under the address the site is published at (scheme, host and path prefix), whatever its outline lists. Without it, pages a relative outline link resolves to are stored under `http://site.local/` and `fill` warns on standard error.
 - `verbs [-json]` lists the verbs with a line each; `-json` adds each verb's options (and `indexer`'s subverbs), read from the verbs themselves. New help topics `verbs` and `completion`.
 - `completion bash|powershell` writes a tab-completion script for the verbs, `indexer`'s subverbs, each verb's options, the help topics and file names. `-install` writes it where the shell loads it (`$XDG_DATA_HOME/bash-completion/completions/cmarkfind` and a line in `~/.bashrc`, or beside the PowerShell profile) and never overwrites a file it did not write; `-uninstall` removes only what it wrote; `-check` says whether it is set up. The verb list is one table that dispatch, `verbs` and completion share.

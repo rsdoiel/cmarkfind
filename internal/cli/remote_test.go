@@ -174,25 +174,98 @@ func TestDiscoverWithNoIndexAnywhereIsOneAndAFileNamingAMissingManifestIsOneWith
 func TestDiscoverRefusesAHostileCmarkfindJSONWithExit65(t *testing.T) {
 	good := publish(t, buildPublished(t, 1))
 	for name, body := range map[string]string{
-		"another origin":  `{"index": "https://evil.example/cmarkfind/manifest.json"}`,
-		"another port":    `{"index": "` + good.URL + `x/cmarkfind/manifest.json"}`,
-		"not a manifest":  `{"index": "/cmarkfind/secret.txt"}`,
-		"a path climbing": `{"index": "/cmarkfind/../manifest.json"}`,
-		"not a string":    `{"index": 7}`,
-		"no index":        `{"x": 1}`,
-		"duplicate keys":  `{"index": "/cmarkfind/manifest.json", "index": "/cmarkfind/manifest.json"}`,
-		"not JSON":        `index = /cmarkfind/manifest.json`,
-		"an array":        `["/cmarkfind/manifest.json"]`,
-		"over 64 KiB":     `{"index": "/cmarkfind/manifest.json", "pad": "` + strings.Repeat("x", 70<<10) + `"}`,
-		"a query":         `{"index": "/cmarkfind/manifest.json?x=1"}`,
-		"a fragment":      `{"index": "/cmarkfind/manifest.json#x"}`,
-		"a control char":  `{"index": "/cmarkfind/manifest.json\u0000"}`,
+		"another origin":                    `{"index": "https://evil.example/cmarkfind/manifest.json"}`,
+		"another port":                      `{"index": "` + good.URL + `x/cmarkfind/manifest.json"}`,
+		"not a manifest":                    `{"index": "/cmarkfind/secret.txt"}`,
+		"a path climbing":                   `{"index": "/cmarkfind/../manifest.json"}`,
+		"not a string":                      `{"index": 7}`,
+		"an empty index":                    `{"index": ""}`,
+		"index and a bad search, bad index": `{"index": 7, "search": "/o.xml"}`,
+		"duplicate keys":                    `{"index": "/cmarkfind/manifest.json", "index": "/cmarkfind/manifest.json"}`,
+		"not JSON":                          `index = /cmarkfind/manifest.json`,
+		"an array":                          `["/cmarkfind/manifest.json"]`,
+		"over 64 KiB":                       `{"index": "/cmarkfind/manifest.json", "pad": "` + strings.Repeat("x", 70<<10) + `"}`,
+		"a query":                           `{"index": "/cmarkfind/manifest.json?x=1"}`,
+		"a fragment":                        `{"index": "/cmarkfind/manifest.json#x"}`,
+		"a control char":                    `{"index": "/cmarkfind/manifest.json\u0000"}`,
 	} {
 		s := publish(t, buildPublished(t, 1))
 		s.put("/.well-known/cmarkfind.json", body)
 		if r := do(t, "-db", newDB(t), "indexer", "discover", s.root()); r.code != 65 {
 			t.Errorf("%s: exit %d, want 65: %+v", name, r.code, r)
 		}
+	}
+}
+
+// cmarkfind DR-0019 item 4 (amended 2026-11-28): a cmarkfind.json with no index
+// names no manifest and is a good file. A site may publish a search service
+// only, an index only, or both.
+func TestDiscoverAFileWithOnlySearchIsGoodAndFallsBackToTheDefaultPath(t *testing.T) {
+	s := publish(t, buildPublished(t, 3)) // an index at the default path
+	s.put("/.well-known/cmarkfind.json", `{"search": "/opensearch.xml"}`)
+	r := do(t, "-db", newDB(t), "indexer", "discover", "-json", s.root())
+	if r.code != 0 || parseJSON(t, r.out)["manifest"] != s.URL+"/cmarkfind/manifest.json" {
+		t.Fatalf("a file with only search should leave the default path in use: %+v", r)
+	}
+}
+
+func TestDiscoverAFileWithOnlySearchAndNoIndexIsOneAndSaysTheSiteOffersSearch(t *testing.T) {
+	s := publish(t, "") // nothing published
+	s.put("/.well-known/cmarkfind.json", `{"search": "https://search.example/opensearch.xml"}`)
+	r := do(t, "-db", newDB(t), "indexer", "discover", s.root())
+	if r.code != 1 {
+		t.Fatalf("exit %d, want 1 (no published index), not 65: %+v", r.code, r)
+	}
+	if !strings.Contains(r.errOut, "search service") || !strings.Contains(r.errOut, "no published index") {
+		t.Errorf("the message should say the site offers a search service but no index: %q", r.errOut)
+	}
+	// and it did not follow search: the search address is never requested
+	for _, p := range s.requests() {
+		if strings.Contains(p, "opensearch") {
+			t.Errorf("discover followed the search key: %s", p)
+		}
+	}
+}
+
+func TestDiscoverAValidObjectWithNeitherKeyIsAsIfTheFileWereAbsent(t *testing.T) {
+	for _, body := range []string{`{}`, `{"x": 1}`, `{"search": 7}`, `{"search": ""}`, `{"search": ["/o.xml"]}`} {
+		with := publish(t, buildPublished(t, 5))
+		with.put("/.well-known/cmarkfind.json", body)
+		r := do(t, "-db", newDB(t), "indexer", "discover", "-json", with.root())
+		if r.code != 0 || parseJSON(t, r.out)["manifest"] != with.URL+"/cmarkfind/manifest.json" {
+			t.Errorf("%s with an index at the default path: %+v", body, r)
+		}
+		none := publish(t, "")
+		none.put("/.well-known/cmarkfind.json", body)
+		r = do(t, "-db", newDB(t), "indexer", "discover", none.root())
+		if r.code != 1 || strings.Contains(r.errOut, "search service") {
+			t.Errorf("%s with nothing published: want exit 1 and no search message: %+v", body, r)
+		}
+	}
+}
+
+func TestDiscoverIndexAndSearchTogetherFollowTheIndex(t *testing.T) {
+	s := publish(t, buildPublished(t, 2))
+	s.indexPath = "/search-index/"
+	s.put("/.well-known/cmarkfind.json", `{"index": "/search-index/manifest.json", "search": "/opensearch.xml"}`)
+	r := do(t, "-db", newDB(t), "indexer", "discover", "-json", s.root())
+	if r.code != 0 || parseJSON(t, r.out)["manifest"] != s.URL+"/search-index/manifest.json" {
+		t.Fatalf("%+v", r)
+	}
+	// a search of the wrong type beside a good index is still a good file
+	s2 := publish(t, buildPublished(t, 2))
+	s2.put("/.well-known/cmarkfind.json", `{"index": "/cmarkfind/manifest.json", "search": 7}`)
+	if r := do(t, "-db", newDB(t), "indexer", "discover", s2.root()); r.code != 0 {
+		t.Errorf("a wrongly typed search made the file bad: %+v", r)
+	}
+}
+
+func TestIndexerAddOfASiteThatOnlyOffersSearchIsNothingPublishedNotBadData(t *testing.T) {
+	s := publish(t, "")
+	s.put("/.well-known/cmarkfind.json", `{"search": "/opensearch.xml"}`)
+	r := do(t, "-db", newDB(t), "indexer", "add", s.root())
+	if r.code != 66 {
+		t.Errorf("exit %d, want 66 (nothing published): %+v", r.code, r)
 	}
 }
 
