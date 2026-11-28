@@ -2,8 +2,8 @@
 title: cmarkfind-unpin
 section: 7
 header: user manual
-footer: version 0.0.1 a159457
-date: 2026-11-26
+footer: version 0.0.2 c5bf129
+date: 2026-11-28
 author: R. S. Doiel
 ---
 

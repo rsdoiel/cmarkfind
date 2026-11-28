@@ -1,8 +1,9 @@
 
 # Change log
 
-## Unreleased
+## v0.0.2, 2026-11-28
 
+- markdownweb is v0.0.7 (it was v0.0.5).
 - `corpus.SearchIndex` searches one opened index with no corpus (a site's published index, for a reader who has none): the hits an extra set gives when searched alone, with no facets or curation, opening and writing nothing.
 - `corpus.SearchOptions.Extra` (`corpus.ExtraSet`): index sets that are not stored, opened by the caller (a site's published index), searched with the stored sets in one ranking exactly as a reference set would be, and never written. A name already stored is ignored, a name given twice is searched once, one that cannot be read is left out with a warning (the error when it is named alone), `Set` may name one, and `Results.Searched` counts its pages. `remote.OpenIndex` is the one way to open a published index; `remote.Found` gains `Files`, `Bytes` (at least what a download fetches) and `ManifestBytes`; `index.Index.Listed` gives the files a manifest names and their sizes.
 - `/.well-known/cmarkfind.json` without an `"index"` is a good file that names no manifest, and `indexer discover` and `indexer add` treat it as if it were absent (they try `/cmarkfind/manifest.json`, then report that the site publishes no index: exit 1, and 66 for `add`), instead of exit 65. A site may publish `"index"`, a `"search"` key naming its search service's OpenSearch description, or both; discover never follows `"search"`, and says in its message when a site offers one but no index. An `"index"` that is present but empty or not a string is still exit 65.

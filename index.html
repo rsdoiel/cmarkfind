@@ -41,7 +41,12 @@ like any site. <code>exclude</code> keeps an address prefix out of the
 corpus; <code>forget</code> deletes a site’s pages. <code>pin</code>
 puts a page first among the matches and <code>tag</code> gives it your
 own words; <code>search -pinned</code> and <code>search -tag</code> find
-them again. <code>cmarkfind -help</code> is the manual;
+them again. A site can publish its own index
+(<code>indexer discover SITE</code> finds it,
+<code>indexer add SITE</code> keeps a mirror that searches offline,
+<code>indexer add -reference SITE</code> keeps only the manifest), and
+<code>cmarkfind server</code> offers the corpus as a search service on
+this machine. <code>cmarkfind -help</code> is the manual;
 <code>cmarkfind help index</code> lists the topics (one for each verb,
 and the query syntax, the corpus and the exit codes);
 <code>cmarkfind help TOPIC</code> shows one.</p>

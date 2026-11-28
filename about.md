@@ -10,7 +10,7 @@ authors:
 
 
 repository_code: https://github.com/rsdoiel/cmarkfind
-version: 0.0.1
+version: 0.0.2
 license_url: https://www.gnu.org/licenses/agpl-3.0.txt
 
 programming_language:
@@ -23,18 +23,20 @@ keywords:
   - front matter
   - Markdown Web
 
-date_released: 2026-11-26
+date_released: 2026-11-28
 ---
 
 About this software
 ===================
 
-## cmarkfind 0.0.1
+## cmarkfind 0.0.2
 
-- first release: a corpus of Markdown pages in one SQLite3 FTS5 file (pure Go, no cgo), searched locally with bm25 ranking
-- fill reads a site's toc.opml from a folder or over the web, politely (pause per host, robots.txt, conditional requests), in resumable batches (-batch, -every, -until-done)
-- verbs: fill, search, stats, forget, exclude, unexclude, help (help index lists nine topics, each a section 7 man page); -json everywhere; exit codes per the workspace convention
-- the next cmarkbrowser release searches and fills the same corpus (S, F, -find)
+- Search reads a partitioned index (BM25 ranking, phrases, field and date queries, Unicode and CJK aware) and no longer SQLite FTS5; the corpus schema is now 7 and older files are upgraded in place, so a cmarkbrowser from before this release exits 65 on the file: move to this cmarkfind first
+- every site or folder is an index set with its own index; search merges them, search-set reads one, set list, show, ignore, unignore and fields manage them; fill -name reads a folder of notes as a collection
+- published indexes: indexer discover, add (a mirror, or -reference for the manifest only) and refresh read a site's own index from /.well-known/cmarkfind.json or /cmarkfind/; server is a search service for this machine only (Markdown, HTML or JSON)
+- front matter is kept and searchable (author:doiel, date ranges), facets are opt-in, and pin, unpin, tag and untag curate results
+- fill -site-url, verbs, completion; Go callers get corpus.SearchIndex, SearchOptions.Extra and remote.OpenIndex
+- markdownweb v0.0.7
 
 ## Authors
 
@@ -61,7 +63,7 @@ cmarkfind is a personal search engine for the Markdown web. It keeps pages read 
 ## Software Requirements
 
 - Go >= 1.27.4
-- github.com/rsdoiel/markdownweb >= 0.0.5
+- github.com/rsdoiel/markdownweb >= 0.0.7
 - github.com/glebarez/go-sqlite >= 1.23.0
 
 
