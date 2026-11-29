@@ -2,7 +2,7 @@
 title: cmarkfind
 section: 1
 header: user manual
-footer: version 0.0.2 c5bf129
+footer: version 0.0.2 4d63f75
 date: 2026-11-28
 author: R. S. Doiel
 ---
