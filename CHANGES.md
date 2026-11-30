@@ -4,6 +4,7 @@
 ## Unreleased
 
 - Dates in RFC 822 / RFC 1123 form (`Wed, 25 Nov 2026 16:17:38 GMT`, the weekday and the time optional, a four-digit year) are read as dates in front matter and in queries, as the day written with the time and zone dropped, the same rule as the ISO forms. antennaApp writes `pubDate` and `dateModified` this way; they were warned about and left without a value.
+- `server`: `/sets` and `/stats` no longer repair the corpus file's sets table when it is out of step with the pages; they list the sets from the table and the pages together and write nothing (`corpus.DB.SetsReadOnly`). `Sets` is unchanged.
 
 ## v0.0.2, 2026-11-28
 

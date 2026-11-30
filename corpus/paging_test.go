@@ -185,3 +185,38 @@ func TestNoBuildLeavesOutASetThatNeedsAnIndexAndNeverWritesOne(t *testing.T) {
 		t.Errorf("the normal search did not build it: %v", err)
 	}
 }
+
+func TestSetsReadOnlyListsWhatSetsWouldAndWritesNothing(t *testing.T) {
+	db, _ := open(t)
+	ctx := context.Background()
+	fill(t, db, hostFolder(t, "a.example", manyPages(5, "tomatoes")))
+	want, err := db.Sets(ctx)
+	if err != nil || len(want) != 1 {
+		t.Fatalf("Sets: %v, %d sets", err, len(want))
+	}
+	// put the sets table out of step with the pages, both ways
+	if _, err := db.sql.ExecContext(ctx, `DELETE FROM sets`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.sql.ExecContext(ctx, `INSERT INTO sets(site, source, added_at) VALUES ('gone.example', 'local', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.SetsReadOnly(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Name != want[0].Name || got[0].Pages != want[0].Pages || got[0].Source != "local" {
+		t.Errorf("SetsReadOnly = %+v, want the one set %+v", got, want[0])
+	}
+	var names []string
+	rows, _ := db.sql.QueryContext(ctx, `SELECT site FROM sets`)
+	for rows.Next() {
+		var s string
+		rows.Scan(&s)
+		names = append(names, s)
+	}
+	rows.Close()
+	if len(names) != 1 || names[0] != "gone.example" {
+		t.Errorf("sets table after SetsReadOnly = %v, want it untouched (only gone.example)", names)
+	}
+}

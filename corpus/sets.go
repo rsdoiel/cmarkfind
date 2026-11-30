@@ -143,11 +143,43 @@ func (d *DB) Sets(ctx context.Context) ([]SetInfo, error) {
 	if err := d.ensureSets(ctx); err != nil {
 		return nil, err
 	}
+	return d.listSets(ctx, false)
+}
+
+/** SetsReadOnly lists the index sets as Sets does and writes nothing: a site
+ * with pages but no set row is listed as a local set, and a local set row with
+ * no pages is left out, where Sets would repair the table first. The search
+ * service uses it so that it never changes the corpus file.
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels the query
+ *
+ * Returns:
+ *   []SetInfo — every set; empty for a corpus with no pages
+ *   error     — from the database
+ *
+ * Example:
+ *   sets, err := db.SetsReadOnly(ctx)
+ */
+func (d *DB) SetsReadOnly(ctx context.Context) ([]SetInfo, error) {
+	return d.listSets(ctx, true)
+}
+
+// listSets is the body of Sets and SetsReadOnly. With readOnly it reads the
+// sets table and the pages together instead of trusting the table.
+func (d *DB) listSets(ctx context.Context, readOnly bool) ([]SetInfo, error) {
+	from := `sets s`
+	if readOnly {
+		from = `(SELECT site, source, ignored, fields_version, fields FROM sets
+  WHERE source <> 'local' OR site IN (SELECT DISTINCT site FROM pages)
+  UNION ALL
+  SELECT DISTINCT site, 'local', 0, 0, '' FROM pages WHERE site <> '' AND site NOT IN (SELECT site FROM sets)) s`
+	}
 	rows, err := d.sql.QueryContext(ctx, `
 SELECT s.site, s.source, s.ignored, s.fields_version, s.fields,
        (SELECT count(*) FROM pages p WHERE p.site = s.site AND p.gone_at = ''),
        coalesce((SELECT root FROM collections c WHERE c.name = s.site), '')
-FROM sets s ORDER BY s.site`)
+FROM `+from+` ORDER BY s.site`)
 	if err != nil {
 		return nil, classify(err)
 	}

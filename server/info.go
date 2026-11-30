@@ -75,7 +75,7 @@ func (s *Server) version(w http.ResponseWriter, r *http.Request, f format) {
 // ---- /sets -------------------------------------------------------------------------------------------
 
 func (s *Server) sets(w http.ResponseWriter, r *http.Request, f format) {
-	list, err := s.db.Sets(r.Context())
+	list, err := s.db.SetsReadOnly(r.Context())
 	if err != nil {
 		s.logf("internal error: %v", err)
 		fail(w, http.StatusInternalServerError, "internal error")
@@ -137,7 +137,7 @@ func (s *Server) settingValue(name string) any {
 }
 
 func (s *Server) stats(w http.ResponseWriter, r *http.Request, f format) {
-	list, err := s.db.Sets(r.Context())
+	list, err := s.db.SetsReadOnly(r.Context())
 	if err != nil {
 		s.logf("internal error: %v", err)
 		fail(w, http.StatusInternalServerError, "internal error")
