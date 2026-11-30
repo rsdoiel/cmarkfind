@@ -5,7 +5,7 @@
 
 - [ ] cmarkfind should be able to leverage the cmarkbrowser's history and book files. 
 - [ ] cmarkfind should be able to leverage knowledges bases configured in cmarkfind
-- [ ] cmarkfind should use the verb, subverb DSL style we've established wth knowledge build's TUI providing both the scriptable actions but also a TUI to use it directly in a terminal.
+- [ ] cmarkfind should use the verb, subverb DSL style we've established wth knowledge build's TUI providing both the scriptable actions but also a TUI to use it directly in a terminal. (The verb/subverb DSL exists; the TUI is GitHub issue #2.)
 - [ ] If I am exploring something using cmarkfind, I should be able to add it to a designated knowledge base.
 - [ ] The server should give HTML results the HTML links. When a client asks for `text/html` (the `.html` suffix, or an `Accept` that chooses HTML), each hit should link to the equivalent `.html` page and not the `.md` address, so one cmarkfind service answers the Markdown Web and the HTML Web for the sites built with antennaApp (it writes both `x.md` and `x.html`). Markdown and JSON keep the stored address. Needs a short record first (the rule: BonBon's `.md`/`.html` and `index`/folder pairing, markdownweb's `toc.Mirror.Translate` is the opposite direction; a fixed rule or a setting; what `index.md` becomes; keep `#fragment`; leave `collection://` and non-`.md` addresses; whether JSON offers both; a missing twin is a broken link). See the Phase 8 hand-off.
 
@@ -28,7 +28,7 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 - [x] website.mak, page.tmpl, add-col-scope.lua, website.ps1: take knowledge's. Done 2026-11-26, from knowledge: PAGE_ORDER lists README, INSTALL, the two INSTALL_NOTES and about; toc.bash and css/site.css added; the dead User Manual nav link dropped (there is no user manual yet).
 
 - [x] PROGRAMS = cmarkfind (2026-11-26, cmarkfind DR-0002 built). makefile_test.go and site_test.go added 2026-11-26 (from opml's; the website is built, with cmarkfind.1.md published from `make build`'s help output).
-- [ ] CLI follow-ups (DR-0002 Open): all built 2026-11-27 (`fill -site-url`, `verbs`, `completion`). Completion of corpus values (pinned addresses, tags, sites) is not done.
+- [x] CLI follow-ups (DR-0002 Open): `fill -site-url`, `verbs`, `completion` built 2026-11-27. Open as its own item: completion of corpus values (pinned addresses, tags, sites).
 - [x] Trickle: fill -batch/-every/-until-done built 2026-11-26 (cmarkfind DR-0004, proposed); schema version 3.
 - [x] Curation: forget, exclude, unexclude built 2026-11-26 (cmarkfind DR-0003, proposed).
 - [x] v0.0.1 release review 2026-11-26: go.mod on markdownweb v0.0.5, README/INSTALL/CHANGES.md brought current, codemeta.json 0.0.1. `help index` and nine per-topic section 7 pages added.
@@ -36,8 +36,8 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 
 ## GitHub
 
-- [ ] issue #1 command line completion
-      Since cmarkfind is largely a CLI then I need to be able to generate command line completion for Bash and PowerShell
+- [x] issue #1 command line completion
+      Built 2026-11-27 (`completion` verb, Bash and PowerShell). Remaining: completion of corpus values (pinned addresses, tags, sites).
 - [ ] issue #2 TUI needed
       The cmarkfind cli needs a TUI structured around its command line DSL similar to CL's clasm tool.
 - [ ] issue #3 Indexing remote site issue.
@@ -50,3 +50,5 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
           - RSS feeds
 
       The discovery results should indicate if any of these are available. If they are then a crawl can be kicked off using a specific one. A traditional crawl should be possible too, but that option should be the last resort and probably not integrated into the browsers (unknown time and network costs). 
+- [ ] issue #5 Add support to designate a URL to listen on. This could be done as an optional parametere following `cmarkfind server` and also designated in the cmarkfind's YAML configuration file.
+- [ ] issue #6 If the content indexes is available as HTML then the HTML link should be used when the list is returned as HTML
