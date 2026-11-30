@@ -33,3 +33,20 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 - [x] Curation: forget, exclude, unexclude built 2026-11-26 (cmarkfind DR-0003, proposed).
 - [x] v0.0.1 release review 2026-11-26: go.mod on markdownweb v0.0.5, README/INSTALL/CHANGES.md brought current, codemeta.json 0.0.1. `help index` and nine per-topic section 7 pages added.
 - [ ] Untried: `release.bash`, `publish.bash`, and the `.ps1` scripts; run `release.bash --dry-run` once the tree is committed.
+
+## GitHub
+
+- [ ] issue #1 command line completion
+      Since cmarkfind is largely a CLI then I need to be able to generate command line completion for Bash and PowerShell
+- [ ] issue #2 TUI needed
+      The cmarkfind cli needs a TUI structured around its command line DSL similar to CL's clasm tool.
+- [ ] issue #3 Indexing remote site issue.
+      When I was unable to index https://dave.writersweb.org/scripting/ as a site.  No `./well-known/toc.opml` would found in discovery.
+- [ ] issue #4 Improve discovery results
+      There are several methods of discovering pages to be indexed on the Markdown Web
+
+          - `./well-known/toc.opml` lists page URLs
+          - sitemaps
+          - RSS feeds
+
+      The discovery results should indicate if any of these are available. If they are then a crawl can be kicked off using a specific one. A traditional crawl should be possible too, but that option should be the last resort and probably not integrated into the browsers (unknown time and network costs). 
