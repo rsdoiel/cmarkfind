@@ -39,3 +39,35 @@ func TestParseDayRefusesWhatIsNotADate(t *testing.T) {
 		}
 	}
 }
+
+func TestParseDayReadsTheRFC822AndRFC1123FormsAsWrittenWithoutTheZone(t *testing.T) {
+	for in, want := range map[string]int{
+		"Wed, 25 Nov 2026 16:17:38 GMT":   dayOf(2026, 11, 25), // antennaApp's front matter
+		"Tue, 24 Nov 2026 16:15:31 GMT":   dayOf(2026, 11, 24),
+		"25 Nov 2026 16:17:38 GMT":        dayOf(2026, 11, 25), // the weekday is optional
+		"Wed, 25 Nov 2026 23:30:00 -0800": dayOf(2026, 11, 25), // the date as written, its zone not applied
+		"Wed, 25 Nov 2026 23:30 PST":      dayOf(2026, 11, 25),
+		"Wed, 25 Nov 2026":                dayOf(2026, 11, 25), // no time
+		"5 Jan 2026 01:02:03 +0000":       dayOf(2026, 1, 5),   // a one-digit day
+		"wed, 25 nov 2026 16:17:38 gmt":   dayOf(2026, 11, 25), // case does not matter
+		" Wed, 25 Nov 2026 16:17:38 GMT ": dayOf(2026, 11, 25),
+		"Thu, 29 Feb 2024 12:00:00 GMT":   dayOf(2024, 2, 29), // a leap day
+	} {
+		first, last, ok := ParseDay(in)
+		if !ok || first != want || last != want {
+			t.Errorf("%q: %d %d %v, want %d", in, first, last, ok, want)
+		}
+	}
+}
+
+func TestParseDayRefusesBadRFC822Dates(t *testing.T) {
+	for _, in := range []string{
+		"Wed, 30 Feb 2026 16:17:38 GMT", "Wed, 25 Foo 2026 16:17:38 GMT", "Wed, 32 Nov 2026 16:17:38 GMT",
+		"Wed, 25 Nov 26 16:17:38 GMT", "Wed, 25 Nov 2026 25:00:00 GMT", "Wed, 25 Nov 2026 16:17:38 GMT extra",
+		"Wed 25 Nov 2026", "Wed, 0 Nov 2026", "Wed, 29 Feb 2025 12:00:00 GMT",
+	} {
+		if first, last, ok := ParseDay(in); ok {
+			t.Errorf("%q read as %d %d", in, first, last)
+		}
+	}
+}
