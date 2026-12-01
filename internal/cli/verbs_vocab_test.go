@@ -17,7 +17,7 @@ func TestTheVerbsAreThoseOfDR0021(t *testing.T) {
 		t.Errorf("verbs\n got %s\nwant %s", got, want)
 	}
 	for name, subs := range map[string]string{
-		"indexer": "build delete download reference replace refresh validate ignore unignore fields",
+		"indexer": "build delete download reference replace refresh validate ignore unignore fields robots user-agent",
 	} {
 		v, _ := findVerb(name)
 		if got := strings.Join(v.Subverbs, " "); got != subs {

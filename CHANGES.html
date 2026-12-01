@@ -82,11 +82,12 @@ verbs.</li>
 <code>-user-agent</code>.</strong> A folder’s published address is the
 second argument
 (<code>indexer build FOLDER https://example.org/</code>). Whether a web
-build obeys robots.txt and the User-Agent it sends are settings in the
-corpus file, set and listed with <code>server set robots on|off</code>,
-<code>server set user-agent TEXT</code> and <code>server show</code>
-(defaults: robots on, <code>cmarkfind/VERSION</code>). Outlines are
-followed to the default depth.</li>
+build obeys robots.txt and the User-Agent it sends are settings of the
+indexer, kept in the corpus file:
+<code>indexer robots [on|off|default]</code> and
+<code>indexer user-agent [TEXT|default]</code> set them, or show them
+with no value (defaults: robots on, <code>cmarkfind/VERSION</code>).
+Outlines are followed to the default depth.</li>
 <li><strong><code>-json</code> is global</strong>: it is read before the
 verb, with <code>-db</code>
 (<code>cmarkfind -db FILE -json list</code>), and still after it. No

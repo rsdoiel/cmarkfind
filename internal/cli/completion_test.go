@@ -150,7 +150,7 @@ var completionCases = []struct{ typed, want string }{
 	{"search -", "-limit"},
 	{"search-set -", "-limit"},
 	{"indexer fields -", "-reset"},
-	{"indexer ", "build delete download fields ignore reference refresh replace unignore validate"},
+	{"indexer ", "build delete download fields ignore reference refresh replace robots unignore user-agent validate"},
 	{"indexer b", "build"},
 	{"indexer build -", "-max-pages -name -pause"},
 	{"completion ", "bash check install powershell uninstall"},

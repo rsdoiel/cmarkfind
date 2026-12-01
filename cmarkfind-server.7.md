@@ -102,14 +102,6 @@ css
 info
 : on or off: whether /version, /stats and /sets answer. Default on.
 
-robots
-: on or off: whether a web build (cmarkfind-indexer-build(7)) obeys robots.txt.
-  Default on. It is a setting of the build, kept here with the others.
-
-user-agent
-: The User-Agent a web build sends, 1 to 200 printable characters. Default
-  cmarkfind/VERSION.
-
 title
 : The service's name, 1 to 16 characters of plain printable ASCII (no quote,
   apostrophe, backslash, angle bracket or ampersand, and no space at either end).
@@ -138,7 +130,6 @@ status. See cmarkfind-exit-status(7).
     cmarkfind server set css https://example.org/site.css
     cmarkfind server set info off
     cmarkfind server set title wren-notes
-    cmarkfind server set robots off
     cmarkfind server
     cmarkfind server port 0
 

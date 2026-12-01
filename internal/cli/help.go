@@ -46,8 +46,8 @@ indexer build [OPTIONS] SOURCE | FOLDER SITE-URL
   site is published at, such as https://example.org/ or https://example.org/blog/,
   whatever the outline lists; without it a relative link in the outline is
   stored under http://site.local/ and the build warns. Whether a web build obeys
-  robots.txt and the User-Agent it sends are settings (server set robots,
-  server set user-agent).
+  robots.txt and the User-Agent it sends are settings of the indexer (indexer
+  robots, indexer user-agent).
 
 search [OPTIONS] QUERY...
 : Search every index set that is not ignored and merge the answers. QUERY is words, "phrases", AND, OR, NOT and word*; text
@@ -66,10 +66,12 @@ list [INDEX-SET]
 indexer build SOURCE | delete INDEX-SET | download SITE | reference SITE | replace INDEX-SET
 indexer refresh [SET] | validate [SET]
 indexer ignore SET | unignore SET | fields [-reset] SET [FIELD=ROLE...]
+indexer robots [on|off|default] | user-agent [TEXT|default]
 : Make, remove and keep index sets: build reads a site or folder, delete removes
   an index set, download keeps a copy of the index a site publishes, reference
   keeps only its manifest, replace makes one again from what it recorded, and
-  refresh reads a manifest again, ignore leaves one out of search (search-set
+  refresh reads a manifest again, robots and user-agent show or set how a web
+  build treats a site, ignore leaves one out of search (search-set
   still reaches it) and fields shows or sets how it reads front matter. The indexes are kept in CMARKFIND_INDEX, else
   an index folder beside the corpus. See cmarkfind-indexer(7).
 
@@ -84,7 +86,7 @@ server | server port N | server set NAME VALUE | server show
   box (named by a Link header on every response, for clients that read
   Markdown), and, unless turned off, version and the list of sets. port N runs
   it once on one port; set and show keep its settings (port, concurrency,
-  results, css, info, title, and robots and user-agent for web builds) in the corpus. See cmarkfind-server(7).
+  results, css, info, title) in the corpus. See cmarkfind-server(7).
 
 indexer delete [OPTIONS] INDEX-SET
 indexer delete -all

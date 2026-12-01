@@ -10,37 +10,51 @@ import (
 )
 
 // cmarkfind PL-0004 slice 5: robots and user-agent are settings in the corpus
-// file, set with server set and listed by server show; indexer build has no
-// option for them.
+// file, set with indexer robots and indexer user-agent; indexer build has no option for them.
 
-func TestRobotsAndUserAgentAreSettingsWithDefaults(t *testing.T) {
+func TestRobotsAndUserAgentAreIndexerSettingsWithDefaults(t *testing.T) {
 	db := filled(t)
-	show := do(t, "-db", db, "server", "show").out
-	for _, want := range []string{"robots on (default)", "user-agent cmarkfind/"} {
-		if !strings.Contains(show, want) {
-			t.Errorf("show lacks %q:\n%s", want, show)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"robots"}, "robots on (default)"},
+		{[]string{"user-agent"}, "user-agent cmarkfind/"},
+	} {
+		if r := do(t, append([]string{"-db", db, "indexer"}, c.args...)...); r.code != 0 || !strings.Contains(r.out, c.want) {
+			t.Errorf("indexer %v: %+v, want %q", c.args, r, c.want)
 		}
 	}
-	if r := do(t, "-db", db, "server", "set", "robots", "off"); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "robots", "off"); r.code != 0 || !strings.Contains(r.out, "robots off (stored)") {
 		t.Fatalf("%+v", r)
 	}
-	if r := do(t, "-db", db, "server", "set", "user-agent", "mybot/1.0"); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "user-agent", "mybot/1.0"); r.code != 0 || !strings.Contains(r.out, "user-agent mybot/1.0 (stored)") {
 		t.Fatalf("%+v", r)
 	}
-	show = do(t, "-db", db, "server", "show").out
-	for _, want := range []string{"robots off (stored)", "user-agent mybot/1.0 (stored)"} {
-		if !strings.Contains(show, want) {
-			t.Errorf("after set, show lacks %q:\n%s", want, show)
+	if r := do(t, "-db", db, "indexer", "robots"); !strings.Contains(r.out, "robots off (stored)") {
+		t.Errorf("show after set: %+v", r)
+	}
+	j := parseJSON(t, do(t, "-db", db, "-json", "indexer", "robots").out)
+	if j["value"] != false || j["stored"] != true {
+		t.Errorf("robots json %v", j)
+	}
+	do(t, "-db", db, "indexer", "robots", "default")
+	do(t, "-db", db, "indexer", "user-agent", "default")
+	if r := do(t, "-db", db, "indexer", "robots"); !strings.Contains(r.out, "robots on (default)") {
+		t.Errorf("after default: %+v", r)
+	}
+}
+
+// They are the indexer's, not the server's: the server has no such settings.
+func TestRobotsAndUserAgentAreNotServerSettings(t *testing.T) {
+	db := filled(t)
+	for _, name := range []string{"robots", "user-agent"} {
+		if r := do(t, "-db", db, "server", "set", name, "off"); r.code != 2 {
+			t.Errorf("server set %s: %+v, want exit 2", name, r)
 		}
 	}
-	m := parseJSON(t, do(t, "-db", db, "server", "show", "-json").out)["settings"].(map[string]any)
-	if s := m["robots"].(map[string]any); s["value"] != false || s["stored"] != true {
-		t.Errorf("robots json %v", s)
-	}
-	do(t, "-db", db, "server", "set", "robots", "default")
-	do(t, "-db", db, "server", "set", "user-agent", "default")
-	if show = do(t, "-db", db, "server", "show").out; !strings.Contains(show, "robots on (default)") {
-		t.Errorf("after default:\n%s", show)
+	if r := do(t, "-db", db, "server", "show"); strings.Contains(r.out, "robots") || strings.Contains(r.out, "user-agent") {
+		t.Errorf("server show lists them:\n%s", r.out)
 	}
 }
 
@@ -48,11 +62,13 @@ func TestBadRobotsAndUserAgentValuesAreUsageErrors(t *testing.T) {
 	db := filled(t)
 	for _, c := range [][]string{
 		{"robots", "maybe"},
+		{"robots", "on", "off"},
 		{"user-agent", ""},
 		{"user-agent", "two\nlines"},
 		{"user-agent", strings.Repeat("x", 300)},
+		{"user-agent", "a", "b"},
 	} {
-		if r := do(t, append([]string{"-db", db, "server", "set"}, c...)...); r.code != 2 {
+		if r := do(t, append([]string{"-db", db, "indexer"}, c...)...); r.code != 2 {
 			t.Errorf("%q: %+v", c, r)
 		}
 	}
@@ -92,8 +108,8 @@ func TestAWebBuildUsesTheStoredRobotsAndUserAgent(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	db := filled(t)
-	do(t, "-db", db, "server", "set", "user-agent", "mybot/9")
-	do(t, "-db", db, "server", "set", "robots", "on")
+	do(t, "-db", db, "indexer", "user-agent", "mybot/9")
+	do(t, "-db", db, "indexer", "robots", "on")
 	r := do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL)
 	if !strings.Contains(r.out, "added 1") {
 		t.Fatalf("robots on should skip /a.md: %+v", r)
@@ -101,7 +117,7 @@ func TestAWebBuildUsesTheStoredRobotsAndUserAgent(t *testing.T) {
 	if !agents["mybot/9"] {
 		t.Errorf("the stored user-agent was not sent: %v", agents)
 	}
-	do(t, "-db", db, "server", "set", "robots", "off")
+	do(t, "-db", db, "indexer", "robots", "off")
 	r = do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL)
 	if !strings.Contains(r.out, "added 1") || !strings.Contains(r.out, "unchanged 1") {
 		t.Errorf("robots off should read /a.md as well: %+v", r)

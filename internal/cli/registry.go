@@ -72,7 +72,7 @@ func verbSpecs() []verbSpec {
 		{Name: "search-set", run: (*out).searchSet},
 		{Name: "list", run: (*out).list},
 		{Name: "discover", run: (*out).indexDiscover},
-		{Name: "indexer", Subverbs: []string{"build", "delete", "download", "reference", "replace", "refresh", "validate", "ignore", "unignore", "fields"}, run: (*out).indexer},
+		{Name: "indexer", Subverbs: []string{"build", "delete", "download", "reference", "replace", "refresh", "validate", "ignore", "unignore", "fields", "robots", "user-agent"}, run: (*out).indexer},
 		{Name: "server", Subverbs: []string{"port", "set", "show"}, run: (*out).serverVerb},
 		{Name: "completion", Subverbs: []string{"bash", "powershell", "install", "uninstall", "check"}, run: (*out).completion},
 		{Name: "help", Summary: "show this page or one topic's page", static: []flagInfo{}},

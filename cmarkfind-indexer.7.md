@@ -33,6 +33,10 @@ cmarkfind indexer unignore SET
 
 cmarkfind indexer fields [-reset] SET [FIELD=ROLE[,ROLE]...]...
 
+cmarkfind indexer robots [on|off|default]
+
+cmarkfind indexer user-agent [TEXT|default]
+
 # DESCRIPTION
 
 An index is a folder of compressed files, made from the pages of one set
@@ -121,6 +125,14 @@ The folder is the corpus's own: the first corpus to build into it writes a small
 file, .cmarkfind-owner, naming itself, and a second corpus pointed at the same
 folder is refused (exit 78) instead of rebuilding over the first on every
 search. A folder with no owner file goes to the first corpus that builds in it.
+
+# SETTINGS OF A WEB BUILD
+
+robots shows whether a web build (cmarkfind-indexer-build(7)) obeys a site's
+robots.txt, or with on, off or default sets it. user-agent shows the User-Agent
+a web build sends, or with TEXT (1 to 200 printable characters) or default sets
+it. Both are kept in the corpus file and read by every web build; the defaults
+are robots on and cmarkfind/VERSION. Exit 2 for any other value.
 
 # SETTINGS OF A SET
 

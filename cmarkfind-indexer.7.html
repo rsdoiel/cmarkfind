@@ -33,6 +33,8 @@ refresh, check and set up index sets</p>
 <p>cmarkfind indexer ignore SET</p>
 <p>cmarkfind indexer unignore SET</p>
 <p>cmarkfind indexer fields [-reset] SET [FIELD=ROLE[,ROLE]…]…</p>
+<p>cmarkfind indexer robots [on|off|default]</p>
+<p>cmarkfind indexer user-agent [TEXT|default]</p>
 <h1 id="description">DESCRIPTION</h1>
 <p>An index is a folder of compressed files, made from the pages of one
 set (cmarkfind-list(7)), that a program can search without the corpus
@@ -123,6 +125,13 @@ writes a small file, .cmarkfind-owner, naming itself, and a second
 corpus pointed at the same folder is refused (exit 78) instead of
 rebuilding over the first on every search. A folder with no owner file
 goes to the first corpus that builds in it.</p>
+<h1 id="settings-of-a-web-build">SETTINGS OF A WEB BUILD</h1>
+<p>robots shows whether a web build (cmarkfind-indexer-build(7)) obeys a
+site’s robots.txt, or with on, off or default sets it. user-agent shows
+the User-Agent a web build sends, or with TEXT (1 to 200 printable
+characters) or default sets it. Both are kept in the corpus file and
+read by every web build; the defaults are robots on and
+cmarkfind/VERSION. Exit 2 for any other value.</p>
 <h1 id="settings-of-a-set">SETTINGS OF A SET</h1>
 <p>SET is the site as list shows it, or its address with or without the
 scheme, the trailing slash and /.well-known/toc.opml, so

@@ -158,7 +158,7 @@ func TestAFlagHasTheSameKindInEveryVerb(t *testing.T) {
 func TestIndexerHasItsSubverbs(t *testing.T) {
 	for _, v := range verbSpecs() {
 		if v.Name == "indexer" {
-			if strings.Join(v.Subverbs, " ") != "build delete download reference replace refresh validate ignore unignore fields" {
+			if strings.Join(v.Subverbs, " ") != "build delete download reference replace refresh validate ignore unignore fields robots user-agent" {
 				t.Errorf("subverbs %v", v.Subverbs)
 			}
 			return

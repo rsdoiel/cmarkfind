@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -104,17 +103,10 @@ func (o *out) serverShow(ctx context.Context, dbFile string, args []string) erro
 	if err != nil {
 		return err
 	}
-	fs, fstored, err := db.ReadFetchSettings(ctx)
-	if err != nil {
-		return err
-	}
 	if o.json {
 		m := map[string]any{}
 		for _, n := range server.SettingNames {
 			m[n] = map[string]any{"value": settingValue(n, s), "stored": stored[n]}
-		}
-		for _, n := range corpus.FetchSettingNames {
-			m[n] = map[string]any{"value": fetchValue(n, fs), "stored": fstored[n]}
 		}
 		b, _ := json.Marshal(map[string]any{"settings": m})
 		fmt.Fprintf(o.stdout, "%s\n", b)
@@ -123,44 +115,7 @@ func (o *out) serverShow(ctx context.Context, dbFile string, args []string) erro
 	for _, n := range server.SettingNames {
 		fmt.Fprintln(o.stdout, settingLine(n, s, stored))
 	}
-	for _, n := range corpus.FetchSettingNames {
-		fmt.Fprintln(o.stdout, fetchLine(n, fs, fstored))
-	}
 	return nil
-}
-
-// The fetch settings (robots, user-agent) are how a web build treats a site; they
-// are kept beside the server's and set and shown the same way.
-
-// fetchValue is a fetch setting as JSON shows it.
-func fetchValue(name string, s corpus.FetchSettings) any {
-	if name == "robots" {
-		return s.Robots
-	}
-	return userAgentOf(s)
-}
-
-// userAgentOf is the stored user-agent, or the program's own.
-func userAgentOf(s corpus.FetchSettings) string {
-	if s.UserAgent != "" {
-		return s.UserAgent
-	}
-	return appName + "/" + cmarkfind.Version
-}
-
-func fetchLine(name string, s corpus.FetchSettings, stored map[string]bool) string {
-	kind := "default"
-	if stored[name] {
-		kind = "stored"
-	}
-	v := userAgentOf(s)
-	if name == "robots" {
-		v = "off"
-		if s.Robots {
-			v = "on"
-		}
-	}
-	return fmt.Sprintf("%s %s (%s)", name, v, kind)
 }
 
 func (o *out) serverSet(ctx context.Context, dbFile string, args []string) error {
@@ -169,7 +124,7 @@ func (o *out) serverSet(ctx context.Context, dbFile string, args []string) error
 		return err
 	}
 	if fset.NArg() != 2 {
-		return fmt.Errorf("%w: server set takes a NAME and a VALUE (or default), one of %s", ErrUsage, strings.Join(append(append([]string{}, server.SettingNames...), corpus.FetchSettingNames...), ", "))
+		return fmt.Errorf("%w: server set takes a NAME and a VALUE (or default), one of %s", ErrUsage, strings.Join(server.SettingNames, ", "))
 	}
 	db, err := openExisting(dbFile)
 	if err != nil {
@@ -177,25 +132,6 @@ func (o *out) serverSet(ctx context.Context, dbFile string, args []string) error
 	}
 	defer db.Close()
 	name := fset.Arg(0)
-	if slices.Contains(corpus.FetchSettingNames, name) {
-		if err := db.WriteFetchSetting(ctx, name, fset.Arg(1)); err != nil {
-			if errors.Is(err, corpus.ErrBadFetchSetting) {
-				return fmt.Errorf("%w: %w", ErrUsage, err)
-			}
-			return fmt.Errorf("%w: %w", ErrIO, err)
-		}
-		fs, stored, err := db.ReadFetchSettings(ctx)
-		if err != nil {
-			return err
-		}
-		if o.json {
-			b, _ := json.Marshal(map[string]any{"name": name, "value": fetchValue(name, fs), "stored": stored[name]})
-			fmt.Fprintf(o.stdout, "%s\n", b)
-			return nil
-		}
-		fmt.Fprintln(o.stdout, fetchLine(name, fs, stored))
-		return nil
-	}
 	if err := server.WriteSetting(ctx, db, name, fset.Arg(1)); err != nil {
 		if errors.Is(err, server.ErrBadSetting) {
 			return err
