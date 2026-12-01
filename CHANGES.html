@@ -77,6 +77,16 @@ set, its generation, chunks, build time, document-only words and
 not-indexed pages; <code>list INDEX-SET</code> shows the same facts. A
 bare <code>indexer</code> is a usage error. <code>help</code> lists the
 verbs.</li>
+<li><strong><code>indexer build</code> loses <code>-depth</code>,
+<code>-site-url</code>, <code>-robots</code> and
+<code>-user-agent</code>.</strong> A folder’s published address is the
+second argument
+(<code>indexer build FOLDER https://example.org/</code>). Whether a web
+build obeys robots.txt and the User-Agent it sends are settings in the
+corpus file, set and listed with <code>server set robots on|off</code>,
+<code>server set user-agent TEXT</code> and <code>server show</code>
+(defaults: robots on, <code>cmarkfind/VERSION</code>). Outlines are
+followed to the default depth.</li>
 <li><strong><code>-json</code> is global</strong>: it is read before the
 verb, with <code>-db</code>
 (<code>cmarkfind -db FILE -json list</code>), and still after it. No

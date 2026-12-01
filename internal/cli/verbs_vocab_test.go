@@ -63,7 +63,7 @@ func TestIndexerBuildReadsASourceAndDeleteRemovesTheIndexSet(t *testing.T) {
 	if r := do(t, "-db", db, "indexer", "build", localSite(t)); r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Fatalf("build: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "build"); r.code != 2 || !strings.Contains(r.errOut, "indexer build takes one SOURCE") {
+	if r := do(t, "-db", db, "indexer", "build"); r.code != 2 || !strings.Contains(r.errOut, "indexer build takes a SOURCE") {
 		t.Errorf("build with no source: %+v", r)
 	}
 	name := setNames(t, db)[0]

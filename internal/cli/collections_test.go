@@ -180,9 +180,9 @@ func TestCollectionNamesAndOptionsThatDoNotGoTogetherAreExit2(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
-		{"fill", "-name", "w", "-site-url", "https://example.org/", root},
+		{"indexer", "build", "-name", "w", root, "https://example.org/"},
 		{"fill", "-name", "w", "https://example.org/"},
-		{"fill", "-name", "w", "-depth", "2", root},
+		{"indexer", "build", "-name", "w", "-depth", "2", root},
 		{"fill", "-name", "w", "-batch", "5", root},
 	} {
 		if r := do(t, append([]string{"-db", db}, args...)...); r.code != 2 {

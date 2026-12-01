@@ -78,7 +78,7 @@ func flagNames(fl []flagInfo) string {
 // The flags are read from the verbs' own FlagSets, so the table cannot drift.
 func TestVerbFlagsAreReadFromTheVerbs(t *testing.T) {
 	cases := map[string]string{
-		"indexer build":      "depth max-pages name pause robots site-url user-agent",
+		"indexer build":      "max-pages name pause",
 		"search":             "limit",
 		"search-set":         "limit",
 		"list":               "",
@@ -108,8 +108,8 @@ func TestVerbFlagsAreReadFromTheVerbs(t *testing.T) {
 	if _, listed := kinds["json"]; listed {
 		t.Errorf("-json is global and no verb lists it: %v", kinds)
 	}
-	if !kinds["robots"] || kinds["pause"] || kinds["site-url"] {
-		t.Errorf("bool and value flags confused: %v", kinds)
+	if _, ok := kinds["pause"]; !ok || kinds["pause"] || kinds["max-pages"] {
+		t.Errorf("value flags -pause and -max-pages missing or taken for bool: %v", kinds)
 	}
 	if _, err := verbFlags("nosuch"); err == nil {
 		t.Error("an unknown verb has no flags")

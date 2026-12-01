@@ -42,7 +42,7 @@ func addressesOf(t *testing.T, db string) []string {
 
 func TestSiteURLRewritesEveryAddressToTheGivenHost(t *testing.T) {
 	db := dbPath(t)
-	r := do(t, "-db", db, "indexer", "build", "-site-url", "https://example.org", relativeSite(t))
+	r := do(t, "-db", db, "indexer", "build", relativeSite(t), "https://example.org")
 	if r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Fatalf("%+v", r)
 	}
@@ -52,13 +52,13 @@ func TestSiteURLRewritesEveryAddressToTheGivenHost(t *testing.T) {
 		t.Errorf("addresses\n got %s\nwant %s", got, want)
 	}
 	if strings.Contains(r.errOut, "site.local") {
-		t.Errorf("no warning expected with -site-url: %q", r.errOut)
+		t.Errorf("no warning expected with SITE-URL: %q", r.errOut)
 	}
 }
 
 func TestSiteURLPathIsAPrefix(t *testing.T) {
 	db := dbPath(t)
-	r := do(t, "-db", db, "indexer", "build", "-site-url", "https://example.org/blog/", relativeSite(t))
+	r := do(t, "-db", db, "indexer", "build", relativeSite(t), "https://example.org/blog/")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -79,30 +79,30 @@ func TestWithoutSiteURLAddressesAreStoredAsListedAndPlaceholdersWarn(t *testing.
 	if r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Fatalf("%+v", r)
 	}
-	if !strings.Contains(r.errOut, "cmarkfind:") || !strings.Contains(r.errOut, "-site-url") {
-		t.Errorf("want a warning naming -site-url, got %q", r.errOut)
+	if !strings.Contains(r.errOut, "cmarkfind:") || !strings.Contains(r.errOut, "SITE-URL") {
+		t.Errorf("want a warning naming SITE-URL, got %q", r.errOut)
 	}
-	if strings.Contains(r.out, "-site-url") {
+	if strings.Contains(r.out, "SITE-URL") {
 		t.Errorf("warning went to standard output: %q", r.out)
 	}
 	r = do(t, "-db", dbPath(t), "indexer", "build", "-json", root)
 	parseJSON(t, r.out)
-	if !strings.Contains(r.errOut, "-site-url") {
+	if !strings.Contains(r.errOut, "SITE-URL") {
 		t.Errorf("json mode lost the warning: %q", r.errOut)
 	}
 }
 
 func TestAnAbsoluteOutlineDoesNotWarn(t *testing.T) {
 	r := do(t, "-db", dbPath(t), "indexer", "build", localSite(t))
-	if r.code != 0 || strings.Contains(r.errOut, "-site-url") {
+	if r.code != 0 || strings.Contains(r.errOut, "SITE-URL") {
 		t.Errorf("%+v", r)
 	}
 }
 
 func TestRefillingWithAnotherSiteURLMarksTheOldAddressesGone(t *testing.T) {
 	db, site := dbPath(t), relativeSite(t)
-	do(t, "-db", db, "indexer", "build", "-site-url", "https://one.example", site)
-	r := do(t, "-db", db, "indexer", "build", "-site-url", "https://two.example", site)
+	do(t, "-db", db, "indexer", "build", site, "https://one.example")
+	r := do(t, "-db", db, "indexer", "build", site, "https://two.example")
 	if r.code != 0 || !strings.Contains(r.out, "added 3") || !strings.Contains(r.out, "gone 3") {
 		t.Fatalf("%+v", r)
 	}
@@ -117,17 +117,17 @@ func TestSiteURLBadValuesAndRemoteSourcesAreUsageErrors(t *testing.T) {
 	site := relativeSite(t)
 	srv := webSite(t)
 	for _, c := range [][]string{
-		{"indexer", "build", "-site-url", "example.org", site},
-		{"indexer", "build", "-site-url", "ftp://example.org", site},
-		{"indexer", "build", "-site-url", "https://", site},
-		{"indexer", "build", "-site-url", "https://example.org/?q=1", site},
-		{"indexer", "build", "-site-url", "https://example.org/#top", site},
-		{"indexer", "build", "-site-url", "https://example.org", srv.URL},
+		{"indexer", "build", site, "example.org"},
+		{"indexer", "build", site, "ftp://example.org"},
+		{"indexer", "build", site, "https://"},
+		{"indexer", "build", site, "https://example.org/?q=1"},
+		{"indexer", "build", site, "https://example.org/#top"},
+		{"indexer", "build", srv.URL, "https://example.org"},
 	} {
 		args := append([]string{"-db", dbPath(t)}, c...)
 		r := do(t, args...)
-		if r.code != 2 || strings.Contains(r.errOut, "not defined") || !strings.Contains(r.errOut, "site-url") {
-			t.Errorf("%v: code %d, want 2 from -site-url itself (%q)", c[1:3], r.code, r.errOut)
+		if r.code != 2 || strings.Contains(r.errOut, "not defined") || !strings.Contains(r.errOut, "SITE-URL") {
+			t.Errorf("%v: code %d, want 2 from the SITE-URL argument itself (%q)", c[1:], r.code, r.errOut)
 		}
 	}
 }

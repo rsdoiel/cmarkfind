@@ -15,6 +15,8 @@ cmarkfind-indexer-build — read a site's pages and build its index set
 
 cmarkfind indexer build [OPTIONS] SOURCE
 
+cmarkfind indexer build [OPTIONS] FOLDER SITE-URL
+
 cmarkfind indexer build -name NAME [OPTIONS] FOLDER
 
 # DESCRIPTION
@@ -38,41 +40,36 @@ files over 8 MiB are not read. The folder is remembered: fill -name NAME again
 rereads it, and another folder under the same name is refused until forget NAME.
 A relative link in a page resolves against its collection:// address.
 
-The web fill is polite. It waits between requests to one host, names itself in
-the User-Agent, and obeys robots.txt.
+The web build is polite. It waits between requests to one host, names itself in
+the User-Agent, and obeys robots.txt. The last two are settings kept in the
+corpus file, not options: server set robots off stops obeying robots.txt, and
+server set user-agent TEXT changes the name (cmarkfind-server(7)).
 
 A build reads the whole site every time: every listed page is asked for in full
 (there is no If-None-Match), and a page whose text did not change is not
 rewritten. A big site is one long run; the index set already there is kept if
 the run fails.
 
+# ARGUMENTS
+
+SITE-URL
+: Folders only. Store every page under this published address (scheme, host and
+  path prefix) whatever the outline lists, keeping each page's own path. Needs
+  an http or https address with no query or fragment; exit 2 otherwise, or with a
+  web site. Building again with another address marks the old ones gone.
+
 # OPTIONS
 
 -pause DURATION
 : Wait between requests to one host. Default 1s.
 
--robots
-: Obey robots.txt. Default true; -robots=false ignores it.
-
--user-agent TEXT
-: The User-Agent sent. Default cmarkfind/VERSION.
-
 -max-pages N
 : List at most N pages from the table of contents (with -name, read at most N files).
 
--depth N
-: Follow included outlines N levels.
-
--site-url ADDRESS
-: Folders only. Store every page under this published address (scheme, host and
-  path prefix) whatever the outline lists, keeping each page's own path. Needs
-  an http or https address with no query or fragment; exit 2 otherwise, or with a
-  web site. Filling again with another address marks the old ones gone.
-
 -name NAME
 : Read FOLDER as the collection NAME (1 to 40 of a-z, 0-9, - and _, starting
-  with a letter or digit), whatever outline it holds. Exit 2 with -site-url,
-  -depth or a web address.
+  with a letter or digit), whatever outline it holds. Exit 2 with a SITE-URL
+  or a web address.
 
 -json
 : Write the report as JSON.

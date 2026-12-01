@@ -109,6 +109,17 @@ that one place for styles and nothing more. Default none.
 <dd>
 on or off: whether /version, /stats and /sets answer. Default on.
 </dd>
+<dt>robots</dt>
+<dd>
+on or off: whether a web build (cmarkfind-indexer-build(7)) obeys
+robots.txt. Default on. It is a setting of the build, kept here with the
+others.
+</dd>
+<dt>user-agent</dt>
+<dd>
+The User-Agent a web build sends, 1 to 200 printable characters. Default
+cmarkfind/VERSION.
+</dd>
 <dt>title</dt>
 <dd>
 The service’s name, 1 to 16 characters of plain printable ASCII (no
@@ -139,6 +150,7 @@ cmarkfind server set results 50
 cmarkfind server set css https://example.org/site.css
 cmarkfind server set info off
 cmarkfind server set title wren-notes
+cmarkfind server set robots off
 cmarkfind server
 cmarkfind server port 0</code></pre>
 <h1 id="see-also">SEE ALSO</h1>

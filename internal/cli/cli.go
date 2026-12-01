@@ -212,48 +212,43 @@ func openExisting(path string) (*corpus.DB, error) {
 func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 	fset, j := flags("indexer build", o)
 	pause := fset.Duration("pause", time.Second, "")
-	robots := fset.Bool("robots", true, "")
-	ua := fset.String("user-agent", "", "")
 	maxPages := fset.Int("max-pages", 0, "")
-	depth := fset.Int("depth", 0, "")
-	siteURL := fset.String("site-url", "", "")
 	name := fset.String("name", "", "")
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
-	named, depthSet := false, false
-	fset.Visit(func(f *flag.Flag) {
-		named = named || f.Name == "name"
-		depthSet = depthSet || f.Name == "depth"
-	})
-	if fset.NArg() != 1 {
-		return fmt.Errorf("%w: indexer build takes one SOURCE, a folder or an http(s) address", ErrUsage)
+	named := false
+	fset.Visit(func(f *flag.Flag) { named = named || f.Name == "name" })
+	if fset.NArg() < 1 || fset.NArg() > 2 {
+		return fmt.Errorf("%w: indexer build takes a SOURCE, a folder or an http(s) address, and for a folder the SITE-URL it is published at", ErrUsage)
 	}
-	if *maxPages < 0 || *depth < 0 || *pause < 0 {
-		return fmt.Errorf("%w: -max-pages, -depth and -pause must not be negative", ErrUsage)
+	if *maxPages < 0 || *pause < 0 {
+		return fmt.Errorf("%w: -max-pages and -pause must not be negative", ErrUsage)
 	}
 	src := fset.Arg(0)
-	lim := toc.Limits{Pages: *maxPages, Depth: *depth}
+	siteURL := ""
+	if fset.NArg() == 2 {
+		siteURL = fset.Arg(1)
+	}
+	lim := toc.Limits{Pages: *maxPages}
 	remote, tocURL, err := source(src)
 	if err != nil {
 		return err
 	}
-	if *siteURL != "" {
+	if siteURL != "" {
 		if remote {
-			return fmt.Errorf("%w: -site-url is for a folder; a web site's addresses are its own", ErrUsage)
+			return fmt.Errorf("%w: SITE-URL is for a folder; a web site's addresses are its own", ErrUsage)
 		}
-		if _, err := corpus.ParseSiteURL(*siteURL); err != nil {
-			return fmt.Errorf("%w: -site-url: %v", ErrUsage, err)
+		if _, err := corpus.ParseSiteURL(siteURL); err != nil {
+			return fmt.Errorf("%w: SITE-URL: %v", ErrUsage, err)
 		}
 	}
 	if named {
 		switch {
 		case remote:
 			return fmt.Errorf("%w: -name is for a folder of Markdown files, not a web site", ErrUsage)
-		case *siteURL != "":
-			return fmt.Errorf("%w: -name and -site-url do not go together: a collection has no published address", ErrUsage)
-		case depthSet:
-			return fmt.Errorf("%w: -depth is for outlines; a collection reads every file under the folder", ErrUsage)
+		case siteURL != "":
+			return fmt.Errorf("%w: -name and SITE-URL do not go together: a collection has no published address", ErrUsage)
 		case !corpus.ValidCollectionName(*name):
 			return fmt.Errorf("%w: -name %q: 1 to 40 of a-z, 0-9, - and _, starting with a letter or digit", ErrUsage, *name)
 		}
@@ -290,21 +285,21 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 		return err
 	}
 	if !remote {
-		rep, err := db.FillLocalWith(ctx, src, lim, corpus.FillOptions{SiteURL: *siteURL})
+		rep, err := db.FillLocalWith(ctx, src, lim, corpus.FillOptions{SiteURL: siteURL})
 		if rep != nil {
 			o.report(rep)
 			if rep.Placeholder > 0 {
-				fmt.Fprintf(o.stderr, "%s: warning: %d pages are stored under http://site.local/ because the outline lists relative links; give the published address with -site-url\n", appName, rep.Placeholder)
+				fmt.Fprintf(o.stderr, "%s: warning: %d pages are stored under http://site.local/ because the outline lists relative links; give the published address as the second argument, SITE-URL\n", appName, rep.Placeholder)
 			}
 		}
 		o.indexWarnings(db)
 		return err
 	}
-	agent := *ua
-	if agent == "" {
-		agent = appName + "/" + cmarkfind.Version
+	fs, _, err := db.ReadFetchSettings(ctx) // robots and user-agent are settings, not options
+	if err != nil {
+		return err
 	}
-	f := fetch.New(fetch.Options{UserAgent: agent, Pause: *pause, Robots: *robots})
+	f := fetch.New(fetch.Options{UserAgent: userAgentOf(fs), Pause: *pause, Robots: fs.Robots})
 	rep, err := db.FillRemote(ctx, f, tocURL, lim)
 	if errors.Is(err, corpus.ErrRemoteSet) { // the set is made from a published index; a fill is not for it
 		return negative("%v", err)
