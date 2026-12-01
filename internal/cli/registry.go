@@ -75,7 +75,7 @@ func verbSpecs() []verbSpec {
 		{Name: "indexer", Subverbs: []string{"build", "delete", "download", "reference", "replace", "refresh", "validate", "ignore", "unignore", "fields"}, run: (*out).indexer},
 		{Name: "server", Subverbs: []string{"port", "set", "show"}, run: (*out).serverVerb},
 		{Name: "completion", Subverbs: []string{"bash", "powershell", "install", "uninstall", "check"}, run: (*out).completion},
-		{Name: "help", Summary: "show this page or one topic's page", static: []flagInfo{{"json", true}}},
+		{Name: "help", Summary: "show this page or one topic's page", static: []flagInfo{}},
 	}
 	for i := range specs {
 		if specs[i].Summary == "" {
@@ -150,6 +150,9 @@ func verbFlags(path string) ([]flagInfo, error) {
 	}
 	var fl []flagInfo
 	o.probed.VisitAll(func(f *flag.Flag) {
+		if f.Name == "json" { // global: every verb takes it, none lists it
+			return
+		}
 		b, isBool := f.Value.(interface{ IsBoolFlag() bool })
 		fl = append(fl, flagInfo{f.Name, isBool && b.IsBoolFlag()})
 	})

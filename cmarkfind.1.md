@@ -101,7 +101,8 @@ help [TOPIC]
 : Show the help, the version or the license.
 
 -json
-: On every verb, write the result as JSON on standard output. A failure is
+: On every verb, before it with -db or after it, write the result as JSON on
+  standard output. A failure is
   then also written there as {"error": "...", "class": "...", "code": N}.
 
 # EXIT STATUS

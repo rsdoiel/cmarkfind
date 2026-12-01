@@ -142,24 +142,22 @@ func bashReplies(t *testing.T, scriptText, typed string) []string {
 var completionCases = []struct{ typed, want string }{
 	{"", "completion discover help indexer list search search-set server"},
 	{"in", "indexer"},
-	{"-", "-db -help -license -version"},
+	{"-", "-db -help -json -license -version"},
 	{"-db x.db se", "search search-set server"},
 	{"-db x.db ", "completion discover help indexer list search search-set server"},
 	{"indexer build -s", "-site-url"},
 	{"indexer build -pause 5s -u", "-user-agent"},
 	{"search -l", "-limit"},
-	{"search -", "-json -limit"},
-	{"search-set -", "-json -limit"},
-	{"indexer fields -", "-json -reset"},
+	{"search -", "-limit"},
+	{"search-set -", "-limit"},
+	{"indexer fields -", "-reset"},
 	{"indexer ", "build delete download fields ignore reference refresh replace unignore validate"},
 	{"indexer b", "build"},
-	{"indexer build -", "-depth -json -max-pages -name -pause -robots -site-url -user-agent"},
+	{"indexer build -", "-depth -max-pages -name -pause -robots -site-url -user-agent"},
 	{"completion ", "bash check install powershell uninstall"},
-	{"completion bash -", "-json"},
-	{"completion install -", "-json"},
+
 	{"help ", "completion corpus discover exit-status index indexer indexer-build indexer-delete list query search search-set server"},
 	{"help indexer-build ", ""},
-	{"list -j", "-json"},
 }
 
 func TestBashCompletesForReal(t *testing.T) {

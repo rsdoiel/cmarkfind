@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -97,6 +98,18 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		case "license":
 			fmt.Fprint(stdout, strings.TrimLeft(cmarkfind.LicenseText, "\n"))
 			return ExitOK
+		case "json":
+			b := true
+			if hasVal {
+				v, err := strconv.ParseBool(val)
+				if err != nil {
+					return o.fail(fmt.Errorf("%w: -json takes true or false, not %q", ErrUsage, val))
+				}
+				b = v
+			}
+			o.json = b
+			args = args[1:]
+			continue
 		case "db":
 			args = args[1:]
 			if !hasVal {
@@ -134,12 +147,12 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer) in
 				return o.fail(fmt.Errorf("%w: help takes one topic", ErrUsage))
 			}
 		}
-		o.json = asJSON
+		o.json = o.json || asJSON
 		if topic == "" {
 			help()
 			return ExitOK
 		}
-		return o.fail(helpTopic(stdout, topic, asJSON))
+		return o.fail(helpTopic(stdout, topic, o.json))
 	case "index":
 		return o.fail(fmt.Errorf("%w: there is no index verb; did you mean indexer (build, validate, list)?", ErrUsage))
 	}
@@ -180,7 +193,7 @@ func parse(fs *flag.FlagSet, args []string, o *out, j *bool) error {
 	if err := fs.Parse(args); err != nil {
 		return fmt.Errorf("%w: %s %v", ErrUsage, fs.Name(), err)
 	}
-	o.json = *j
+	o.json = o.json || *j // -json before the verb is global; after it, the verb's own
 	return nil
 }
 

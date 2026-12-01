@@ -77,6 +77,12 @@ set, its generation, chunks, build time, document-only words and
 not-indexed pages; <code>list INDEX-SET</code> shows the same facts. A
 bare <code>indexer</code> is a usage error. <code>help</code> lists the
 verbs.</li>
+<li><strong><code>-json</code> is global</strong>: it is read before the
+verb, with <code>-db</code>
+(<code>cmarkfind -db FILE -json list</code>), and still after it. No
+verb lists it as its own option now, so completion offers it among the
+global options and not after a verb. A failure is JSON when
+<code>-json</code> comes before the verb too.</li>
 <li><strong><code>completion</code> has subverbs</strong>:
 <code>completion install SHELL</code>,
 <code>completion uninstall SHELL</code> and

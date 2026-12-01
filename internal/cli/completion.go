@@ -25,7 +25,7 @@ var completionShells = []string{"bash", "powershell"}
 var completionFileFlags = []string{"db"}
 
 // completionGlobalFlags go before the verb.
-var completionGlobalFlags = []string{"-db", "-help", "-license", "-version"}
+var completionGlobalFlags = []string{"-db", "-help", "-json", "-license", "-version"}
 
 var nonIdent = regexp.MustCompile(`[^A-Za-z0-9_]`)
 
@@ -278,7 +278,7 @@ _{app_func}() {
     fi
     if [[ "$cur" == -* ]]; then
         case "$verb" in
-{flag_cases}            help) COMPREPLY=( $(compgen -W "-json" -- "$cur") ) ;;
+{flag_cases}            help) COMPREPLY=() ;;
         esac
         return 0
     fi
@@ -332,7 +332,7 @@ Register-ArgumentCompleter -Native -CommandName {app_name},{app_name}.exe -Scrip
         $candidates = if ($wordToComplete.StartsWith('-')) { $globals } else { $verbs }
     } elseif ($wordToComplete.StartsWith('-')) {
         $candidates = switch ($pos[0]) {
-{flag_cases}            'help' { @('-json') }
+{flag_cases}            'help' { @() }
             default { $null }
         }
     } else {

@@ -78,17 +78,17 @@ func flagNames(fl []flagInfo) string {
 // The flags are read from the verbs' own FlagSets, so the table cannot drift.
 func TestVerbFlagsAreReadFromTheVerbs(t *testing.T) {
 	cases := map[string]string{
-		"indexer build":     "depth json max-pages name pause robots site-url user-agent",
-		"search":            "json limit",
-		"search-set":        "json limit",
-		"list":              "json",
-		"indexer fields":    "json reset",
-		"indexer delete":    "all dry-run json",
-		"indexer download":  "json",
-		"indexer reference": "json",
-		"indexer replace":   "json",
-		"completion bash":   "json",
-		"completion install": "json",
+		"indexer build":      "depth max-pages name pause robots site-url user-agent",
+		"search":             "limit",
+		"search-set":         "limit",
+		"list":               "",
+		"indexer fields":     "reset",
+		"indexer delete":     "all dry-run",
+		"indexer download":   "",
+		"indexer reference":  "",
+		"indexer replace":    "",
+		"completion bash":    "",
+		"completion install": "",
 	}
 	for name, want := range cases {
 		fl, err := verbFlags(name)
@@ -105,7 +105,10 @@ func TestVerbFlagsAreReadFromTheVerbs(t *testing.T) {
 	for _, f := range fl {
 		kinds[f.Name] = f.Bool
 	}
-	if !kinds["robots"] || !kinds["json"] || kinds["pause"] || kinds["site-url"] {
+	if _, listed := kinds["json"]; listed {
+		t.Errorf("-json is global and no verb lists it: %v", kinds)
+	}
+	if !kinds["robots"] || kinds["pause"] || kinds["site-url"] {
 		t.Errorf("bool and value flags confused: %v", kinds)
 	}
 	if _, err := verbFlags("nosuch"); err == nil {
