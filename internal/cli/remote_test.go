@@ -221,7 +221,7 @@ func TestDiscoverAFileWithOnlySearchAndNoIndexIsOneAndSaysTheSiteOffersSearch(t 
 	}
 	// and it did not follow search: the search address is never requested
 	for _, p := range s.requests() {
-		if strings.Contains(p, "opensearch") {
+		if strings.Contains(p, "search.example") {
 			t.Errorf("discover followed the search key: %s", p)
 		}
 	}

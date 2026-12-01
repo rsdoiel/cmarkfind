@@ -9,7 +9,7 @@ author: R. S. Doiel
 
 # NAME
 
-cmarkfind-discover — find the index a site publishes
+cmarkfind-discover — say what a site offers and how many documents it has
 
 # SYNOPSIS
 
@@ -17,10 +17,21 @@ cmarkfind discover SITE
 
 # DESCRIPTION
 
-discover asks where a site publishes its index and says what it found, and
-changes nothing: no corpus is opened or made and no index file is fetched, only
-the manifest. SITE is a site address (https://example.org/) or the address of a
-manifest.json. For a site, discover reads /.well-known/cmarkfind.json at the
+discover asks a site what it offers, so that the right way to build its index set
+can be chosen, and changes nothing: no database is opened or made and no index
+file is fetched, only the manifest. SITE is a site address (https://example.org/)
+or the address of a manifest.json; given a manifest address it reports the
+index alone. For a site it reports, one fact to a line, the files it looked for
+under /.well-known/ (toc.opml, cmarkfind.json and bonbon.json: found or not
+found), the published index, the sitemaps (named by robots.txt, else
+/sitemap.xml), an OpenSearch description (a Link header or a link on the home
+page, else /opensearch.xml), the RSS, Atom and JSON feeds (links on the home
+page, else the usual paths), and a guess at how many documents the site has: the
+entries of toc.opml, else the URLs of the sitemaps, else the items of the feeds
+(at least that many, since a feed lists recent items only), saying which gave it.
+Only the site's own origin is asked.
+
+For the index, discover reads /.well-known/cmarkfind.json at the
 site's root, a small JSON object such as {"index": "/cmarkfind/manifest.json"}
 whose "index" is a path or address on the same site, ending in manifest.json
 (at most 64 KiB; a key may not repeat; other keys are ignored). The file may
@@ -35,12 +46,14 @@ count and build time the manifest declares.
 # OPTIONS
 
 -json
-: Write the result as JSON.
+: Write the result as JSON: the index keys as before, and well_known, sitemaps,
+  opensearch, feeds and documents.
 
 # EXIT STATUS
 
-1 when the site publishes no index (a site that offers only a search service is
-one; or its cmarkfind.json names a manifest that is missing), 2 for a missing or
+1 when the site offers nothing to build from (no index, no toc.opml, no sitemap
+and no feed; a site that offers only a search service is one, and so is one
+whose cmarkfind.json names a manifest that is missing), 2 for a missing or
 bad address, 65 when its cmarkfind.json or manifest is wrong (another origin, an
 "index" that is empty or not a string, not a manifest.json, a repeated key, over
 64 KiB, a format or analyzer this program does not know), and 69 when the site

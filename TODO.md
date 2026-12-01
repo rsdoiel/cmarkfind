@@ -42,7 +42,9 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
       The cmarkfind cli needs a TUI structured around its command line DSL similar to CL's clasm tool.
 - [ ] issue #3 Indexing remote site issue.
       When I was unable to index https://dave.writersweb.org/scripting/ as a site.  No `./well-known/toc.opml` would found in discovery.
-- [ ] issue #4 Improve discovery results
+      2026-12-01: not reproduced. `discover` finds the outline of that site (3449 entries) and `indexer build -max-pages 3` of it works; the cause of the original failure is unknown.
+- [x] issue #4 Improve discovery results
+      Built 2026-12-01: `discover SITE` reports the /.well-known/ files, the published index, sitemaps, the OpenSearch description, feeds and an estimate of the document count with its source.
       There are several methods of discovering pages to be indexed on the Markdown Web
 
           - `./well-known/toc.opml` lists page URLs

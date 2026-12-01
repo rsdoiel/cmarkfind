@@ -84,8 +84,9 @@ indexer refresh [SET] | validate [SET] | list [SET]
   an index folder beside the corpus. See cmarkfind-indexer(7).
 
 discover SITE
-: Find the index a site publishes and say what it found; nothing is changed. See
-  cmarkfind-discover(7).
+: Say what a site offers (its /.well-known/ files, published index, sitemaps,
+  OpenSearch description and feeds) and how many documents it has; nothing is
+  changed. See cmarkfind-discover(7).
 
 server | server port N | server set NAME VALUE | server show
 : Run a search service for this machine only (127.0.0.1): Markdown, HTML and

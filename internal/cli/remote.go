@@ -53,6 +53,9 @@ func (o *out) indexDiscover(ctx context.Context, dbFile string, args []string) e
 	if !httpAddress(addr) {
 		return fmt.Errorf("%w: %q is not an http or https address", ErrUsage, addr)
 	}
+	if !remote.IsManifestAddress(addr) {
+		return o.discoverSite(ctx, addr)
+	}
 	f, err := remote.Discover(ctx, fetchOptions(), addr)
 	if err != nil {
 		return remoteError(err)
@@ -285,4 +288,80 @@ func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) er
 	}
 	db.Close()
 	return negative("%s was built from a folder that is not recorded; run cmarkfind indexer delete %s, then cmarkfind indexer build FOLDER", name, name)
+}
+
+// discoverSite is `discover SITE` for a site address: what the site offers (the
+// /.well-known/ files, a published index, sitemaps, an OpenSearch description,
+// feeds) and a guess at how many documents it has, with the source of the guess.
+// It exits 1 only when the site offers nothing to build from.
+func (o *out) discoverSite(ctx context.Context, addr string) error {
+	s, err := remote.Inspect(ctx, fetchOptions(), addr)
+	if err != nil {
+		return remoteError(err)
+	}
+	if s.Nothing() {
+		return negative("%s", s.IndexNote)
+	}
+	if o.json {
+		m := map[string]any{"site": s.SiteRoot, "opensearch": s.OpenSearch}
+		wk := []map[string]any{}
+		for _, w := range s.WellKnown {
+			wk = append(wk, map[string]any{"name": w.Name, "address": w.Address, "found": w.Found})
+		}
+		m["well_known"] = wk
+		if f := s.Index; f != nil {
+			m["manifest"], m["via"], m["generation"], m["pages"], m["built"] = f.Manifest, f.Via, f.Generation, f.Pages, f.Built
+		}
+		listing := func(ls []remote.Listing) []map[string]any {
+			out := []map[string]any{}
+			for _, l := range ls {
+				out = append(out, map[string]any{"address": l.Address, "count": l.Count, "at_least": l.AtLeast})
+			}
+			return out
+		}
+		m["sitemaps"], m["feeds"] = listing(s.Sitemaps), listing(s.Feeds)
+		m["documents"] = map[string]any{"count": s.Documents.Count, "source": s.Documents.Source, "at_least": s.Documents.AtLeast}
+		b, _ := json.Marshal(m)
+		fmt.Fprintf(o.stdout, "%s\n", b)
+		return nil
+	}
+	fmt.Fprintf(o.stdout, "site %s\n", s.SiteRoot)
+	for _, w := range s.WellKnown {
+		state := "found"
+		if !w.Found {
+			state = "not found"
+		}
+		fmt.Fprintf(o.stdout, "well-known %s %s\n", w.Name, state)
+	}
+	if f := s.Index; f != nil {
+		fmt.Fprintf(o.stdout, "manifest %s\nfound by %s\ngeneration %d\npages %d\nbuilt %s\n", f.Manifest, f.Via, f.Generation, f.Pages, f.Built)
+	} else {
+		fmt.Fprintf(o.stdout, "index none\n")
+	}
+	count := func(n int, atLeast bool) string {
+		w := fmt.Sprintf("%d %s", n, plural(n, "document", "documents"))
+		if atLeast {
+			w = "at least " + w
+		}
+		return w
+	}
+	for _, l := range s.Sitemaps {
+		fmt.Fprintf(o.stdout, "sitemap %s, %s\n", l.Address, count(l.Count, l.AtLeast))
+	}
+	if s.OpenSearch != "" {
+		fmt.Fprintf(o.stdout, "opensearch %s\n", s.OpenSearch)
+	}
+	for _, l := range s.Feeds {
+		fmt.Fprintf(o.stdout, "feed %s, %s\n", l.Address, count(l.Count, l.AtLeast))
+	}
+	if d := s.Documents; d.Source != "" {
+		least := ""
+		if d.AtLeast {
+			least = "at least "
+		}
+		fmt.Fprintf(o.stdout, "documents %s%d from %s\n", least, d.Count, d.Source)
+	} else {
+		fmt.Fprintf(o.stdout, "documents unknown\n")
+	}
+	return nil
 }

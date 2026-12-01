@@ -41,6 +41,10 @@ gone: a build makes its index set, and a search builds a missing index.
 downloaded and referenced; JSON keeps <code>local</code>,
 <code>mirror</code> and <code>reference</code>. <code>delete</code> says
 <code>deleted N pages</code>.</li>
+<li><code>indexer discover SITE</code> is the top-level
+<code>discover SITE</code>, with its own help topic; it still reads
+<code>/.well-known/cmarkfind.json</code> and
+<code>/cmarkfind/manifest.json</code> only, and changes nothing.</li>
 <li><strong>Pins and user tags are removed:</strong> the verbs
 <code>pin</code>, <code>unpin</code>, <code>tag</code>,
 <code>untag</code>, <code>search -pinned</code> and
