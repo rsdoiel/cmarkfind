@@ -32,13 +32,13 @@ UPDATE meta SET value = '7' WHERE key = 'schema_version'`); err != nil {
 		t.Fatalf("open schema 7: %v", err)
 	}
 	defer db2.Close()
-	if SchemaVersion != 8 {
-		t.Errorf("SchemaVersion = %d, want 8", SchemaVersion)
+	if SchemaVersion < 8 {
+		t.Errorf("SchemaVersion = %d, want at least 8", SchemaVersion)
 	}
 	var v string
 	db2.sql.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&v)
-	if v != strconv.Itoa(8) {
-		t.Errorf("schema_version = %q, want 8", v)
+	if v != strconv.Itoa(SchemaVersion) {
+		t.Errorf("schema_version = %q, want %d", v, SchemaVersion)
 	}
 	tb := tables(t, path)
 	for _, gone := range []string{"pins", "tags"} {
@@ -46,7 +46,7 @@ UPDATE meta SET value = '7' WHERE key = 'schema_version'`); err != nil {
 			t.Errorf("the %s table is still there", gone)
 		}
 	}
-	for _, kept := range []string{"pages", "sets", "collections"} {
+	for _, kept := range []string{"sets", "collections"} {
 		if !tb[kept] {
 			t.Errorf("the %s table was lost", kept)
 		}

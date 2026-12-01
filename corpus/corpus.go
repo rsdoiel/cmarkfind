@@ -19,7 +19,7 @@ import (
 )
 
 // SchemaVersion is the schema this package reads and writes.
-const SchemaVersion = 8
+const SchemaVersion = 9
 
 var (
 	// ErrSchema says the file is not a corpus this package can use: not a
@@ -49,26 +49,6 @@ CREATE TABLE IF NOT EXISTS sets (
 	added_at      TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS collections (name TEXT PRIMARY KEY, root TEXT NOT NULL, added_at TEXT NOT NULL DEFAULT '');
-CREATE TABLE IF NOT EXISTS pages (
-	address       TEXT PRIMARY KEY,
-	site          TEXT NOT NULL DEFAULT '',
-	title         TEXT NOT NULL DEFAULT '',
-	description   TEXT NOT NULL DEFAULT '',
-	pub_date      TEXT NOT NULL DEFAULT '',
-	body          TEXT NOT NULL DEFAULT '',
-	hash          TEXT NOT NULL DEFAULT '',
-	etag          TEXT NOT NULL DEFAULT '',
-	last_modified TEXT NOT NULL DEFAULT '',
-	fetched_at    TEXT NOT NULL DEFAULT '',
-	checked_at    TEXT NOT NULL DEFAULT '',
-	tier          TEXT NOT NULL DEFAULT 'own',
-	reader        INTEGER NOT NULL DEFAULT 0,
-	gone_at       TEXT NOT NULL DEFAULT '',
-	visited_first TEXT NOT NULL DEFAULT '',
-	visited_last  TEXT NOT NULL DEFAULT '',
-	came_from     TEXT NOT NULL DEFAULT '',
-	meta          TEXT NOT NULL DEFAULT ''
-);
 `
 
 /** DB is an open corpus. It is safe for concurrent use; several programs may
@@ -111,10 +91,6 @@ func Open(path string) (*DB, error) {
 		raw.Close()
 		return nil, classify(err)
 	}
-	if err := addColumn(raw, "pages", "checked_at", "TEXT NOT NULL DEFAULT ''"); err != nil {
-		raw.Close()
-		return nil, classify(err)
-	}
 	var v string
 	err = raw.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&v)
 	switch {
@@ -143,13 +119,12 @@ func Open(path string) (*DB, error) {
 	return &DB{sql: raw, path: path}, nil
 }
 
-// upgrade takes a file from schema version from to SchemaVersion. Version 8
-// drops the pins and tags tables (user pins and tags are retired). Version 7
-// adds pages.meta, the page's front matter as JSON (empty means not read yet; the
-// next fill reads such a page again). Version 6
-// adds the sets and collections tables (created with the schema above). Version 5
-// drops the FTS5 table and its triggers (search reads the index now); the next
-// search builds the index.
+// upgrade takes a file from schema version from to SchemaVersion. Version 9
+// drops the pages table and the state that existed only because pages were
+// stored (excluded, attempts, sites): a corpus keeps index sets, not pages.
+// Version 8 drops the pins and tags tables (user pins and tags are retired).
+// Version 6 adds the sets and collections tables (created with the schema
+// above). Version 5 drops the FTS5 table and its triggers.
 func upgrade(raw *sql.DB, from int) error {
 	if from < 8 { // pins and user tags are retired
 		for _, q := range []string{`DROP TABLE IF EXISTS pins`, `DROP TABLE IF EXISTS tags`} {
@@ -158,8 +133,13 @@ func upgrade(raw *sql.DB, from int) error {
 			}
 		}
 	}
-	if from < 7 { // the front matter of each page; empty until the page is read again
-		if err := addColumn(raw, "pages", "meta", "TEXT NOT NULL DEFAULT ''"); err != nil {
+	if from < 9 { // no page is stored: the index sets are all that is kept
+		for _, q := range []string{`DROP TABLE IF EXISTS pages_fts`, `DROP TABLE IF EXISTS pages`, `DROP TABLE IF EXISTS excluded`, `DROP TABLE IF EXISTS attempts`, `DROP TABLE IF EXISTS sites`} {
+			if _, err := raw.Exec(q); err != nil {
+				return err
+			}
+		}
+		if _, err := raw.Exec(`VACUUM`); err != nil { // give the pages' disk space back
 			return err
 		}
 	}
@@ -168,13 +148,6 @@ func upgrade(raw *sql.DB, from int) error {
 		return err
 	}
 	defer tx.Rollback()
-	if from < 5 {
-		for _, q := range []string{`DROP TRIGGER IF EXISTS pages_ai`, `DROP TRIGGER IF EXISTS pages_ad`, `DROP TRIGGER IF EXISTS pages_au`, `DROP TABLE IF EXISTS pages_fts`} {
-			if _, err := tx.Exec(q); err != nil {
-				return err
-			}
-		}
-	}
 	if _, err := tx.Exec(`UPDATE meta SET value = ? WHERE key = 'schema_version'`, strconv.Itoa(SchemaVersion)); err != nil {
 		return err
 	}

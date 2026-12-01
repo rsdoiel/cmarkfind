@@ -69,6 +69,28 @@ keys of search results and <code>stats</code>. Schema 8 drops the
 schema 7; an older cmarkfind or cmarkbrowser exits 65 on that file.
 Front matter <code>tags</code> and <code>keywords</code> are searched as
 fields.</li>
+<li><strong>Schema 9</strong> drops the <code>pages</code>,
+<code>excluded</code>, <code>attempts</code> and <code>sites</code>
+tables from a file at schema 8 when it is opened (and vacuums the file);
+index sets, collections and settings are kept, and the index folder
+built before is searched as it was. A file at schema 9 is refused (exit
+65) by an older cmarkfind, so install cmarkfind and cmarkbrowser
+together.</li>
+<li><strong>No page is stored.</strong> A build reads the pages, builds
+the index set from them and keeps nothing: the <code>pages</code> table
+is no longer written or read (an old file keeps it until the schema
+change that follows). Hits take their title from the index and their
+tier from the set; a set’s page count is its index’s. A search never
+builds an index: a set whose index is missing or built by something else
+is left out (<code>ErrNeedsBuild</code> when it is the one named) until
+<code>indexer build</code> is run again. <code>set fields</code> stores
+a mapping that the next build uses. A web build with a failed page
+leaves the previous index set as it was; a folder build leaves the
+unreadable files out of the new one and still exits with their class.
+<code>stats</code> and <code>search</code> no longer count pages gone,
+and the <code>corpus.IndexPages</code>, <code>corpus.BuildSets</code>
+and <code>SearchOptions.NoBuild</code> calls and the
+<code>internal/oracle</code> package are removed.</li>
 <li><strong>A web build reads the whole site every time.</strong>
 <code>-batch</code>, <code>-every</code> and <code>-until-done</code>
 are removed, with <code>remaining</code> in the report,

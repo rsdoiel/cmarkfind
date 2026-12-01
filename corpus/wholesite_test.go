@@ -31,7 +31,7 @@ func TestARefillAsksForEveryPageAndSendsNoValidators(t *testing.T) {
 		}
 	}
 	if after := fetchedAts(t, path); fmt.Sprint(before) != fmt.Sprint(after) {
-		t.Errorf("an identical page was written again:\n%v\n%v", before, after)
+		t.Errorf("an identical site was built again:\n%v\n%v", before, after)
 	}
 }
 

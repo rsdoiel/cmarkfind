@@ -10,38 +10,23 @@ import (
 	"github.com/rsdoiel/markdownweb/toc"
 )
 
-func pageRows(t *testing.T, db *DB) int {
-	t.Helper()
-	var n int
-	if err := db.sql.QueryRow(`SELECT count(*) FROM pages`).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	return n
-}
-
 // DR-0022: a fill keeps nothing of a page; the index set is all that is left.
 func TestAFillStoresNoPagesAndTheSetIsSearchableAndCounted(t *testing.T) {
 	ctx := context.Background()
 	t.Setenv("CMARKFIND_INDEX", "")
-	db, _ := open(t)
+	db, path := open(t)
 	fill(t, db, site(t, threePages))
-	if n := pageRows(t, db); n != 0 {
-		t.Errorf("a local fill stored %d pages", n)
-	}
 	w := newWebSite(t, remote(t))
 	if _, err := fillRemote(t, db, w, fetch.Options{}, toc.Limits{}); err != nil {
 		t.Fatal(err)
-	}
-	if n := pageRows(t, db); n != 0 {
-		t.Errorf("a web fill stored %d pages", n)
 	}
 	dir := t.TempDir()
 	os.WriteFile(dir+"/n.md", []byte("# Note\n\nQuokkas.\n"), 0o644)
 	if _, err := db.FillCollection(ctx, "notes", dir, toc.Limits{}); err != nil {
 		t.Fatal(err)
 	}
-	if n := pageRows(t, db); n != 0 {
-		t.Errorf("a collection fill stored %d pages", n)
+	if tables(t, path)["pages"] {
+		t.Error("a file has a table of pages")
 	}
 	sets, err := db.Sets(ctx)
 	if err != nil || len(sets) != 3 {

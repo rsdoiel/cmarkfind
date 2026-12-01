@@ -29,13 +29,13 @@ func TestAVersion5FileUpgradesInPlaceToSchema6KeepingEveryRow(t *testing.T) {
 		t.Fatalf("open schema 5: %v", err)
 	}
 	defer db2.Close()
-	if SchemaVersion != 8 {
-		t.Errorf("SchemaVersion = %d, want 8", SchemaVersion)
+	if SchemaVersion < 8 {
+		t.Errorf("SchemaVersion = %d, want at least 8", SchemaVersion)
 	}
 	var v string
 	db2.sql.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&v)
-	if v != strconv.Itoa(8) {
-		t.Errorf("schema_version = %q, want 8", v)
+	if v != strconv.Itoa(SchemaVersion) {
+		t.Errorf("schema_version = %q, want %d", v, SchemaVersion)
 	}
 	tb := tables(t, path)
 	for _, want := range []string{"sets", "collections"} {

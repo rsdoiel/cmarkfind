@@ -586,7 +586,7 @@ func TestAnUnparsableDateIsAWarningOnFillAndTheExitIs0(t *testing.T) {
 	if r := do(t, "-db", db, "search", "zebra"); r.code != 0 {
 		t.Errorf("both pages are found by their text: %+v", r)
 	}
-	if r := do(t, "-db", db, "stats"); !strings.Contains(r.out, "schema 8") {
+	if r := do(t, "-db", db, "stats"); !strings.Contains(r.out, "schema 9") {
 		t.Errorf("schema: %q", r.out)
 	}
 }

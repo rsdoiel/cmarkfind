@@ -205,7 +205,7 @@ func TestARefillOfAnUnchangedSiteWritesNothing(t *testing.T) {
 		t.Errorf("report %+v", r)
 	}
 	if after := fetchedAts(t, path); fmt.Sprint(before) != fmt.Sprint(after) {
-		t.Errorf("fetched_at changed:\n%v\n%v", before, after)
+		t.Errorf("a set was built again:\n%v\n%v", before, after)
 	}
 }
 
@@ -216,7 +216,7 @@ func fetchedAts(t *testing.T, path string) []string {
 		t.Fatal(err)
 	}
 	defer raw.Close()
-	rows, err := raw.Query(`SELECT address || ' ' || fetched_at FROM pages ORDER BY address`)
+	rows, err := raw.Query(`SELECT site || ' ' || generation FROM sets ORDER BY site`)
 	if err != nil {
 		t.Fatal(err)
 	}
