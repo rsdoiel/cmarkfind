@@ -3,12 +3,10 @@ package corpus
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
-	"time"
 
 	"github.com/rsdoiel/markdownweb/fetch"
 	"github.com/rsdoiel/markdownweb/page"
@@ -45,8 +43,7 @@ import (
  *       "https://example.org/.well-known/toc.opml", toc.Limits{})
  */
 func (d *DB) FillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, lim toc.Limits) (*FillReport, error) {
-	rep, err := d.fillRemote(ctx, f, tocURL, lim)
-	return d.afterFill(ctx, rep, err)
+	return d.fillRemote(ctx, f, tocURL, lim)
 }
 
 func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, lim toc.Limits) (*FillReport, error) {
@@ -61,8 +58,6 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 		return nil, err
 	}
 	rep := &FillReport{Complete: l.Complete, Listed: len(l.Pages)}
-	now := time.Now().UTC().Format(time.RFC3339)
-
 	var firstErr error
 	fail := func(err error) {
 		rep.Failed++
@@ -70,33 +65,19 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 			firstErr = err
 		}
 	}
-	present := map[string]bool{}
+	var pages []setPage
 	for _, p := range l.Pages {
 		if err := ctx.Err(); err != nil {
 			rep.Complete = false
 			return rep, err
 		}
-		// What is stored for the page: its text's hash, whether it is gone and
-		// whether its front matter was read. A failed page stays as it is.
-		var hash, goneAt, meta string
-		exists := true
-		err := d.sql.QueryRowContext(ctx, `SELECT hash, gone_at, meta FROM pages WHERE address = ?`, p.URL).Scan(&hash, &goneAt, &meta)
-		if errors.Is(err, sql.ErrNoRows) {
-			exists = false
-		} else if err != nil {
-			return rep, classify(err)
-		}
-		gone := goneAt != ""
-		keep := exists && !gone // what "present" means if this page fails
 		res, err := f.GetIf(ctx, p.URL, page.Accept, fetch.Validators{})
 		switch {
 		case errors.Is(err, fetch.ErrForbidden):
 			rep.Forbidden++
-			present[p.URL] = keep
 			continue
 		case err != nil:
 			fail(err)
-			present[p.URL] = keep
 			continue
 		}
 		switch {
@@ -105,7 +86,6 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 			continue
 		case res.Status < 200 || res.Status > 299:
 			fail(&statusError{p.URL, res.Status})
-			present[p.URL] = keep
 			continue
 		}
 		if !page.IsMarkdown(res.ContentType, pathOf(p.URL)) {
@@ -115,55 +95,17 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 		pg, err := page.Parse(res.Body)
 		if err != nil {
 			fail(err)
-			present[p.URL] = keep
 			continue
 		}
-		present[p.URL] = true
 		sum := sha256.Sum256(res.Body)
-		newHash := hex.EncodeToString(sum[:])
-		if exists && hash == newHash && !gone && meta != "" {
-			rep.Unchanged++ // the same text: nothing is written
-			continue
-		}
-		title := pg.Title()
-		if title == "" {
-			title = firstHeading(pg.Body)
-		}
-		if title == "" {
-			title = p.Title
-		}
-		pub := metaStr(pg, "pubDate")
-		if pub == "" {
-			pub = metaStr(pg, "date")
-		}
-		if err := upsert(ctx, d.sql, stored{address: p.URL, site: tocURL, tier: "toc", title: title, desc: descriptionOf(pg),
-			pub: pub, body: pg.Body, hash: newHash, etag: res.ETag, lastModified: res.LastModified, now: now, checked: stamp(), meta: metaJSON(pg)}); err != nil {
-			return rep, classify(err)
-		}
-		if exists {
-			rep.Updated++
-		} else {
-			rep.Added++
-		}
+		pages = append(pages, newSetPage(p.URL, p.Title, pg, hex.EncodeToString(sum[:])))
 	}
-	if ctx.Err() != nil {
+	if err := ctx.Err(); err != nil {
 		rep.Complete = false
-		return rep, ctx.Err()
+		return rep, err
 	}
-	if l.Complete {
-		tx, err := d.sql.BeginTx(ctx, nil)
-		if err != nil {
-			return rep, classify(err)
-		}
-		defer tx.Rollback()
-		n, err := markGone(ctx, tx, tocURL, present, now)
-		if err != nil {
-			return rep, classify(err)
-		}
-		rep.Gone = n
-		if err := tx.Commit(); err != nil {
-			return rep, classify(err)
-		}
+	if err := d.replaceSet(ctx, tocURL, pages, rep, true); err != nil {
+		return rep, err
 	}
 	return rep, firstErr
 }

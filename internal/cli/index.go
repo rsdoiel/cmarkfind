@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"strings"
 	"time"
@@ -72,44 +71,6 @@ func indexSets(ctx context.Context, db *corpus.DB, verb string, args []string) (
 		}
 	}
 	return nil, fmt.Errorf("%w: %s", corpus.ErrNoSet, args[0])
-}
-
-func (o *out) rebuildIndexes(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("indexer rebuild", o)
-	chunk := fset.Int("chunk", 0, "")
-	if err := parse(fset, args, o, j); err != nil {
-		return err
-	}
-	chunkSet := false
-	fset.Visit(func(f *flag.Flag) { chunkSet = chunkSet || f.Name == "chunk" })
-	if chunkSet && *chunk < 1 {
-		return fmt.Errorf("%w: -chunk must be at least 1", ErrUsage)
-	}
-	db, err := openExisting(dbFile)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	sets, err := indexSets(ctx, db, "build", fset.Args())
-	if err != nil {
-		return err
-	}
-	site := ""
-	if fset.NArg() == 1 && len(sets) == 1 {
-		site = sets[0].Name
-	}
-	b, err := db.BuildSets(ctx, site, *chunk)
-	o.indexWarnings(db)
-	if err != nil {
-		return err
-	}
-	if o.json {
-		out, _ := json.Marshal(map[string]any{"built": b.Built, "unchanged": b.Unchanged})
-		fmt.Fprintf(o.stdout, "%s\n", out)
-		return nil
-	}
-	fmt.Fprintf(o.stdout, "built %d, unchanged %d\n", b.Built, b.Unchanged)
-	return nil
 }
 
 func (o *out) indexValidate(ctx context.Context, dbFile string, args []string) error {

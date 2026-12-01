@@ -79,9 +79,6 @@ func (d *DB) SetFetchOptions(o fetch.Options) { d.fetchOpt = o }
  *   src, err := db.SetSource(ctx, "https://example.org/.well-known/toc.opml")
  */
 func (d *DB) SetSource(ctx context.Context, name string) (string, error) {
-	if err := d.ensureSets(ctx); err != nil {
-		return "", err
-	}
 	var src string
 	err := d.sql.QueryRowContext(ctx, `SELECT source FROM sets WHERE site = ?`, name).Scan(&src)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -110,9 +107,6 @@ func (d *DB) SetSource(ctx context.Context, name string) (string, error) {
 func (d *DB) AddRemoteSet(ctx context.Context, name, source, manifestURL string) (*RemoteSet, error) {
 	if source != "mirror" && source != "reference" {
 		return nil, fmt.Errorf("corpus: a set's source is mirror or reference, not %q", source)
-	}
-	if err := d.ensureSets(ctx); err != nil {
-		return nil, err
 	}
 	var one int
 	if err := d.sql.QueryRowContext(ctx, `SELECT 1 FROM sets WHERE site = ?`, name).Scan(&one); err == nil {
@@ -209,22 +203,16 @@ func (d *DB) openRemoteSet(ctx context.Context, site, source string) (*index.Ind
 	return ix, nil
 }
 
-// publishedPages is the pages the mirror and reference sets among sites hold,
-// by their manifests (a search counts them as searched).
-func (d *DB) publishedPages(ctx context.Context, sites []string) (int, error) {
-	sources, err := d.sourcesOf(ctx)
-	if err != nil {
-		return 0, err
-	}
+// indexedPages is the number of pages in the indexes of the given sets: what
+// searching them can reach. A set with no index counts none.
+func (d *DB) indexedPages(sites []string) int {
 	n := 0
 	for _, s := range sites {
-		if src := sources[s]; src != "" && src != "local" {
-			if ix, err := index.Open(d.SetIndexDir(s)); err == nil {
-				n += ix.Count()
-			}
+		if ix, err := index.Open(d.SetIndexDir(s)); err == nil {
+			n += ix.Count()
 		}
 	}
-	return n, nil
+	return n
 }
 
 // refuseRemoteSet is ErrRemoteSet when name is a mirror or reference: an act

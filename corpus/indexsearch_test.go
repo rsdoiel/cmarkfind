@@ -117,33 +117,40 @@ func TestForgetKeepsTheIndexInStep(t *testing.T) {
 	}
 }
 
-func TestASearchBuildsAMissingIndex(t *testing.T) {
+func TestABuildAgainRestoresAMissingIndex(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
-	fill(t, db, site(t, threePages))
+	root := site(t, threePages)
+	fill(t, db, root)
 	dir := setDirOf(t, db)
 	if err := os.RemoveAll(db.IndexDir()); err != nil {
 		t.Fatal(err)
 	}
+	fill(t, db, root)
 	if n := len(search(t, db, "otter").Hits); n != 1 {
 		t.Errorf("%d hits", n)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "manifest.json")); err != nil {
-		t.Error("the index was not rebuilt:", err)
+		t.Error("the index was not built again:", err)
 	}
 }
 
-func TestASearchRebuildsAnIndexThatIsNotThisCorpusOnes(t *testing.T) {
+func TestAnIndexThatIsNotThisCorpusOnesIsNotServedAndABuildReplacesIt(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
-	fill(t, db, site(t, threePages))
+	root := site(t, threePages)
+	fill(t, db, root)
 	// someone builds another index into the directory, a higher generation
 	other := []index.Doc{{Address: "https://elsewhere.example/x.md", Title: "X", Body: "zebra"}}
 	if err := index.Build(setDirOf(t, db), other, index.BuildOptions{Generation: 99}); err != nil {
 		t.Fatal(err)
 	}
+	if r, err := db.Search(context.Background(), "zebra", 10); err == nil && len(r.Hits) != 0 {
+		t.Errorf("a foreign page was served: %d", len(r.Hits))
+	}
+	fill(t, db, root)
 	if n := len(search(t, db, "zebra").Hits); n != 0 {
-		t.Errorf("a foreign page was served: %d", n)
+		t.Errorf("a foreign page was served after a build: %d", n)
 	}
 	if n := len(search(t, db, "otter").Hits); n != 1 {
 		t.Errorf("own page lost: %d", n)
@@ -198,50 +205,6 @@ END;
 INSERT INTO pages_fts(pages_fts) VALUES ('rebuild');
 `
 
-// A schema 4 file has the FTS5 table and its triggers. Opening it drops them,
-// keeps every page, pin and tag, and the next search finds pages
-// through a freshly built index.
-func TestAVersion4FileUpgradesInPlaceDropsFTS5AndSearchesTheIndex(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
-	db, path := open(t)
-	root := site(t, rankSite2())
-	fill(t, db, root)
-	db.Close()
-	os.RemoveAll(filepath.Join(filepath.Dir(path), "index"))
-	raw, err := sql.Open("sqlite", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.Exec(v4FTS + `UPDATE meta SET value = '4' WHERE key = 'schema_version'; DELETE FROM meta WHERE key LIKE 'index%'`); err != nil {
-		t.Fatal(err)
-	}
-	raw.Close()
-
-	db2, err := Open(path)
-	if err != nil {
-		t.Fatalf("open v4: %v", err)
-	}
-	defer db2.Close()
-	for n := range tables(t, path) {
-		if strings.HasPrefix(n, "pages_fts") || strings.HasPrefix(n, "pages_a") {
-			t.Errorf("left behind: %q", n)
-		}
-	}
-	r := search(t, db2, "otter")
-	if len(r.Hits) != 2 || r.Hits[0].Address == weakAddr {
-		t.Errorf("hits %+v", r.Hits)
-	}
-	// writing a page after the upgrade must not reach for the dropped table
-	if _, err := db2.sql.Exec(`UPDATE pages SET title = 'Changed' WHERE address = ?`, otherAddr); err != nil {
-		t.Errorf("update after upgrade: %v", err)
-	}
-	var v string
-	db2.sql.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&v)
-	if v != "8" || SchemaVersion != 8 {
-		t.Errorf("schema_version %q, constant %d", v, SchemaVersion)
-	}
-}
-
 func rankSite2() map[string]*string {
 	return map[string]*string{
 		"strong.md": s("# Otter otter\n\nOtter otter otter otter.\n"),
@@ -274,7 +237,7 @@ func TestTwoBuildsAtOnceLeaveASoundIndexAndNeitherFails(t *testing.T) {
 	errs := make(chan error, 8)
 	for i := 0; i < 4; i++ {
 		go func() {
-			_, err := db.BuildSets(ctx, "", 0)
+			_, err := rebuildAll(ctx, db)
 			errs <- err
 		}()
 		go func() {
@@ -330,9 +293,6 @@ func TestASecondCorpusIsRefusedAnIndexFolderTheFirstOwnsAndTheFirstIsLeftAlone(t
 	if !errors.Is(err, ErrIndexShared) {
 		t.Fatalf("fill into an owned folder: %v", err)
 	}
-	if _, err := two.Search(ctx, "zebras", 10); !errors.Is(err, ErrIndexShared) {
-		t.Errorf("search: %v", err)
-	}
 	for i := 0; i < 3; i++ { // the first corpus keeps its index, with no rebuilding back and forth
 		if n := len(search(t, one, "otter").Hits); n != 1 {
 			t.Fatalf("the owner lost its index: %d hits", n)
@@ -356,8 +316,7 @@ func TestAnIndexFolderWithNoOwnerIsAdoptedByTheFirstCorpusThatBuildsIt(t *testin
 		t.Errorf("%d hits", n)
 	}
 	two := openAt(t)
-	two.FillLocal(context.Background(), site(t, map[string]*string{"z.md": s("# Zebras\n\nstripes\n")}), tocLimits()) // stores the page; the build is refused
-	if _, err := two.Search(context.Background(), "zebras", 10); !errors.Is(err, ErrIndexShared) {
+	if _, err := two.FillLocal(context.Background(), site(t, map[string]*string{"z.md": s("# Zebras\n\nstripes\n")}), tocLimits()); !errors.Is(err, ErrIndexShared) {
 		t.Errorf("the adopted folder should now be owned: %v", err)
 	}
 }
@@ -379,10 +338,11 @@ func TestACopiedCorpusFileKeepsItsIndexFolder(t *testing.T) {
 
 func tocLimits() toc.Limits { return toc.Limits{} }
 
-func TestAnIndexOfAnEarlierAnalyzerIsRebuiltBySearch(t *testing.T) {
+func TestAnIndexOfAnEarlierAnalyzerIsRebuiltByABuild(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
-	fill(t, db, site(t, threePages))
+	root := site(t, threePages)
+	fill(t, db, root)
 	mp := filepath.Join(setDirOf(t, db), "manifest.json")
 	raw, err := os.ReadFile(mp)
 	if err != nil {
@@ -395,12 +355,12 @@ func TestAnIndexOfAnEarlierAnalyzerIsRebuiltBySearch(t *testing.T) {
 	if _, err := index.Open(setDirOf(t, db)); err == nil {
 		t.Fatal("a v1 index opened")
 	}
-	res, err := db.Search(context.Background(), "otter", 10)
-	if err != nil {
-		t.Fatalf("search over an old index: %v", err)
+	if res, err := db.Search(context.Background(), "otter", 10); err == nil && len(res.Hits) != 0 {
+		t.Fatalf("hits from an index in an earlier word rule: %+v", res.Hits)
 	}
-	if res == nil || len(res.Hits) == 0 {
-		t.Fatal("no hits after the rebuild")
+	fill(t, db, root)
+	if res, err := db.Search(context.Background(), "otter", 10); err != nil || len(res.Hits) == 0 {
+		t.Fatalf("no hits after the build: %v", err)
 	}
 	if _, err := index.Open(setDirOf(t, db)); err != nil {
 		t.Fatalf("index after search: %v", err)

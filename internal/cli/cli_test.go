@@ -126,14 +126,14 @@ func TestFillWithAFailingPageFinishesThenExitsWithItsClass(t *testing.T) {
 	srv := webSite(t, "/b.md")
 	db := dbPath(t)
 	r := do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL)
-	if r.code != 69 || !strings.Contains(r.out, "added 2") || !strings.Contains(r.out, "failed 1") {
+	if r.code != 69 || !strings.Contains(r.out, "added 0") || !strings.Contains(r.out, "failed 1") {
 		t.Fatalf("%+v", r)
 	}
 	if !strings.HasPrefix(r.errOut, "cmarkfind: ") {
 		t.Errorf("stderr %q", r.errOut)
 	}
-	if s := do(t, "-db", db, "search", "badgers"); s.code != 0 {
-		t.Errorf("the pages that worked are searchable: %+v", s)
+	if s := do(t, "-db", db, "search", "badgers"); s.code != 1 {
+		t.Errorf("a run with a failed page builds no index set: %+v", s)
 	}
 }
 
@@ -181,7 +181,7 @@ func TestStats(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	j := parseJSON(t, do(t, "-db", db, "stats", "-json").out)
-	if j["pages"] != float64(3) || j["gone"] != float64(0) || j["schema_version"] != float64(corpus.SchemaVersion) || j["path"] != db {
+	if j["pages"] != float64(3) || j["schema_version"] != float64(corpus.SchemaVersion) || j["path"] != db {
 		t.Errorf("json %v", j)
 	}
 	if sites, _ := j["sites"].([]any); len(sites) != 1 {

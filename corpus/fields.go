@@ -229,9 +229,6 @@ func (d *DB) setOverrides(ctx context.Context, site string) (map[string]fieldEnt
  *   m, err := db.FieldMapping(ctx, site)
  */
 func (d *DB) FieldMapping(ctx context.Context, site string) (*Mapping, error) {
-	if err := d.ensureSets(ctx); err != nil {
-		return nil, err
-	}
 	over, err := d.setOverrides(ctx, site)
 	if err != nil {
 		return nil, err
@@ -383,9 +380,6 @@ func parseAssignment(a string) (assignment, error) {
  *   err := db.AssignFields(ctx, site, []string{`datePublished=date,facet,"Pub Date"`, "keywords=none"})
  */
 func (d *DB) AssignFields(ctx context.Context, site string, assignments []string) error {
-	if err := d.ensureSets(ctx); err != nil {
-		return err
-	}
 	if err := d.refuseRemoteSet(ctx, site); err != nil {
 		return err
 	}

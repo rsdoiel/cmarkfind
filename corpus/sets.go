@@ -59,32 +59,6 @@ type SetInfo struct {
 	Root          string // the folder of a collection; empty for any other set
 }
 
-// ensureSets makes the sets table agree with the pages: a set for every site
-// that has a page row, none for a site that has none.
-func (d *DB) ensureSets(ctx context.Context) error {
-	if _, err := d.sql.ExecContext(ctx, `INSERT OR IGNORE INTO sets(site, source, added_at) SELECT DISTINCT site, 'local', ? FROM pages WHERE site <> ''`, stamp()); err != nil {
-		return classify(err)
-	}
-	rows, err := d.sql.QueryContext(ctx, `SELECT site FROM sets WHERE source = 'local' AND site NOT IN (SELECT DISTINCT site FROM pages)`)
-	if err != nil {
-		return classify(err)
-	}
-	var stale []string
-	for rows.Next() {
-		var s string
-		if err := rows.Scan(&s); err != nil {
-			rows.Close()
-			return classify(err)
-		}
-		stale = append(stale, s)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return classify(err)
-	}
-	return d.dropSets(ctx, stale) // a site whose pages are all deleted has no set, and no index folder
-}
-
 // slug is a readable, folder-safe form of a site key.
 func slug(site string) string {
 	var b strings.Builder
@@ -133,53 +107,39 @@ func (d *DB) SetIndexDir(site string) string {
  *   ctx (context.Context) — cancels the query
  *
  * Returns:
- *   []SetInfo — every set; empty for a corpus with no pages
+ *   []SetInfo — every set; empty for a corpus with no index set
  *   error     — from the database
  *
  * Example:
  *   sets, err := db.Sets(ctx)
  */
 func (d *DB) Sets(ctx context.Context) ([]SetInfo, error) {
-	if err := d.ensureSets(ctx); err != nil {
-		return nil, err
-	}
-	return d.listSets(ctx, false)
+	return d.listSets(ctx)
 }
 
-/** SetsReadOnly lists the index sets as Sets does and writes nothing: a site
- * with pages but no set row is listed as a local set, and a local set row with
- * no pages is left out, where Sets would repair the table first. The search
- * service uses it so that it never changes the corpus file.
+/** SetsReadOnly lists the index sets as Sets does. Listing writes nothing, so
+ * the two are the same; the search service keeps using this name to say so.
  *
  * Parameters:
  *   ctx (context.Context) — cancels the query
  *
  * Returns:
- *   []SetInfo — every set; empty for a corpus with no pages
+ *   []SetInfo — every set; empty for a corpus with no index set
  *   error     — from the database
  *
  * Example:
  *   sets, err := db.SetsReadOnly(ctx)
  */
 func (d *DB) SetsReadOnly(ctx context.Context) ([]SetInfo, error) {
-	return d.listSets(ctx, true)
+	return d.listSets(ctx)
 }
 
-// listSets is the body of Sets and SetsReadOnly. With readOnly it reads the
-// sets table and the pages together instead of trusting the table.
-func (d *DB) listSets(ctx context.Context, readOnly bool) ([]SetInfo, error) {
-	from := `sets s`
-	if readOnly {
-		from = `(SELECT site, source, ignored, fields_version, fields FROM sets
-  WHERE source <> 'local' OR site IN (SELECT DISTINCT site FROM pages)
-  UNION ALL
-  SELECT DISTINCT site, 'local', 0, 0, '' FROM pages WHERE site <> '' AND site NOT IN (SELECT site FROM sets)) s`
-	}
+// listSets reads the sets table. A set's page count is its index's document count.
+func (d *DB) listSets(ctx context.Context) ([]SetInfo, error) {
 	rows, err := d.sql.QueryContext(ctx, `
 SELECT s.site, s.source, s.ignored, s.fields_version, s.fields,
-       (SELECT count(*) FROM pages p WHERE p.site = s.site AND p.gone_at = ''),
        coalesce((SELECT root FROM collections c WHERE c.name = s.site), '')
-FROM `+from+` ORDER BY s.site`)
+FROM sets s ORDER BY s.site`)
 	if err != nil {
 		return nil, classify(err)
 	}
@@ -188,14 +148,14 @@ FROM `+from+` ORDER BY s.site`)
 	for rows.Next() {
 		var s SetInfo
 		var ign int
-		if err := rows.Scan(&s.Name, &s.Source, &ign, &s.FieldsVersion, &s.Fields, &s.Pages, &s.Root); err != nil {
+		if err := rows.Scan(&s.Name, &s.Source, &ign, &s.FieldsVersion, &s.Fields, &s.Root); err != nil {
 			return nil, classify(err)
 		}
 		s.Ignored = ign != 0
 		s.IndexDir = d.SetIndexDir(s.Name)
 		_, ferr := os.Stat(filepath.Join(s.IndexDir, "manifest.json"))
 		s.Built = ferr == nil
-		if s.Source != "local" && s.Built { // a published index holds the pages, not the corpus
+		if s.Built {
 			if ix, err := index.Open(s.IndexDir); err == nil {
 				s.Pages = ix.Count()
 			}
@@ -286,9 +246,6 @@ func (d *DB) ResolveSet(ctx context.Context, name string) (string, error) {
  *   err := db.IgnoreSet(ctx, site, true)
  */
 func (d *DB) IgnoreSet(ctx context.Context, site string, ignored bool) error {
-	if err := d.ensureSets(ctx); err != nil {
-		return err
-	}
 	v := 0
 	if ignored {
 		v = 1
@@ -322,9 +279,6 @@ func (d *DB) IgnoreSet(ctx context.Context, site string, ignored bool) error {
  *   err := db.SetFields(ctx, site, 1, `{"author":["facet"]}`)
  */
 func (d *DB) SetFields(ctx context.Context, site string, version int, blob string) error {
-	if err := d.ensureSets(ctx); err != nil {
-		return err
-	}
 	if err := d.refuseRemoteSet(ctx, site); err != nil {
 		return err
 	}
@@ -375,39 +329,7 @@ func (d *DB) retireTopLevel() error {
 	return nil
 }
 
-/** SetBuild is what BuildSets did.
- *
- * Fields:
- *   Built (int)     — sets whose index was written
- *   Unchanged (int) — sets whose index was already current
- *
- * Example:
- *   fmt.Printf("built %d, unchanged %d\n", b.Built, b.Unchanged)
- */
-type SetBuild struct {
-	Built     int
-	Unchanged int
-}
-
 type setPage struct{ address, title, description, body, hash, meta string }
-
-// setPages are a set's live pages, in address order.
-func (d *DB) setPages(ctx context.Context, site string) ([]setPage, error) {
-	rows, err := d.sql.QueryContext(ctx, `SELECT address, title, description, body, hash, meta FROM pages WHERE site = ? AND gone_at = '' ORDER BY address`, site)
-	if err != nil {
-		return nil, classify(err)
-	}
-	defer rows.Close()
-	var out []setPage
-	for rows.Next() {
-		var p setPage
-		if err := rows.Scan(&p.address, &p.title, &p.description, &p.body, &p.hash, &p.meta); err != nil {
-			return nil, classify(err)
-		}
-		out = append(out, p)
-	}
-	return out, classify(rows.Err())
-}
 
 // buildRevision changes when what an index is built from the same pages changes
 // (2: filter files for the front matter fields), so every set is built again once.
@@ -425,62 +347,10 @@ func inputDigest(fieldsVersion int, fields string, pages []setPage) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-/** BuildSets builds the index of a set, or of every set when site is empty, but
- * only the ones that need it: a set is built when its folder holds no index, the
- * index is not the one the corpus last built, or its inputs (the analyzer, the
- * field mapping, the pages it holds) differ from the last
- * build's. The generation goes up by one from the index already there, and the
- * files the old manifest named are pruned.
- *
- * Parameters:
- *   ctx (context.Context) — cancels the build
- *   site (string)         — the set's site key as ResolveSet returns it; "" for every set
- *   chunk (int)           — entries per word chunk; 0 means the default
- *
- * Returns:
- *   *SetBuild — how many sets were built and how many were already current
- *   error     — ErrNoSet; database errors; index.ErrData for a bad page set;
- *               ErrIndex when files cannot be written; ErrIndexShared when
- *               another corpus owns the folder
- *
- * Example:
- *   b, err := db.BuildSets(ctx, "", 0)
- */
-func (d *DB) BuildSets(ctx context.Context, site string, chunk int) (*SetBuild, error) {
-	if err := d.claim(ctx); err != nil {
-		return nil, err
-	}
-	sets, err := d.Sets(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var todo []string
-	for _, s := range sets {
-		if (site == "" || s.Name == site) && s.Source == "local" { // a mirror or reference is never built here
-			todo = append(todo, s.Name)
-		}
-	}
-	if site != "" && len(todo) == 0 && !hasSet(sets, site) {
-		return nil, fmt.Errorf("%w: %s", ErrNoSet, site)
-	}
-	out := &SetBuild{}
-	for _, s := range todo {
-		_, built, err := d.buildSet(ctx, s, chunk, false)
-		if err != nil {
-			return out, err
-		}
-		if built {
-			out.Built++
-		} else {
-			out.Unchanged++
-		}
-	}
-	return out, nil
-}
-
-// buildSet builds one set when it needs it (or when force is true) and returns
-// its opened index and whether it was written.
-func (d *DB) buildSet(ctx context.Context, site string, chunk int, force bool) (*index.Index, bool, error) {
+// buildSet writes the index of a set from the documents just read, unless the
+// set's index is already the one these documents make. It returns the opened
+// index and whether it was written. The set's row must exist.
+func (d *DB) buildSet(ctx context.Context, site string, pages []setPage) (*index.Index, bool, error) {
 	var version, gen int
 	var fields, stored, oldOnly, source string
 	err := d.sql.QueryRowContext(ctx, `SELECT fields_version, fields, input_digest, generation, document_only, source FROM sets WHERE site = ?`, site).
@@ -491,14 +361,10 @@ func (d *DB) buildSet(ctx context.Context, site string, chunk int, force bool) (
 	if source != "local" {
 		return nil, false, fmt.Errorf("%w: %s", ErrRemoteSet, site) // its index is the publisher's, not built here
 	}
-	pages, err := d.setPages(ctx, site)
-	if err != nil {
-		return nil, false, err
-	}
 	digest := inputDigest(version, fields, pages)
 	dir := d.SetIndexDir(site)
 	old, oerr := index.Open(dir)
-	if !force && oerr == nil && digest == stored && int(old.Generation()) == gen {
+	if oerr == nil && digest == stored && int(old.Generation()) == gen {
 		return old, false, nil
 	}
 	mapping, err := d.FieldMapping(ctx, site)
@@ -518,7 +384,7 @@ func (d *DB) buildSet(ctx context.Context, site string, chunk int, force bool) (
 	if oerr == nil {
 		next = old.Generation() + 1
 	}
-	rep, err := index.BuildWithReport(dir, docs, index.BuildOptions{ChunkEntries: chunk, Generation: next, Fields: mapping.specs()})
+	rep, err := index.BuildWithReport(dir, docs, index.BuildOptions{Generation: next, Fields: mapping.specs()})
 	if err != nil {
 		if index.IsDataError(err) {
 			return nil, false, err
@@ -570,23 +436,11 @@ func (d *DB) noteBuild(rep *index.BuildReport, words []string, previous string) 
 	}
 }
 
-// currentSet opens a set's index, building it first when the folder holds none
-// or the one there is not the one this corpus last built.
+// currentSet opens a set's index. It never builds: a set whose index is not
+// there, or is not the one this corpus last built, is ErrNeedsBuild.
 func (d *DB) currentSet(ctx context.Context, site string) (*index.Index, error) {
-	return d.currentSetOpt(ctx, site, false)
-}
-
-// currentSetOpt is currentSet; with noBuild it writes nothing and a set that
-// would need a build is ErrNeedsBuild.
-func (d *DB) currentSetOpt(ctx context.Context, site string, noBuild bool) (*index.Index, error) {
-	var claimErr error
-	if noBuild {
-		claimErr = d.checkOwner(ctx)
-	} else {
-		claimErr = d.claim(ctx)
-	}
-	if claimErr != nil {
-		return nil, claimErr
+	if err := d.checkOwner(ctx); err != nil {
+		return nil, err
 	}
 	var gen int
 	var source string
@@ -604,16 +458,7 @@ func (d *DB) currentSetOpt(ctx context.Context, site string, noBuild bool) (*ind
 	if oerr == nil && int(ix.Generation()) == gen && gen > 0 {
 		return ix, nil
 	}
-	if index.IsAnalyzerError(oerr) && source != "local" {
-		// an index fetched from elsewhere in a word rule this program lacks is
-		// not ours to rebuild
-		return nil, fmt.Errorf("%s: %w", site, oerr)
-	}
-	if noBuild {
-		return nil, fmt.Errorf("%w: %s", ErrNeedsBuild, site)
-	}
-	ix, _, err = d.buildSet(ctx, site, 0, true)
-	return ix, err
+	return nil, fmt.Errorf("%w: %s", ErrNeedsBuild, site)
 }
 
 // setsToSearch is the sets a search reads: the one named, or every set that is

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -107,8 +106,7 @@ func (d *DB) FillLocalWith(ctx context.Context, root string, lim toc.Limits, opt
 			return nil, err
 		}
 	}
-	rep, err := d.fillLocal(ctx, root, lim, base)
-	return d.afterFill(ctx, rep, err)
+	return d.fillLocal(ctx, root, lim, base)
 }
 
 /** ErrSiteURL is wrapped by ParseSiteURL and FillLocalWith for a published
@@ -168,22 +166,17 @@ func (d *DB) fillLocal(ctx context.Context, root string, lim toc.Limits, base *u
 	return d.storeLocal(ctx, abs, l, base, &FillReport{})
 }
 
-// storeLocal stores the pages of a listing of files on disk under the site key
-// abs, marks the site's pages the listing no longer holds as gone (when the
-// listing is complete) and records how many pages it listed. rep carries the
-// counts a caller already has; it is returned.
+// storeLocal reads the pages of a listing of files on disk and makes them the
+// set abs (see replaceSet). rep carries the counts a caller already has; it is
+// returned.
 func (d *DB) storeLocal(ctx context.Context, abs string, l *toc.Listing, base *url.URL, rep *FillReport) (*FillReport, error) {
 	rep.Complete = l.Complete
-	tx, err := d.sql.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, classify(err)
-	}
-	defer tx.Rollback()
-
-	now := time.Now().UTC().Format(time.RFC3339)
-	present := map[string]bool{}
+	var pages []setPage
 	var firstErr error
 	for _, p := range l.Pages {
+		if err := ctx.Err(); err != nil {
+			return rep, err
+		}
 		if base != nil {
 			p.URL = rebase(p.URL, base)
 		}
@@ -203,47 +196,26 @@ func (d *DB) storeLocal(ctx context.Context, abs string, l *toc.Listing, base *u
 			}
 			continue
 		}
-		present[p.URL] = true
 		sum := sha256.Sum256([]byte(pg.Raw))
-		hash := hex.EncodeToString(sum[:])
-		var oldHash, oldGone, oldMeta string
-		err = tx.QueryRowContext(ctx, `SELECT hash, gone_at, meta FROM pages WHERE address = ?`, p.URL).Scan(&oldHash, &oldGone, &oldMeta)
-		exists := err == nil
-		if exists && oldHash == hash && oldGone == "" && oldMeta != "" { // a page with no meta yet is read again
-			rep.Unchanged++
-			continue
-		}
-		title, desc, pub := pg.Title(), descriptionOf(pg), metaStr(pg, "pubDate")
-		if pub == "" {
-			pub = metaStr(pg, "date")
-		}
-		if title == "" {
-			title = firstHeading(pg.Body)
-		}
-		if title == "" {
-			title = p.Title
-		}
-		err = upsert(ctx, tx, stored{address: p.URL, site: abs, tier: "own", title: title, desc: desc, pub: pub, body: pg.Body, hash: hash, now: now, checked: stamp(), meta: metaJSON(pg)})
-		if err != nil {
-			return nil, classify(err)
-		}
-		if exists {
-			rep.Updated++
-		} else {
-			rep.Added++
-		}
+		pages = append(pages, newSetPage(p.URL, p.Title, pg, hex.EncodeToString(sum[:])))
 	}
-	if l.Complete {
-		n, err := markGone(ctx, tx, abs, present, now)
-		if err != nil {
-			return nil, classify(err)
-		}
-		rep.Gone = n
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, classify(err)
+	if err := d.replaceSet(ctx, abs, pages, rep, false); err != nil {
+		return rep, err
 	}
 	return rep, firstErr
+}
+
+// newSetPage is the document a page read from address makes: the title falls
+// back to the first heading, then to the outline's title.
+func newSetPage(address, outlineTitle string, pg *page.Page, hash string) setPage {
+	title := pg.Title()
+	if title == "" {
+		title = firstHeading(pg.Body)
+	}
+	if title == "" {
+		title = outlineTitle
+	}
+	return setPage{address: address, title: title, description: descriptionOf(pg), body: pg.Body, hash: hash, meta: metaJSON(pg)}
 }
 
 // descriptionOf is the page's description, or its abstract when it has none.
@@ -323,51 +295,4 @@ func firstHeading(body string) string {
 		}
 	}
 	return ""
-}
-
-// execer is what a *sql.DB and a *sql.Tx share.
-type execer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}
-
-// stored is a page as the corpus keeps it.
-type stored struct {
-	address, site, tier, title, desc, pub, body, hash, etag, lastModified, now, checked, meta string
-}
-
-// upsert writes a page, marking it present again if it had gone.
-func upsert(ctx context.Context, q execer, p stored) error {
-	_, err := q.ExecContext(ctx, `
-INSERT INTO pages(address, site, title, description, pub_date, body, hash, etag, last_modified, fetched_at, checked_at, tier, reader, gone_at, meta)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '', ?)
-ON CONFLICT(address) DO UPDATE SET site=excluded.site, title=excluded.title, description=excluded.description,
-	pub_date=excluded.pub_date, body=excluded.body, hash=excluded.hash, etag=excluded.etag,
-	last_modified=excluded.last_modified, fetched_at=excluded.fetched_at, checked_at=excluded.checked_at, tier=excluded.tier, reader=0, gone_at='', meta=excluded.meta`,
-		p.address, p.site, p.title, p.desc, p.pub, p.body, p.hash, p.etag, p.lastModified, p.now, p.checked, p.tier, p.meta)
-	return err
-}
-
-// markGone marks the pages stored from site that are not in present, and
-// returns how many.
-func markGone(ctx context.Context, q execer, site string, present map[string]bool, now string) (int, error) {
-	rows, err := q.QueryContext(ctx, `SELECT address FROM pages WHERE site = ? AND gone_at = ''`, site)
-	if err != nil {
-		return 0, err
-	}
-	var gone []string
-	for rows.Next() {
-		var a string
-		rows.Scan(&a)
-		if !present[a] {
-			gone = append(gone, a)
-		}
-	}
-	rows.Close()
-	for _, a := range gone {
-		if _, err := q.ExecContext(ctx, `UPDATE pages SET gone_at = ? WHERE address = ?`, now, a); err != nil {
-			return 0, err
-		}
-	}
-	return len(gone), nil
 }

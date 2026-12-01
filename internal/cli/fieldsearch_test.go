@@ -89,19 +89,19 @@ func TestSetFieldsDecidesWhatAFieldClauseMeansWithoutAnIndexerBuild(t *testing.T
 	if got := addrs(t, db, "search", "tags:alpha"); len(got) != 0 {
 		t.Fatalf("tags is unmapped by default: %v", got)
 	}
-	if r := do(t, "-db", db, "set", "fields", set, "tags=facet,fielded"); r.code != 0 {
+	if r := setFields(t, db, set, "tags=facet,fielded"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if got := addrs(t, db, "search", "tags:alpha"); !same(got, []string{"d1.md"}) {
 		t.Errorf("tags:alpha after mapping: %v", got)
 	}
-	if r := do(t, "-db", db, "set", "fields", set, "author=none"); r.code != 0 {
+	if r := setFields(t, db, set, "author=none"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if got := addrs(t, db, "search", "author:doiel"); len(got) != 0 { // read as the words author and doiel
 		t.Errorf("author:doiel after author=none: %v", got)
 	}
-	if r := do(t, "-db", db, "set", "fields", "-reset", set); r.code != 0 {
+	if r := setFields(t, db, "-reset", set); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if got := addrs(t, db, "search", "author:doiel"); !same(got, []string{"d1.md"}) {
@@ -117,7 +117,7 @@ func TestTheTextRoleLetsAPlainSearchFindAnAuthor(t *testing.T) {
 	if got := addrs(t, db, "search", "doiel"); len(got) != 0 {
 		t.Fatalf("author is not searched text by default: %v", got)
 	}
-	do(t, "-db", db, "set", "fields", set, "author=facet,fielded,text")
+	setFields(t, db, set, "author=facet,fielded,text")
 	if got := addrs(t, db, "search", "doiel"); !same(got, []string{"d1.md"}) {
 		t.Errorf("plain search for doiel: %v", got)
 	}
@@ -129,7 +129,7 @@ func TestAFieldMappedInOneSetIsSearchedThereAndMatchesNothingInTheOther(t *testi
 	if r := do(t, "-db", db, "indexer", "build", b); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	do(t, "-db", db, "set", "fields", b, "author=none")
+	setFields(t, db, b, "author=none")
 	if got := addrs(t, db, "search", "author:ann"); !same(got, []string{"d2.md"}) {
 		t.Errorf("both sets: %v", got)
 	}
@@ -146,4 +146,23 @@ func TestVerifyAndValidateCoverFilterFiles(t *testing.T) {
 	if r := do(t, "-db", db, "indexer", "validate", set); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
+}
+
+// setFields stores a field mapping and builds the set again, as a person does:
+// a mapping is used by the next indexer build (a corpus keeps no pages to
+// index again). The set is the first argument, or the last after -reset.
+func setFields(t *testing.T, db string, args ...string) run {
+	t.Helper()
+	r := do(t, append([]string{"-db", db, "set", "fields"}, args...)...)
+	if r.code != 0 {
+		return r
+	}
+	set := args[0]
+	if strings.HasPrefix(set, "-") {
+		set = args[len(args)-1]
+	}
+	if b := do(t, "-db", db, "indexer", "build", set); b.code != 0 {
+		t.Fatalf("indexer build %s: %+v", set, b)
+	}
+	return r
 }

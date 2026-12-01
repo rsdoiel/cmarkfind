@@ -88,8 +88,7 @@ type SearchOptions struct {
 	Limit int
 	Set   string // search only this set (a site key as ResolveSet returns it); empty searches every set not ignored
 
-	Offset  int  // hits to skip before the Limit hits returned (a query search); 0 starts at the best
-	NoBuild bool // never build an index on the way: a set that needs one is left out (ErrNeedsBuild when it is the one named)
+	Offset int // hits to skip before the Limit hits returned (a query search); 0 starts at the best
 
 	// Extra are index sets that are not stored in the corpus, opened by the caller (a site's
 	// published index): searched with the stored sets in one ranking, as a reference set would
@@ -165,24 +164,14 @@ func (d *DB) SearchWith(ctx context.Context, query string, opts SearchOptions) (
 	}
 	opts.Extra = extras
 	res := &Results{}
-	in, inArgs := inList(sites)
-	if err := d.sql.QueryRowContext(ctx, `SELECT count(*) FROM pages WHERE gone_at = '' AND site IN `+in, inArgs...).Scan(&res.Searched); err != nil {
-		return nil, classify(err)
-	}
-	if n, err := d.publishedPages(ctx, sites); err != nil {
-		return nil, err
-	} else {
-		res.Searched += n
-	}
+	res.Searched = d.indexedPages(sites)
 	for _, e := range extras {
 		res.Searched += e.Index.Count()
 	}
-	// the sets a search reads bound the pages that can match
-	frag, fargs := " AND p.site IN "+in, append([]any{}, inArgs...)
 	var hits []Hit
 	switch {
 	case strings.TrimSpace(query) != "":
-		hits, res.Total, res.Facets, err = d.searchSets(ctx, sites, opts.Set == "", query, frag, fargs, limit, opts)
+		hits, res.Total, res.Facets, err = d.searchSets(ctx, sites, opts.Set == "", query, limit, opts)
 	default:
 		return res, nil
 	}

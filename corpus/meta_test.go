@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/markdownweb/fetch"
+	"github.com/rsdoiel/markdownweb/page"
 	"github.com/rsdoiel/markdownweb/toc"
 )
 
@@ -31,14 +31,15 @@ list_of_maps:
 The body.
 `
 
-func frontMatterOf(t *testing.T, db *DB, address string) map[string]any {
+func frontMatterOf(t *testing.T, text string) map[string]any {
 	t.Helper()
-	var raw string
-	if err := db.sql.QueryRow(`SELECT meta FROM pages WHERE address = ?`, address).Scan(&raw); err != nil {
+	pg, err := page.Parse([]byte(text))
+	if err != nil {
 		t.Fatal(err)
 	}
+	raw := newSetPage("https://example.org/x.md", "", pg, "h").meta
 	if raw == "" {
-		t.Fatalf("%s has no meta", address)
+		t.Fatalf("no meta")
 	}
 	var m map[string]any
 	if err := json.Unmarshal([]byte(raw), &m); err != nil {
@@ -47,14 +48,11 @@ func frontMatterOf(t *testing.T, db *DB, address string) map[string]any {
 	return m
 }
 
-// The corpus keeps a page's front matter: strings stay strings, numbers,
+// A built page carries its front matter: strings stay strings, numbers,
 // booleans and YAML dates are their text, a list is a list of such strings and
 // anything deeper is dropped. No front matter is {}.
-func TestAFillKeepsTheFrontMatterOfEachPageAsJSON(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
-	db, _ := open(t)
-	fill(t, db, site(t, map[string]*string{"rich.md": s(richPage), "plain.md": s("# Plain\n\nNo header.\n")}))
-	m := frontMatterOf(t, db, "https://example.org/rich.md")
+func TestAPageKeepsItsFrontMatterAsJSON(t *testing.T) {
+	m := frontMatterOf(t, richPage)
 	want := map[string]any{
 		"title": "Rich page", "abstract": "A short abstract.", "author": "R. S. Doiel",
 		"keywords": []any{"Go", "Oberon"}, "tags": "one, two", "year": "2026", "draft": "false", "datePublished": "2026-11-27",
@@ -70,7 +68,7 @@ func TestAFillKeepsTheFrontMatterOfEachPageAsJSON(t *testing.T) {
 	if _, ok := m["list_of_maps"]; ok {
 		t.Error("a list of maps was kept")
 	}
-	if got := frontMatterOf(t, db, "https://example.org/plain.md"); len(got) != 0 {
+	if got := frontMatterOf(t, "# Plain\n\nNo header.\n"); len(got) != 0 {
 		t.Errorf("no front matter is {}, got %v", got)
 	}
 }
@@ -91,78 +89,17 @@ func strs(v any) []string {
 
 // abstract stands in for description when a page has no description.
 func TestAbstractIsTheDescriptionWhenThereIsNone(t *testing.T) {
-	db, _ := open(t)
-	fill(t, db, site(t, map[string]*string{
-		"a.md": s("---\nabstract: From the abstract.\n---\nbody\n"),
-		"b.md": s("---\ndescription: From the description.\nabstract: Ignored.\n---\nbody\n"),
-	}))
-	var a, b string
-	db.sql.QueryRow(`SELECT description FROM pages WHERE address LIKE '%/a.md'`).Scan(&a)
-	db.sql.QueryRow(`SELECT description FROM pages WHERE address LIKE '%/b.md'`).Scan(&b)
-	if a != "From the abstract." || b != "From the description." {
-		t.Errorf("a %q, b %q", a, b)
-	}
-}
-
-// A file from before schema 7 has no meta column. Opening it adds the column
-// (empty for every page); the next fill reads each page again even though its
-// content is unchanged, and the one after that changes nothing.
-func TestAVersion6FileGainsMetaAndTheNextFillRefreshesEveryPage(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
-	db, path := open(t)
-	root := site(t, map[string]*string{"rich.md": s(richPage), "plain.md": s("# Plain\n\nNo header.\n")})
-	fill(t, db, root)
-	db.Close()
-	raw := openRawFile(t, path)
-	if _, err := raw.Exec(`ALTER TABLE pages DROP COLUMN meta; UPDATE meta SET value = '6' WHERE key = 'schema_version'`); err != nil {
-		t.Fatal(err)
-	}
-	raw.Close()
-
-	db2, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db2.Close()
-	var empty int
-	db2.sql.QueryRow(`SELECT count(*) FROM pages WHERE meta = ''`).Scan(&empty)
-	if empty != 2 {
-		t.Fatalf("%d pages with an empty meta after the upgrade", empty)
-	}
-	r := fill(t, db2, root)
-	if r.Updated != 2 || r.Unchanged != 0 || r.Added != 0 {
-		t.Errorf("the refresh: %+v", r)
-	}
-	if m := frontMatterOf(t, db2, "https://example.org/rich.md"); m["author"] != "R. S. Doiel" {
-		t.Errorf("meta %v", m)
-	}
-	if r := fill(t, db2, root); r.Unchanged != 2 || r.Updated != 0 {
-		t.Errorf("the fill after: %+v", r)
-	}
-}
-
-// A web page whose meta is empty is read again and rewritten, once; no read sends If-None-Match.
-func TestAWebPageWithNoMetaIsRewrittenOnce(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
-	db, _ := open(t)
-	w := newWebSite(t, map[string]string{"/a.md": "---\nauthor: Ann\n---\nBody.\n", "/b.md": "# B\n\nBody.\n"})
-	fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
-	if _, err := db.sql.Exec(`UPDATE pages SET meta = ''`); err != nil { // as after the upgrade
-		t.Fatal(err)
-	}
-	r, err := fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
-	if err != nil || r.Updated != 2 || r.Unchanged != 0 {
-		t.Fatalf("the refresh: %+v, %v", r, err)
-	}
-	if got := w.inm("/a.md"); got != "" {
-		t.Errorf("the refetch sent If-None-Match %q", got)
-	}
-	if m := frontMatterOf(t, db, w.srv.URL+"/a.md"); m["author"] != "Ann" {
-		t.Errorf("meta %v", m)
-	}
-	r, _ = fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
-	if r.Unchanged != 2 || w.inm("/a.md") != "" {
-		t.Errorf("the fill after: %+v, If-None-Match %q", r, w.inm("/a.md"))
+	for text, want := range map[string]string{
+		"---\nabstract: From the abstract.\n---\nbody\n":                           "From the abstract.",
+		"---\ndescription: From the description.\nabstract: Ignored.\n---\nbody\n": "From the description.",
+	} {
+		pg, err := page.Parse([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := newSetPage("https://example.org/a.md", "", pg, "h").description; got != want {
+			t.Errorf("description %q, want %q", got, want)
+		}
 	}
 }
 
@@ -261,7 +198,7 @@ func TestABadRoleOrFieldNameOrABuiltInFieldIsRefusedAndChangesNothing(t *testing
 func TestAChangedMappingRebuildsTheSetAndTheSameOneAgainDoesNot(t *testing.T) {
 	db, site := fieldsSet(t)
 	ctx := context.Background()
-	built := func() int { b, _ := db.BuildSets(ctx, "", 0); return b.Built }
+	built := func() int { b, _ := rebuildAll(ctx, db); return b.Built }
 	if built() != 0 {
 		t.Fatal("a fresh set needs no build")
 	}
@@ -307,7 +244,7 @@ func TestAnUnparsableDateIsWarnedAboutAtBuildAndTheErrorIsNil(t *testing.T) {
 		t.Errorf("the index was built: %v", err)
 	}
 	// the next build of an unchanged set says nothing
-	db.BuildSets(context.Background(), "", 0)
+	rebuildAll(context.Background(), db)
 	if w := db.IndexWarnings(); len(w) != 0 {
 		t.Errorf("a build that built nothing warned: %q", w)
 	}

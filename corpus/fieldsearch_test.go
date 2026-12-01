@@ -83,7 +83,7 @@ func TestAFieldMappedInOneSetMatchesNothingInAnotherAndIsNotAnError(t *testing.T
 	if err := db.AssignFields(ctx, b, []string{"author=none"}); err != nil {
 		t.Fatal(err)
 	}
-	db.BuildSets(ctx, "", 0)
+	rebuildAll(ctx, db)
 	if got := hits(t, db, "author:ann", SearchOptions{}); !reflect.DeepEqual(got, []string{"d2.md"}) {
 		t.Errorf("author:ann over both sets: %v (b does not map author, so it has no match)", got)
 	}
@@ -95,7 +95,7 @@ func TestAFieldMappedInOneSetMatchesNothingInAnotherAndIsNotAnError(t *testing.T
 	}
 	// nobody maps it: text, so the words author and ann both are needed
 	db.AssignFields(ctx, a, []string{"author=none"})
-	db.BuildSets(ctx, "", 0)
+	rebuildAll(ctx, db)
 	if got := hits(t, db, "author:ann", SearchOptions{}); len(got) != 0 {
 		t.Errorf("author:ann read as text over pages that have no word author: %v", got)
 	}
@@ -111,7 +111,7 @@ func TestChangingTheMappingChangesWhatAFieldClauseFinds(t *testing.T) {
 		t.Fatalf("tags is unmapped by default: %v", got)
 	}
 	db.AssignFields(ctx, a, []string{"tags=facet,fielded"})
-	if _, err := db.BuildSets(ctx, "", 0); err != nil {
+	if _, err := rebuildAll(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 	if got := hits(t, db, "tags:alpha", SearchOptions{}); !reflect.DeepEqual(got, []string{"t.md"}) {
@@ -131,7 +131,7 @@ func TestTheTextRoleMakesAFieldsWordsPartOfThePlainSearch(t *testing.T) {
 		t.Fatalf("author is not searched text by default: %v", got)
 	}
 	db.AssignFields(ctx, a, []string{"author=facet,fielded,text"})
-	db.BuildSets(ctx, "", 0)
+	rebuildAll(ctx, db)
 	if got := hits(t, db, "doiel", SearchOptions{}); !reflect.DeepEqual(got, []string{"d1.md"}) {
 		t.Errorf("a plain search for doiel: %v", got)
 	}
@@ -158,24 +158,5 @@ func TestAKeywordsCommaStringIsSeveralValuesAndAnAuthorStringIsOne(t *testing.T)
 		if got := len(hits(t, db, q, SearchOptions{})); got != want {
 			t.Errorf("%q: %d hits, want %d", q, got, want)
 		}
-	}
-}
-
-// A page whose meta is not read yet has no field values; it is found by its
-// text and by no field clause.
-func TestAPageWithNoMetaIsFoundByTextAndByNoFieldClause(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
-	db, _ := open(t)
-	ctx := context.Background()
-	a := hostFolder(t, "a.example", authorPages)
-	fill(t, db, a)
-	db.sql.Exec(`UPDATE pages SET meta = '' WHERE address LIKE '%/d1.md'`)
-	db.sql.Exec(`UPDATE sets SET input_digest = 'stale'`)
-	db.BuildSets(ctx, "", 0)
-	if got := hits(t, db, "author:doiel", SearchOptions{}); len(got) != 0 {
-		t.Errorf("author:doiel: %v", got)
-	}
-	if got := hits(t, db, "compilers runtimes", SearchOptions{}); !reflect.DeepEqual(got, []string{"d1.md"}) {
-		t.Errorf("text search: %v", got)
 	}
 }

@@ -30,8 +30,7 @@ Lucene-style query language. Nothing is sent anywhere by a search.
 indexer build [OPTIONS] SOURCE
 : Read the pages a site's table of contents lists and store them. SOURCE is a
   folder (a site on disk, nothing fetched) or an http:// or https:// address
-  (the site's address, or its toc.opml). Every page is asked for each time; a page whose text did not change is not rewritten. A page the table of contents no longer lists is
-  marked gone and is not searched. Options: -pause DURATION (between requests
+  (the site's address, or its toc.opml). Every page is asked for each time, and the index set is built from what was read; a page the table of contents no longer lists is not in it. Options: -pause DURATION (between requests
   to one host, default 1s), -robots (obey robots.txt, default true), -user-agent
   TEXT, -max-pages N, -depth N (how many levels of included outlines), -json.
   -name NAME reads a folder of Markdown files with no outline as a collection,
@@ -82,7 +81,7 @@ server | server port N | server set NAME VALUE | server show
   results, css, info, title) in the corpus. See cmarkfind-server(7).
 
 stats [OPTIONS]
-: Say what the corpus holds: pages, pages gone, counts by site and tier, the
+: Say what the corpus holds: pages and counts by site and tier, the
   file's size and schema version. Option: -json.
 
 indexer delete [OPTIONS] INDEX-SET

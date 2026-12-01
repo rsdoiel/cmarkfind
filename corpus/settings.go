@@ -12,7 +12,7 @@ import (
 )
 
 // ErrNeedsBuild marks a set whose index is missing or not the one this corpus
-// last built, in a search that may not build (SearchOptions.NoBuild).
+// last built; a search never builds one.
 var ErrNeedsBuild = errors.New("corpus: the set's index needs building")
 
 /** Meta returns a value kept in the corpus's meta table.

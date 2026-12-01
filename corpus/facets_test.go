@@ -29,7 +29,7 @@ func facetedFolder(t *testing.T, db *DB, host string, pages map[string]string) s
 	if err := db.AssignFields(context.Background(), root, facetAssignments); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.BuildSets(context.Background(), "", 0); err != nil {
+	if _, err := rebuildAll(context.Background(), db); err != nil {
 		t.Fatal(err)
 	}
 	return root
@@ -70,7 +70,7 @@ func TestADateFieldOneSetNamesIsNotAFieldInAnotherSet(t *testing.T) {
 	b := hostFolder(t, "b.example", map[string]string{"q1.md": "---\npub_date: 2026-09-09\n---\ncompilers q\n"})
 	fill(t, db, b)
 	db.AssignFields(ctx, b, []string{"pub_date=date"})
-	db.BuildSets(ctx, "", 0)
+	rebuildAll(ctx, db)
 	if got := hits(t, db, "pub_date:2026", SearchOptions{}); !reflect.DeepEqual(got, []string{"q1.md"}) {
 		t.Errorf("pub_date:2026: %v", got)
 	}

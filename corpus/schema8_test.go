@@ -51,11 +51,6 @@ UPDATE meta SET value = '7' WHERE key = 'schema_version'`); err != nil {
 			t.Errorf("the %s table was lost", kept)
 		}
 	}
-	var n int
-	db2.sql.QueryRow(`SELECT count(*) FROM pages`).Scan(&n)
-	if n != 3 {
-		t.Errorf("%d pages after the upgrade, want 3", n)
-	}
 }
 
 func TestANewFileHasNoPinsOrTagsTable(t *testing.T) {

@@ -37,7 +37,7 @@ func datedSet(t *testing.T) (db, set string) {
 func facetedSet(t *testing.T) (db, set string) {
 	t.Helper()
 	db, set = datedSet(t)
-	if r := do(t, append([]string{"-db", db, "set", "fields", set}, facetArgs...)...); r.code != 0 {
+	if r := setFields(t, db, append([]string{set}, facetArgs...)...); r.code != 0 {
 		t.Fatalf("set fields: %+v", r)
 	}
 	return db, set

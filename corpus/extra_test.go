@@ -140,7 +140,7 @@ func TestSearchingAnExtraSetWritesNothing(t *testing.T) {
 	if _, err := db.SearchWith(ctx, "river", SearchOptions{Limit: 20, Extra: []ExtraSet{{Name: extraName, Index: ix}}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.SearchWith(ctx, "otter", SearchOptions{Limit: 20, Extra: []ExtraSet{{Name: extraName, Index: ix}}, NoBuild: true}); err != nil {
+	if _, err := db.SearchWith(ctx, "otter", SearchOptions{Limit: 20, Extra: []ExtraSet{{Name: extraName, Index: ix}}}); err != nil {
 		t.Fatal(err)
 	}
 	if after := treeHash(t, db.IndexDir()); after != beforeIdx {

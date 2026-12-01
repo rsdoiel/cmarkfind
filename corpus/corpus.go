@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS sets (
 	generation    INTEGER NOT NULL DEFAULT 0,
 	document_only TEXT NOT NULL DEFAULT '',
 	not_indexed   TEXT NOT NULL DEFAULT '',
+	page_state    TEXT NOT NULL DEFAULT '',
 	added_at      TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS collections (name TEXT PRIMARY KEY, root TEXT NOT NULL, added_at TEXT NOT NULL DEFAULT '');
@@ -103,6 +104,10 @@ func Open(path string) (*DB, error) {
 		return nil, classify(err)
 	}
 	if _, err := raw.Exec(schema); err != nil {
+		raw.Close()
+		return nil, classify(err)
+	}
+	if err := addColumn(raw, "sets", "page_state", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		raw.Close()
 		return nil, classify(err)
 	}

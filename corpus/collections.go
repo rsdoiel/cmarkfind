@@ -323,7 +323,7 @@ func (d *DB) FillCollection(ctx context.Context, name, root string, lim toc.Limi
 	if serr == nil {
 		serr = first
 	}
-	return d.afterFill(ctx, rep, serr)
+	return rep, serr
 }
 
 // ErrBadAddress says a page or folder address is not one that can be used

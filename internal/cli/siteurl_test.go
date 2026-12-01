@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -23,24 +24,19 @@ func relativeSite(t *testing.T) string {
 	return root
 }
 
+// addressesOf is the addresses the built index set holds, found by searching
+// for the one word of each page of relativeSite.
 func addressesOf(t *testing.T, db string) []string {
 	t.Helper()
-	raw, err := openRaw(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer raw.Close()
-	rows, err := raw.Query(`SELECT address FROM pages WHERE gone_at = '' ORDER BY address`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
 	var out []string
-	for rows.Next() {
-		var a string
-		rows.Scan(&a)
-		out = append(out, a)
+	for _, w := range []string{"otters", "badgers", "cranes"} {
+		r := do(t, "-db", db, "search", "-json", w)
+		hits, _ := parseJSON(t, r.out)["hits"].([]any)
+		for _, h := range hits {
+			out = append(out, h.(map[string]any)["address"].(string))
+		}
 	}
+	sort.Strings(out)
 	return out
 }
 

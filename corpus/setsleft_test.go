@@ -56,7 +56,7 @@ func TestAChangedFieldMappingRebuildsThatSetAndNoOther(t *testing.T) {
 		if err := db.SetFields(ctx, a, version, blob); err != nil {
 			t.Fatal(err)
 		}
-		r, err := db.BuildSets(ctx, "", 0)
+		r, err := rebuildAll(ctx, db)
 		if err != nil || r.Built != wantBuilt || r.Unchanged != 2-wantBuilt {
 			t.Fatalf("%s: %+v, %v", label, r, err)
 		}
@@ -165,9 +165,13 @@ func TestASetWithAnAnalyzerThisProgramDoesNotReadIsLeftOutOfTheMergeWithAWarning
 	if !index.IsAnalyzerError(err) || !index.IsDataError(err) {
 		t.Errorf("searched alone: %v", err)
 	}
-	// a local set with the same fault is rebuilt, not skipped
+	// a local set with the same fault needs a build; it is left out, not rebuilt by a search
 	db.sql.Exec(`UPDATE sets SET source = 'local' WHERE site = ?`, a)
+	if r, err := db.Search(ctx, "zebra", 10); err != nil || len(r.Hits) != 1 {
+		t.Errorf("a local set that needs a build is left out: %v, %v", addresses(r), err)
+	}
+	fill(t, db, a)
 	if r, err := db.Search(ctx, "zebra", 10); err != nil || len(r.Hits) != 2 {
-		t.Errorf("a local set is rebuilt: %v, %v", addresses(r), err)
+		t.Errorf("a local set is built again: %v, %v", addresses(r), err)
 	}
 }

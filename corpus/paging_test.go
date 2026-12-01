@@ -2,10 +2,7 @@ package corpus
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -124,81 +121,5 @@ func TestTotalCountsTheSetsSearchedAfterCurationAndNoneMore(t *testing.T) {
 	}
 	if r, _ := db.SearchWith(ctx, "tomatoes", SearchOptions{Limit: 5, Set: one}); r.Total != 20 {
 		t.Errorf("one set: total %d, want 20", r.Total)
-	}
-}
-
-func TestNoBuildLeavesOutASetThatNeedsAnIndexAndNeverWritesOne(t *testing.T) {
-	db, _ := open(t)
-	ctx := context.Background()
-	fill(t, db, hostFolder(t, "a.example", manyPages(5, "tomatoes")))
-	fill(t, db, hostFolder(t, "b.example", manyPages(7, "tomatoes")))
-	sets, _ := db.Sets(ctx)
-	if len(sets) != 2 {
-		t.Fatalf("%d sets", len(sets))
-	}
-	stale := sets[0].Name
-	if err := os.RemoveAll(db.SetIndexDir(stale)); err != nil {
-		t.Fatal(err)
-	}
-	r, err := db.SearchWith(ctx, "tomatoes", SearchOptions{Limit: 50, NoBuild: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(r.Hits) != sets[1].Pages || r.Total != sets[1].Pages {
-		t.Errorf("%d hits, total %d, want only the built set's %d", len(r.Hits), r.Total, sets[1].Pages)
-	}
-	if w := strings.Join(db.IndexWarnings(), "\n"); !strings.Contains(w, stale) {
-		t.Errorf("no warning naming the set left out: %q", w)
-	}
-	if _, err := os.Stat(db.SetIndexDir(stale)); !os.IsNotExist(err) {
-		t.Errorf("a search that may not build made %s: %v", db.SetIndexDir(stale), err)
-	}
-	// naming the set that needs building is an error, not an empty answer
-	_, err = db.SearchWith(ctx, "tomatoes", SearchOptions{Limit: 50, NoBuild: true, Set: stale})
-	if !errors.Is(err, ErrNeedsBuild) {
-		t.Errorf("search of the one set that needs a build: %v, want ErrNeedsBuild", err)
-	}
-	// without the option a search builds, as it always has
-	r, err = db.SearchWith(ctx, "tomatoes", SearchOptions{Limit: 50})
-	if err != nil || r.Total != 12 {
-		t.Errorf("a building search: total %d, %v", r.Total, err)
-	}
-	if _, err := os.Stat(filepath.Join(db.SetIndexDir(stale), "manifest.json")); err != nil {
-		t.Errorf("the normal search did not build it: %v", err)
-	}
-}
-
-func TestSetsReadOnlyListsWhatSetsWouldAndWritesNothing(t *testing.T) {
-	db, _ := open(t)
-	ctx := context.Background()
-	fill(t, db, hostFolder(t, "a.example", manyPages(5, "tomatoes")))
-	want, err := db.Sets(ctx)
-	if err != nil || len(want) != 1 {
-		t.Fatalf("Sets: %v, %d sets", err, len(want))
-	}
-	// put the sets table out of step with the pages, both ways
-	if _, err := db.sql.ExecContext(ctx, `DELETE FROM sets`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.sql.ExecContext(ctx, `INSERT INTO sets(site, source, added_at) VALUES ('gone.example', 'local', 'x')`); err != nil {
-		t.Fatal(err)
-	}
-	got, err := db.SetsReadOnly(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0].Name != want[0].Name || got[0].Pages != want[0].Pages || got[0].Source != "local" {
-		t.Errorf("SetsReadOnly = %+v, want the one set %+v", got, want[0])
-	}
-	var names []string
-	rows, _ := db.sql.QueryContext(ctx, `SELECT site FROM sets`)
-	for rows.Next() {
-		var s string
-		rows.Scan(&s)
-		names = append(names, s)
-	}
-	rows.Close()
-	if len(names) != 1 || names[0] != "gone.example" {
-		t.Errorf("sets table after SetsReadOnly = %v, want it untouched (only gone.example)", names)
 	}
 }

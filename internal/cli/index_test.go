@@ -182,10 +182,8 @@ func TestIndexRebuildRaisesGenerationAndPrunes(t *testing.T) {
 		return
 	}
 	before := count()
-	change := func(body, hash string) { // a page changes: its text and its hash
-		raw, _ := openRaw(db)
-		raw.Exec(`UPDATE pages SET body = ?, hash = ? WHERE address LIKE '%a.md'`, body, hash)
-		raw.Close()
+	change := func(body, _ string) { // a page changes: its file is written again
+		os.WriteFile(filepath.Join(set, "a.md"), []byte(body), 0o644)
 	}
 	change("The otter swims and dives.", "h2")
 	if r := rebuild(t, db); r.code != 0 || !strings.Contains(r.out, "built 1") {
@@ -220,19 +218,15 @@ func TestIndexRebuildRaisesGenerationAndPrunes(t *testing.T) {
 	}
 }
 
-func TestIndexBuildAppliesGone(t *testing.T) {
-	db := filled(t)
-	raw, _ := openRaw(db)
-	// one page gone
-	raw.Exec(`UPDATE pages SET gone_at = 'x' WHERE address LIKE '%c.md'`)
-	raw.Close()
+func TestIndexBuildLeavesOutAPageTheOutlineNoLongerLists(t *testing.T) {
+	db, set, _ := built(t)
+	os.WriteFile(filepath.Join(set, ".well-known", "toc.opml"), []byte(`<?xml version="1.0"?><opml version="2.0"><head/><body>`+
+		`<outline text="a" url="https://example.org/a.md"/><outline text="b" url="https://example.org/b.md"/></body></opml>`), 0o644)
 	if r := rebuild(t, db); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	for _, w := range []string{"crane"} {
-		if r := do(t, "-db", db, "search", w); r.code != 1 {
-			t.Errorf("%s still indexed: %+v", w, r)
-		}
+	if r := do(t, "-db", db, "search", "crane"); r.code != 1 {
+		t.Errorf("crane still indexed: %+v", r)
 	}
 	if r := do(t, "-db", db, "search", "otter"); r.code != 0 {
 		t.Errorf("otter lost: %+v", r)
@@ -256,11 +250,6 @@ func TestIndexBuildUsageErrors(t *testing.T) {
 			t.Errorf("%s: exit %d, %q", name, r.code, r.errOut)
 		}
 	}
-	for name, args := range map[string][]string{"two sets": {set, set}, "bad chunk": {"-chunk", "0", set}} {
-		if r := rebuild(t, db, args...); r.code != 2 {
-			t.Errorf("%s: exit %d, %q", name, r.code, r.errOut)
-		}
-	}
 }
 
 func TestIndexBuildCantCreate(t *testing.T) {
@@ -268,7 +257,7 @@ func TestIndexBuildCantCreate(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "afile")
 	os.WriteFile(f, []byte("x"), 0o644)
 	t.Setenv("CMARKFIND_INDEX", filepath.Join(f, "sub")) // a directory under a file
-	if r := rebuild(t, db); r.code != 73 {
+	if r := do(t, "-db", db, "indexer", "build", localSite(t)); r.code != 73 {
 		t.Errorf("exit %d, %q", r.code, r.errOut)
 	}
 }
@@ -329,18 +318,6 @@ func TestSearchAfterAFillNeedsNoIndexerBuild(t *testing.T) {
 	}
 }
 
-func TestSearchOfAFileUpgradedFromFTS5BuildsTheIndexOnFirstUse(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
-	db := filled(t)
-	os.RemoveAll(filepath.Join(filepath.Dir(db), "index"))
-	if r := do(t, "-db", db, "search", "otter"); r.code != 0 || !strings.Contains(r.out, "a.md") {
-		t.Errorf("%+v", r)
-	}
-	if _, err := os.Stat(filepath.Join(setIndexDir(t, db, setNames(t, db)[0]), "manifest.json")); err != nil {
-		t.Error(err)
-	}
-}
-
 func TestSearchQueryOverTheLimitIsUsageExit2InPlainAndJSON(t *testing.T) {
 	db := filled(t)
 	long := strings.Repeat("otter ", 20000)
@@ -372,10 +349,6 @@ func TestAnIndexFolderAnotherCorpusOwnsIsExit78InPlainAndJSON(t *testing.T) {
 	other := dbPath(t)
 	r := do(t, "-db", other, "indexer", "build", localSite(t))
 	if r.code != 78 || !strings.Contains(r.errOut, "another corpus") || !strings.Contains(r.errOut, shared) {
-		t.Errorf("%+v", r)
-	}
-	r = do(t, "-db", other, "search", "-json", "otter")
-	if r.code != 78 || parseJSON(t, r.out)["class"] != "config" {
 		t.Errorf("%+v", r)
 	}
 }

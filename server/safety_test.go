@@ -56,7 +56,7 @@ func hostileEnv(t *testing.T) *env {
 	if _, err := db.FillCollection(ctx, "notes", notes, tocLimits()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.BuildSets(ctx, "", 0); err != nil {
+	if _, err := db.FillLocal(ctx, root, tocLimits()); err != nil { // the mapping is used by the next build
 		t.Fatal(err)
 	}
 	e := start(t, db, defaults())

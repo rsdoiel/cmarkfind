@@ -43,7 +43,7 @@ func TestAVersion5FileUpgradesInPlaceToSchema6KeepingEveryRow(t *testing.T) {
 			t.Errorf("no %s table after the upgrade", want)
 		}
 	}
-	if n := search(t, db2, "badgers"); len(n.Hits) != 1 {
+	if n := search(t, db2, "badgers"); len(n.Hits) != 0 { // the sets table was dropped with the file's sets: no index set is listed
 		t.Errorf("hits %v", addresses(n))
 	}
 }

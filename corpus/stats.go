@@ -11,34 +11,32 @@ import (
  * Fields:
  *   Site (string) — the outline address or local root they were filled from
  *   Tier (string) — how they entered the corpus
- *   Pages (int)   — pages that are searchable
- *   Gone (int)    — pages marked gone
+ *   Pages (int)   — pages in the indexes
  *
  * Example:
  *   fmt.Println(s.Site, s.Tier, s.Pages)
  */
 type SiteStat struct {
-	Site, Tier  string
-	Pages, Gone int
+	Site, Tier string
+	Pages      int
 }
 
 /** Stats says what a corpus holds.
  *
  * Fields:
- *   Pages (int)         — pages that are searchable
- *   Gone (int)          — pages marked gone
+ *   Pages (int)         — pages in the indexes
  *   SchemaVersion (int) — the schema the file carries
  *   Sites ([]SiteStat)  — counts by site and tier, ordered by site then tier
  *   DocumentOnly ([]string) — very common words the index holds without positions
  *   NotIndexed ([]string)   — addresses the last index build left out because a
  *                             page's text is over one index file's limit; they are
- *                             stored and not searchable
+ *                             not searchable
  *
  * Example:
- *   fmt.Printf("%d pages, %d gone\n", st.Pages, st.Gone)
+ *   fmt.Printf("%d pages\n", st.Pages)
  */
 type Stats struct {
-	Pages, Gone   int
+	Pages         int
 	SchemaVersion int
 	Sites         []SiteStat
 	DocumentOnly  []string // words the index holds without positions
@@ -59,9 +57,6 @@ type Stats struct {
  */
 func (d *DB) Stats(ctx context.Context) (*Stats, error) {
 	st := &Stats{SchemaVersion: SchemaVersion}
-	if err := d.ensureSets(ctx); err != nil {
-		return nil, err
-	}
 	srows, err := d.sql.QueryContext(ctx, `SELECT document_only, not_indexed FROM sets`)
 	if err != nil {
 		return nil, classify(err)
@@ -93,24 +88,16 @@ func (d *DB) Stats(ctx context.Context) (*Stats, error) {
 		st.NotIndexed = append(st.NotIndexed, a)
 	}
 	sort.Strings(st.NotIndexed)
-	rows, err := d.sql.QueryContext(ctx, `
-SELECT site, tier, coalesce(sum(gone_at = ''), 0), coalesce(sum(gone_at <> ''), 0)
-FROM pages GROUP BY site, tier ORDER BY site, tier`)
+	sets, err := d.Sets(ctx)
 	if err != nil {
-		return nil, classify(err)
+		return nil, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var s SiteStat
-		if err := rows.Scan(&s.Site, &s.Tier, &s.Pages, &s.Gone); err != nil {
-			return nil, classify(err)
+	for _, x := range sets {
+		if x.Source != "local" {
+			continue
 		}
-		st.Pages += s.Pages
-		st.Gone += s.Gone
-		st.Sites = append(st.Sites, s)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, classify(err)
+		st.Pages += x.Pages
+		st.Sites = append(st.Sites, SiteStat{Site: x.Name, Tier: tierOf(x.Name), Pages: x.Pages})
 	}
 	return st, nil
 }

@@ -38,10 +38,11 @@ func TestAChineseOrJapanesePageIsFoundByACharacterOrAPhrase(t *testing.T) {
 	}
 }
 
-func TestAnIndexOfTheEarlierWordRuleIsRebuiltAndFindsChineseAndJapanese(t *testing.T) {
+func TestAnIndexOfTheEarlierWordRuleIsRebuiltByABuildAndFindsChineseAndJapanese(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
-	fill(t, db, site(t, cjkPages))
+	root := site(t, cjkPages)
+	fill(t, db, root)
 	mp := filepath.Join(setDirOf(t, db), "manifest.json")
 	raw, err := os.ReadFile(mp)
 	if err != nil {
@@ -54,6 +55,7 @@ func TestAnIndexOfTheEarlierWordRuleIsRebuiltAndFindsChineseAndJapanese(t *testi
 	if _, err := index.Open(setDirOf(t, db)); err == nil {
 		t.Fatal("a v2 index opened")
 	}
+	fill(t, db, root)
 	res, err := db.Search(context.Background(), "猫", 10)
 	if err != nil || len(res.Hits) != 1 {
 		t.Fatalf("search over a v2 index: %+v, %v", res, err)

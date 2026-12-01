@@ -227,16 +227,17 @@ func TestAPageThatIsNotMarkdownIsSkippedAndCounted(t *testing.T) {
 	}
 }
 
-func TestACutOutlineMarksNothingGone(t *testing.T) {
+// A cut outline makes a set of the pages it did list: the set is what was read.
+func TestACutOutlineMakesTheSetOfTheListedPages(t *testing.T) {
 	db, _ := open(t)
 	w := newWebSite(t, remote(t))
 	fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
 	r, _ := fillRemote(t, db, w, fetch.Options{}, toc.Limits{Pages: 1})
-	if r.Complete || r.Gone != 0 {
+	if r.Complete || r.Gone != 2 || r.Unchanged != 1 {
 		t.Errorf("report %+v", r)
 	}
-	if search(t, db, "river").Searched != 3 {
-		t.Error("pages beyond the limit must stay")
+	if search(t, db, "river").Searched != 1 {
+		t.Error("the set should hold the one listed page")
 	}
 }
 

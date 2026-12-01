@@ -1,8 +1,8 @@
 package cli
 
 import (
-	"bytes"
-	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -164,15 +164,48 @@ func TestIndexerReplaceOfAnUnreachableSiteKeepsTheIndexSet(t *testing.T) {
 	}
 }
 
-// rebuild runs the internal rebuild of the indexes of the stored pages (what
-// `indexer build` did before PL-0002; the pages table is scratch space until
-// phase 3, and what a build leaves is still rebuilt this way after a change).
+// rebuild builds the index set of every folder-built set (or of the named ones)
+// again, as `indexer build FOLDER` does, and answers in the words the old
+// internal rebuild used: "built N, unchanged M", N being the sets that got a new
+// generation. A corpus keeps no pages to rebuild from.
 func rebuild(t *testing.T, db string, args ...string) run {
 	t.Helper()
-	var o, e bytes.Buffer
-	ou := &out{stdout: &o, stderr: &e}
-	code := ou.fail(ou.rebuildIndexes(context.Background(), db, args))
-	return run{code, o.String(), e.String()}
+	if _, err := os.Stat(db); err != nil {
+		return run{code: 66}
+	}
+	gens := func() map[string]float64 {
+		out := map[string]float64{}
+		r := do(t, "-db", db, "indexer", "list", "-json")
+		var v struct{ Indexes []map[string]any }
+		json.Unmarshal([]byte(r.out), &v)
+		for _, x := range v.Indexes {
+			g, _ := x["generation"].(float64)
+			out[x["name"].(string)] = g
+		}
+		return out
+	}
+	before := gens()
+	names := args
+	if len(names) == 0 {
+		for n := range before {
+			names = append(names, n)
+		}
+	}
+	built, unchanged := 0, 0
+	for _, n := range names {
+		if r := do(t, "-db", db, "indexer", "build", n); r.code != 0 {
+			return r
+		}
+	}
+	after := gens()
+	for _, n := range names {
+		if after[n] != before[n] {
+			built++
+		} else {
+			unchanged++
+		}
+	}
+	return run{code: 0, out: fmt.Sprintf("built %d, unchanged %d\n", built, unchanged)}
 }
 
 func TestListSaysBuiltDownloadedAndReferencedAndJSONKeepsItsKeys(t *testing.T) {

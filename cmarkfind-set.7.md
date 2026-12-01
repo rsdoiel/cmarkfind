@@ -73,9 +73,7 @@ field's name as typed:
 A date field with the facet role is a facet of years, so a writing tool can
 facet on the date a piece was created and the date it was last changed
 independently. There is no date a page is "dated" by: each date field is queried
-under its own name. Changing a set's mapping builds its index again at once. A
-page's front matter is kept when it is filled, so a page stored before this was
-read again on the next fill. A date that cannot be read (not YYYY, YYYY-MM,
+under its own name. A set's new mapping is used by its next build. A date that cannot be read (not YYYY, YYYY-MM,
 YYYY-MM-DD, or a day with a time) is warned about, once for the page and field,
 and the page is left without it. show lists a set's facets.
 

@@ -23,8 +23,8 @@ Read the pages a site's table of contents (/.well-known/toc.opml) lists and
 store them. SOURCE is a folder (a site on disk, nothing is fetched) or an
 http:// or https:// address, either the site's address or its toc.opml.
 
-A page the table of contents
-no longer lists is marked gone and is not searched.
+The index set is built from the pages that were read, so a page the table of
+contents no longer lists is not in it.
 
 A folder of Markdown files that is not a web site and has no outline (your notes,
 a project's documents) is read with -name: every .md and .markdown file under

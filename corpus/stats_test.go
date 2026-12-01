@@ -19,10 +19,10 @@ func TestStatsCountsPagesGoneAndTheSitesAndTiers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Pages != 1 || st.Gone != 2 {
+	if st.Pages != 1 {
 		t.Errorf("stats %+v", st)
 	}
-	if len(st.Sites) != 1 || st.Sites[0].Tier != "own" || st.Sites[0].Pages != 1 || st.Sites[0].Gone != 2 {
+	if len(st.Sites) != 1 || st.Sites[0].Tier != "own" || st.Sites[0].Pages != 1 {
 		t.Errorf("sites %+v", st.Sites)
 	}
 }

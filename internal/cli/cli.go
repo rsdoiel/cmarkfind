@@ -334,7 +334,7 @@ func (o *out) report(r *corpus.FillReport) {
 	fmt.Fprintf(o.stdout, "added %d, updated %d, unchanged %d, gone %d, missing %d, failed %d, forbidden %d, skipped %d\n",
 		r.Added, r.Updated, r.Unchanged, r.Gone, r.Missing, r.Failed, r.Forbidden, r.Skipped)
 	if !r.Complete {
-		fmt.Fprintln(o.stdout, "the table of contents was cut short (a limit or a cancel): nothing was marked gone")
+		fmt.Fprintln(o.stdout, "the table of contents was cut short by a limit: the index set holds the pages that were read")
 	}
 }
 
@@ -444,13 +444,13 @@ func (o *out) stats(ctx context.Context, dbFile string, args []string) error {
 	if o.json {
 		sites := make([]map[string]any, 0, len(st.Sites))
 		for _, s := range st.Sites {
-			sites = append(sites, map[string]any{"site": s.Site, "tier": s.Tier, "pages": s.Pages, "gone": s.Gone})
+			sites = append(sites, map[string]any{"site": s.Site, "tier": s.Tier, "pages": s.Pages})
 		}
-		b, _ := json.Marshal(map[string]any{"path": dbFile, "schema_version": st.SchemaVersion, "bytes": size, "pages": st.Pages, "gone": st.Gone, "sites": sites, "document_only": docOnly, "not_indexed": notIndexed})
+		b, _ := json.Marshal(map[string]any{"path": dbFile, "schema_version": st.SchemaVersion, "bytes": size, "pages": st.Pages, "sites": sites, "document_only": docOnly, "not_indexed": notIndexed})
 		fmt.Fprintf(o.stdout, "%s\n", b)
 		return nil
 	}
-	fmt.Fprintf(o.stdout, "path %s\nschema %d\nsize %d bytes\npages %d\ngone %d\n", dbFile, st.SchemaVersion, size, st.Pages, st.Gone)
+	fmt.Fprintf(o.stdout, "path %s\nschema %d\nsize %d bytes\npages %d\n", dbFile, st.SchemaVersion, size, st.Pages)
 	if len(st.DocumentOnly) > 0 {
 		fmt.Fprintf(o.stdout, "document-only %d  %s\n", len(st.DocumentOnly), strings.Join(st.DocumentOnly, " "))
 	}
@@ -458,7 +458,7 @@ func (o *out) stats(ctx context.Context, dbFile string, args []string) error {
 		fmt.Fprintf(o.stdout, "not indexed %d  %s\n", len(st.NotIndexed), strings.Join(st.NotIndexed, " "))
 	}
 	for _, s := range st.Sites {
-		fmt.Fprintf(o.stdout, "%s  %d pages, %d gone  %s\n", s.Tier, s.Pages, s.Gone, s.Site)
+		fmt.Fprintf(o.stdout, "%s  %d pages  %s\n", s.Tier, s.Pages, s.Site)
 	}
 	return nil
 }
@@ -512,7 +512,7 @@ func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error
 		if serr != nil {
 			return serr
 		}
-		n = st.Pages + st.Gone
+		n = st.Pages
 	case *dry:
 		n, err = db.CountSite(ctx, site)
 	case *all:

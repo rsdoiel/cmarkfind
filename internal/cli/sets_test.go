@@ -256,7 +256,7 @@ func TestAnUnknownSetIsExit66InPlainAndJSON(t *testing.T) {
 }
 
 // Two sets that one name fits (the http and https of one host) are exit 2 and the
-// message lists both. The pages are written straight into the corpus, since no
+// message lists both. The sets are written straight into the corpus, since no
 // web server here has both.
 func TestAnAmbiguousSetNameIsExit2AndListsTheCandidates(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
@@ -268,8 +268,7 @@ func TestAnAmbiguousSetNameIsExit2AndListsTheCandidates(t *testing.T) {
 	}
 	defer raw.Close()
 	for _, s := range []string{"http://dual.test/.well-known/toc.opml", "https://dual.test/.well-known/toc.opml"} {
-		_, err := raw.Exec(`INSERT INTO pages(address, site, title, body, hash) VALUES (?, ?, 'T', 'otter', ?)`,
-			strings.Replace(s, "/.well-known/toc.opml", "/p.md", 1), s, s)
+		_, err := raw.Exec(`INSERT INTO sets(site, source, added_at) VALUES (?, 'local', 'x')`, s)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -541,14 +540,20 @@ func TestABadAssignmentIsExit2AndAnUnknownSetIs66(t *testing.T) {
 
 // set fields builds the set it changed, as a fill does, so the next search
 // reads the new mapping; a build after it has nothing to do.
-func TestSetFieldsRebuildsThatSetAtOnceAndNoOther(t *testing.T) {
+func TestSetFieldsThenABuildReplacesThatSetAndNoOther(t *testing.T) {
 	db, a, b := twoSets(t)
 	ma, mb := manifest(t, setIndexDir(t, db, a)), manifest(t, setIndexDir(t, db, b))
-	if r := do(t, "-db", db, "set", "fields", a, "tags=facet"); r.code != 0 {
+	if r := do(t, "-db", db, "set", "fields", a, "tags=facet"); r.code != 0 || !strings.Contains(r.errOut, "next indexer build") {
+		t.Fatalf("%+v", r)
+	}
+	if manifest(t, setIndexDir(t, db, a)) != ma {
+		t.Error("set fields changed an index: a corpus keeps no pages to build it from")
+	}
+	if r := do(t, "-db", db, "indexer", "build", a); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if manifest(t, setIndexDir(t, db, a)) == ma {
-		t.Error("the changed set's index was not replaced by set fields")
+		t.Error("the changed set's index was not replaced by the build")
 	}
 	if manifest(t, setIndexDir(t, db, b)) != mb {
 		t.Error("another set's index was replaced")
@@ -556,9 +561,9 @@ func TestSetFieldsRebuildsThatSetAtOnceAndNoOther(t *testing.T) {
 	if r := rebuild(t, db); !strings.Contains(r.out, "built 0, unchanged 2") {
 		t.Errorf("%+v", r)
 	}
-	// the same assignment again, and -reset to what it already is, change nothing
+	// the same assignment again changes nothing
 	ma = manifest(t, setIndexDir(t, db, a))
-	do(t, "-db", db, "set", "fields", a, "tags=facet")
+	setFields(t, db, a, "tags=facet")
 	if manifest(t, setIndexDir(t, db, a)) != ma {
 		t.Error("an assignment that changed nothing rebuilt")
 	}
@@ -625,18 +630,24 @@ func TestAFillThatChangesNothingBuildsNothing(t *testing.T) {
 	}
 }
 
-func TestAMissingSetIndexIsBuiltOnTheNextSearch(t *testing.T) {
+func TestAMissingSetIndexIsLeftOutOfASearchAndABuildRestoresIt(t *testing.T) {
 	db, a, _ := twoSets(t)
 	dir := setIndexDir(t, db, a)
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
 	r := do(t, "-db", db, "search", "otter")
-	if r.code != 0 || !strings.Contains(r.out, addrA1) {
-		t.Fatalf("search: %+v", r)
+	if strings.Contains(r.out, addrA1) {
+		t.Fatalf("a search used an index that is not there: %+v", r)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "manifest.json")); err != nil {
-		t.Errorf("the index was not rebuilt: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "manifest.json")); err == nil {
+		t.Errorf("a search wrote an index")
+	}
+	if r := do(t, "-db", db, "indexer", "build", a); r.code != 0 {
+		t.Fatalf("build: %+v", r)
+	}
+	if r := do(t, "-db", db, "search", "otter"); r.code != 0 || !strings.Contains(r.out, addrA1) {
+		t.Errorf("after a build: %+v", r)
 	}
 }
 

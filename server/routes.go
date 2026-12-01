@@ -288,7 +288,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, f format) {
 		s.BeforeSearch()
 	}
 
-	res, err := s.db.SearchWith(r.Context(), query, corpus.SearchOptions{Limit: count, Offset: start - 1, Set: set, NoBuild: true})
+	res, err := s.db.SearchWith(r.Context(), query, corpus.SearchOptions{Limit: count, Offset: start - 1, Set: set})
 	for _, warn := range s.db.IndexWarnings() { // the log, never the response
 		s.logf("warning: %s", warn)
 	}

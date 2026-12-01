@@ -174,29 +174,6 @@ func (d *DB) LastBuildReport() *index.BuildReport {
 	return d.report
 }
 
-// afterFill rebuilds the index when a fill changed the pages. The report and
-// the fill's own error pass through; a failed rebuild is reported only when the
-// fill itself succeeded.
-func (d *DB) afterFill(ctx context.Context, rep *FillReport, err error) (*FillReport, error) {
-	if rep == nil {
-		return rep, err
-	}
-	if rerr := d.afterChange(ctx, rep.Added+rep.Updated+rep.Gone > 0, nil); rerr != nil && err == nil {
-		err = rerr
-	}
-	return rep, err
-}
-
-// afterChange builds the sets whose pages changed (a set whose inputs are as
-// they were builds nothing) when changed is true; err passes through.
-func (d *DB) afterChange(ctx context.Context, changed bool, err error) error {
-	if err != nil || !changed {
-		return err
-	}
-	_, err = d.BuildSets(ctx, "", 0)
-	return err
-}
-
 // tierRank orders pages of equal score: a page the person chose first.
 var tierRank = map[string]int{"bookmarked": 0, "read": 1, "own": 2, "toc": 3}
 
@@ -211,58 +188,6 @@ type pageMeta struct {
 	title, site, tier string
 }
 
-// metaOf reads what a hit shows and ranks by, for the given addresses.
-func (d *DB) metaOf(ctx context.Context, addrs []string) (map[string]pageMeta, error) {
-	out := make(map[string]pageMeta, len(addrs))
-	const batch = 500
-	for i := 0; i < len(addrs); i += batch {
-		end := min(i+batch, len(addrs))
-		part := addrs[i:end]
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(part)), ",")
-		args := make([]any, len(part))
-		for j, a := range part {
-			args[j] = a
-		}
-		rows, err := d.sql.QueryContext(ctx, `SELECT p.address, p.title, p.site, p.tier
-			FROM pages p WHERE p.gone_at = '' AND p.address IN (`+marks+`)`, args...)
-		if err != nil {
-			return nil, classify(err)
-		}
-		for rows.Next() {
-			var a string
-			var m pageMeta
-			if err := rows.Scan(&a, &m.title, &m.site, &m.tier); err != nil {
-				rows.Close()
-				return nil, classify(err)
-			}
-			out[a] = m
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, classify(err)
-		}
-	}
-	return out, nil
-}
-
-// passing returns the addresses of live pages that pass the filter fragment.
-func (d *DB) passing(ctx context.Context, frag string, args []any) (map[string]bool, error) {
-	rows, err := d.sql.QueryContext(ctx, `SELECT p.address FROM pages p WHERE p.gone_at = ''`+frag, args...)
-	if err != nil {
-		return nil, classify(err)
-	}
-	defer rows.Close()
-	out := map[string]bool{}
-	for rows.Next() {
-		var a string
-		if err := rows.Scan(&a); err != nil {
-			return nil, classify(err)
-		}
-		out[a] = true
-	}
-	return out, classify(rows.Err())
-}
-
 // rrfK is the constant of reciprocal rank fusion: a hit's share of the score is
 // 1 / (rrfK + its rank in one set), ranks counted from 1.
 const rrfK = 60
@@ -272,7 +197,7 @@ const rrfK = 60
 // address; the lists are merged by reciprocal rank fusion, then ordered by the fused
 // score, tier and address; cut at limit, with a bracketed snippet each. With aggregate,
 // a set whose analyzer this program does not read is left out with a warning.
-func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, query, frag string, fargs []any, limit int, opts SearchOptions) ([]Hit, int, []FacetField, error) {
+func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, query string, limit int, opts SearchOptions) ([]Hit, int, []FacetField, error) {
 	// open each set's index first: a query's field clauses are parsed for the
 	// union of the fields the sets offer, and a set that lacks one matches nothing for it
 	type opened struct {
@@ -312,7 +237,7 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 		}
 	}
 	for _, site := range sites {
-		ix, err := d.currentSetOpt(ctx, site, opts.NoBuild)
+		ix, err := d.currentSet(ctx, site)
 		if aggregate && index.IsAnalyzerError(err) {
 			// never mixed: a set in another word rule is left out, and said so
 			d.mu.Lock()
@@ -346,17 +271,11 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 		return nil, 0, nil, nil
 	}
 	readable := 0
-	var ok map[string]bool
-	if frag != "" {
-		if ok, err = d.passing(ctx, frag, fargs); err != nil {
-			return nil, 0, nil, err
-		}
-	}
 	type cand struct {
 		h         index.Hit
 		ix        *index.Index
 		fused     float64
-		fromIndex bool // a mirror's or reference's hit: its title is the index's
+		fromIndex bool // its title is the index's
 	}
 	var all []*cand
 	var found4facets []setHits
@@ -408,29 +327,10 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 			finish(cs, set.site, ix)
 			continue
 		}
-		if ok != nil {
-			kept := found[:0]
-			for _, h := range found {
-				if ok[h.Address] {
-					kept = append(kept, h)
-				}
-			}
-			found = kept
-		}
-		addrs := make([]string, len(found))
+		mine := make([]*cand, len(found))
 		for i, h := range found {
-			addrs[i] = h.Address
-		}
-		m, err := d.metaOf(ctx, addrs)
-		if err != nil {
-			return nil, 0, nil, err
-		}
-		var mine []*cand
-		for _, h := range found {
-			if pm, live := m[h.Address]; live { // a page marked gone since the build
-				meta[h.Address] = pm
-				mine = append(mine, &cand{h: h, ix: ix})
-			}
+			meta[h.Address] = pageMeta{site: set.site, tier: tierOf(set.site)}
+			mine[i] = &cand{h: h, ix: ix, fromIndex: true}
 		}
 		finish(mine, set.site, ix)
 	}

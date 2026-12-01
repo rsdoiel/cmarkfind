@@ -43,8 +43,8 @@ Read the pages a site's table of contents (/.well-known/toc.opml) lists and
 store them. SOURCE is a folder (a site on disk, nothing is fetched) or an
 http:// or https:// address, either the site's address or its toc.opml.
 
-A page the table of contents
-no longer lists is marked gone and is not searched.
+The index set is built from the pages that were read, so a page the table of
+contents no longer lists is not in it.
 
 A folder of Markdown files that is not a web site and has no outline (your notes,
 a project's documents) is read with -name: every .md and .markdown file under
@@ -578,9 +578,7 @@ field's name as typed:
 A date field with the facet role is a facet of years, so a writing tool can
 facet on the date a piece was created and the date it was last changed
 independently. There is no date a page is "dated" by: each date field is queried
-under its own name. Changing a set's mapping builds its index again at once. A
-page's front matter is kept when it is filled, so a page stored before this was
-read again on the next fill. A date that cannot be read (not YYYY, YYYY-MM,
+under its own name. A set's new mapping is used by its next build. A date that cannot be read (not YYYY, YYYY-MM,
 YYYY-MM-DD, or a day with a time) is warned about, once for the page and field,
 and the page is left without it. show lists a set's facets.
 
@@ -653,8 +651,7 @@ cmarkfind stats [OPTIONS]
 
 # DESCRIPTION
 
-Say what the corpus holds: pages, pages gone, counts by site and tier, how many
-listed pages have not been fetched yet, the file's size and its schema version,
+Say what the corpus holds: pages and counts by site and tier, the file's size and its schema version,
 and, when there are any, the very common words the index holds without
 positions (see cmarkfind-indexer(7)); JSON has them as "document_only". A page
 whose text is too big for one index file (about two million Chinese or Japanese

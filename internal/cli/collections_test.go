@@ -262,9 +262,9 @@ func TestACollectionIsLimitedByMaxPages(t *testing.T) {
 	if r.code != 0 || !strings.Contains(r.out, "added 2") {
 		t.Errorf("-max-pages: %+v", r)
 	}
-	// a fill cut short marks nothing gone
-	if r := do(t, "-db", db2, "indexer", "build", "-name", "w", "-max-pages", "1", root); strings.Contains(r.out, "gone 1") {
-		t.Errorf("a cut fill marked pages gone: %+v", r)
+	// a fill cut short makes the set of the files it read
+	if r := do(t, "-db", db2, "indexer", "build", "-name", "w", "-max-pages", "1", root); !strings.Contains(r.out, "gone 1") {
+		t.Errorf("a cut fill keeps the pages it did not read: %+v", r)
 	}
 }
 
