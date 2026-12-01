@@ -29,6 +29,7 @@ The corpus is `cmarkfind/corpus.db` in your user data directory, or the file nam
   - [cmarkfind-search(7)](cmarkfind-search.7.md)
   - [cmarkfind-search-set(7)](cmarkfind-search-set.7.md)
   - [cmarkfind-list(7)](cmarkfind-list.7.md)
+  - [cmarkfind-discover(7)](cmarkfind-discover.7.md)
   - [cmarkfind-set(7)](cmarkfind-set.7.md)
   - [cmarkfind-indexer(7)](cmarkfind-indexer.7.md)
   - [cmarkfind-server(7)](cmarkfind-server.7.md)

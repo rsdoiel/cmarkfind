@@ -37,17 +37,17 @@ func remoteError(err error) error {
 	return err
 }
 
-/** indexDiscover is `indexer discover SITE`: it reports where a site's
+/** indexDiscover is `discover SITE`: it reports where a site's
  * published index is and what its manifest says, and changes nothing (no
  * corpus is opened or made).
  */
 func (o *out) indexDiscover(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("indexer discover", o)
+	fset, j := flags("discover", o)
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
 	if fset.NArg() != 1 {
-		return fmt.Errorf("%w: indexer discover takes one site or manifest address", ErrUsage)
+		return fmt.Errorf("%w: discover takes one site or manifest address", ErrUsage)
 	}
 	addr := fset.Arg(0)
 	if !httpAddress(addr) {

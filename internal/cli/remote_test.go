@@ -117,7 +117,7 @@ func hitsOf(t *testing.T, out string) []map[string]any {
 func TestDiscoverFindsTheManifestAtTheDefaultPathAndChangesNothing(t *testing.T) {
 	s := publish(t, buildPublished(t, 7))
 	db := newDB(t)
-	r := do(t, "-db", db, "indexer", "discover", "-json", s.root())
+	r := do(t, "-db", db, "discover", "-json", s.root())
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -139,7 +139,7 @@ func TestDiscoverFollowsCmarkfindJSONAndNeverTriesTheDefaultPath(t *testing.T) {
 	s := publish(t, buildPublished(t, 2))
 	s.indexPath = "/search-index/"
 	s.put("/.well-known/cmarkfind.json", `{"index": "/search-index/manifest.json", "other": 1}`)
-	r := do(t, "-db", newDB(t), "indexer", "discover", "-json", s.root())
+	r := do(t, "-db", newDB(t), "discover", "-json", s.root())
 	if r.code != 0 || parseJSON(t, r.out)["manifest"] != s.URL+"/search-index/manifest.json" {
 		t.Fatalf("%+v", r)
 	}
@@ -152,7 +152,7 @@ func TestDiscoverFollowsCmarkfindJSONAndNeverTriesTheDefaultPath(t *testing.T) {
 
 func TestDiscoverTakesAManifestAddressDirectly(t *testing.T) {
 	s := publish(t, buildPublished(t, 4))
-	r := do(t, "-db", newDB(t), "indexer", "discover", "-json", s.URL+"/cmarkfind/manifest.json")
+	r := do(t, "-db", newDB(t), "discover", "-json", s.URL+"/cmarkfind/manifest.json")
 	if r.code != 0 || parseJSON(t, r.out)["generation"] != float64(4) {
 		t.Fatalf("%+v", r)
 	}
@@ -160,12 +160,12 @@ func TestDiscoverTakesAManifestAddressDirectly(t *testing.T) {
 
 func TestDiscoverWithNoIndexAnywhereIsOneAndAFileNamingAMissingManifestIsOneWithoutAFallback(t *testing.T) {
 	s := publish(t, "") // nothing published
-	if r := do(t, "-db", newDB(t), "indexer", "discover", s.root()); r.code != 1 {
+	if r := do(t, "-db", newDB(t), "discover", s.root()); r.code != 1 {
 		t.Errorf("nothing published: %+v", r)
 	}
 	s2 := publish(t, buildPublished(t, 1)) // an index at the default path
 	s2.put("/.well-known/cmarkfind.json", `{"index": "/elsewhere/manifest.json"}`)
-	r := do(t, "-db", newDB(t), "indexer", "discover", s2.root())
+	r := do(t, "-db", newDB(t), "discover", s2.root())
 	if r.code != 1 || !strings.Contains(r.errOut, "/elsewhere/manifest.json") {
 		t.Errorf("a named, missing manifest: %+v", r)
 	}
@@ -191,7 +191,7 @@ func TestDiscoverRefusesAHostileCmarkfindJSONWithExit65(t *testing.T) {
 	} {
 		s := publish(t, buildPublished(t, 1))
 		s.put("/.well-known/cmarkfind.json", body)
-		if r := do(t, "-db", newDB(t), "indexer", "discover", s.root()); r.code != 65 {
+		if r := do(t, "-db", newDB(t), "discover", s.root()); r.code != 65 {
 			t.Errorf("%s: exit %d, want 65: %+v", name, r.code, r)
 		}
 	}
@@ -203,7 +203,7 @@ func TestDiscoverRefusesAHostileCmarkfindJSONWithExit65(t *testing.T) {
 func TestDiscoverAFileWithOnlySearchIsGoodAndFallsBackToTheDefaultPath(t *testing.T) {
 	s := publish(t, buildPublished(t, 3)) // an index at the default path
 	s.put("/.well-known/cmarkfind.json", `{"search": "/opensearch.xml"}`)
-	r := do(t, "-db", newDB(t), "indexer", "discover", "-json", s.root())
+	r := do(t, "-db", newDB(t), "discover", "-json", s.root())
 	if r.code != 0 || parseJSON(t, r.out)["manifest"] != s.URL+"/cmarkfind/manifest.json" {
 		t.Fatalf("a file with only search should leave the default path in use: %+v", r)
 	}
@@ -212,7 +212,7 @@ func TestDiscoverAFileWithOnlySearchIsGoodAndFallsBackToTheDefaultPath(t *testin
 func TestDiscoverAFileWithOnlySearchAndNoIndexIsOneAndSaysTheSiteOffersSearch(t *testing.T) {
 	s := publish(t, "") // nothing published
 	s.put("/.well-known/cmarkfind.json", `{"search": "https://search.example/opensearch.xml"}`)
-	r := do(t, "-db", newDB(t), "indexer", "discover", s.root())
+	r := do(t, "-db", newDB(t), "discover", s.root())
 	if r.code != 1 {
 		t.Fatalf("exit %d, want 1 (no published index), not 65: %+v", r.code, r)
 	}
@@ -231,13 +231,13 @@ func TestDiscoverAValidObjectWithNeitherKeyIsAsIfTheFileWereAbsent(t *testing.T)
 	for _, body := range []string{`{}`, `{"x": 1}`, `{"search": 7}`, `{"search": ""}`, `{"search": ["/o.xml"]}`} {
 		with := publish(t, buildPublished(t, 5))
 		with.put("/.well-known/cmarkfind.json", body)
-		r := do(t, "-db", newDB(t), "indexer", "discover", "-json", with.root())
+		r := do(t, "-db", newDB(t), "discover", "-json", with.root())
 		if r.code != 0 || parseJSON(t, r.out)["manifest"] != with.URL+"/cmarkfind/manifest.json" {
 			t.Errorf("%s with an index at the default path: %+v", body, r)
 		}
 		none := publish(t, "")
 		none.put("/.well-known/cmarkfind.json", body)
-		r = do(t, "-db", newDB(t), "indexer", "discover", none.root())
+		r = do(t, "-db", newDB(t), "discover", none.root())
 		if r.code != 1 || strings.Contains(r.errOut, "search service") {
 			t.Errorf("%s with nothing published: want exit 1 and no search message: %+v", body, r)
 		}
@@ -248,14 +248,14 @@ func TestDiscoverIndexAndSearchTogetherFollowTheIndex(t *testing.T) {
 	s := publish(t, buildPublished(t, 2))
 	s.indexPath = "/search-index/"
 	s.put("/.well-known/cmarkfind.json", `{"index": "/search-index/manifest.json", "search": "/opensearch.xml"}`)
-	r := do(t, "-db", newDB(t), "indexer", "discover", "-json", s.root())
+	r := do(t, "-db", newDB(t), "discover", "-json", s.root())
 	if r.code != 0 || parseJSON(t, r.out)["manifest"] != s.URL+"/search-index/manifest.json" {
 		t.Fatalf("%+v", r)
 	}
 	// a search of the wrong type beside a good index is still a good file
 	s2 := publish(t, buildPublished(t, 2))
 	s2.put("/.well-known/cmarkfind.json", `{"index": "/cmarkfind/manifest.json", "search": 7}`)
-	if r := do(t, "-db", newDB(t), "indexer", "discover", s2.root()); r.code != 0 {
+	if r := do(t, "-db", newDB(t), "discover", s2.root()); r.code != 0 {
 		t.Errorf("a wrongly typed search made the file bad: %+v", r)
 	}
 }
@@ -277,10 +277,10 @@ func TestDiscoverExitCodes(t *testing.T) {
 		args []string
 		want int
 	}{
-		"no argument":         {[]string{"indexer", "discover"}, 2},
-		"two arguments":       {[]string{"indexer", "discover", "https://a.example/", "https://b.example/"}, 2},
-		"not an http address": {[]string{"indexer", "discover", "ftp://a.example/"}, 2},
-		"unreachable":         {[]string{"indexer", "discover", url}, 69},
+		"no argument":         {[]string{"discover"}, 2},
+		"two arguments":       {[]string{"discover", "https://a.example/", "https://b.example/"}, 2},
+		"not an http address": {[]string{"discover", "ftp://a.example/"}, 2},
+		"unreachable":         {[]string{"discover", url}, 69},
 	} {
 		if r := do(t, append([]string{"-db", newDB(t)}, tc.args...)...); r.code != tc.want {
 			t.Errorf("%s: exit %d, want %d: %+v", name, r.code, tc.want, r)

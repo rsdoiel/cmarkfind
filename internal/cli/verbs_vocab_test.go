@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"os"
 	"strings"
 	"testing"
 )
@@ -11,12 +12,12 @@ import (
 // spelling is not an alias: it is an unknown verb or subverb (exit 2).
 
 func TestTheVerbsAreThoseOfDR0021(t *testing.T) {
-	want := "search search-set set list indexer server stats exclude unexclude verbs completion help"
+	want := "search search-set set list discover indexer server stats exclude unexclude verbs completion help"
 	if got := strings.Join(verbNames(), " "); got != want {
 		t.Errorf("verbs\n got %s\nwant %s", got, want)
 	}
 	for name, subs := range map[string]string{
-		"indexer": "build delete download reference replace refresh validate list discover",
+		"indexer": "build delete download reference replace refresh validate list",
 		"set":     "ignore unignore fields",
 	} {
 		v, _ := findVerb(name)
@@ -30,7 +31,7 @@ func TestAnOldSpellingIsAnUnknownVerbNotAnAlias(t *testing.T) {
 	db := filled(t)
 	for _, args := range [][]string{
 		{"fill", "x"}, {"forget", "x"}, {"pin", "x"}, {"unpin", "x"}, {"tag", "x", "y"}, {"untag", "x", "y"},
-		{"set", "list"}, {"set", "show", "x"}, {"indexer", "add", "x"},
+		{"set", "list"}, {"set", "show", "x"}, {"indexer", "add", "x"}, {"indexer", "discover", "x"},
 		{"search", "-tag", "a", "otter"}, {"search", "-pinned", "otter"},
 	} {
 		if r := do(t, append([]string{"-db", db}, args...)...); r.code != 2 {
@@ -195,5 +196,20 @@ func TestListSaysBuiltDownloadedAndReferencedAndJSONKeepsItsKeys(t *testing.T) {
 	do(t, "-db", d3, "indexer", "reference", s.root())
 	if r := do(t, "-db", d3, "list"); !strings.Contains(r.out, "referenced,") {
 		t.Errorf("list of a reference: %q", r.out)
+	}
+}
+
+func TestDiscoverIsATopLevelVerbThatChangesNothing(t *testing.T) {
+	s := publish(t, buildPublished(t, 7))
+	db := newDB(t)
+	r := do(t, "-db", db, "discover", "-json", s.root())
+	if r.code != 0 || parseJSON(t, r.out)["generation"] != float64(7) {
+		t.Fatalf("%+v", r)
+	}
+	if _, err := os.Stat(db); err == nil {
+		t.Error("discover made a database")
+	}
+	if r := do(t, "-db", db, "discover"); r.code != 2 || !strings.Contains(r.errOut, "discover takes one") {
+		t.Errorf("no argument: %+v", r)
 	}
 }

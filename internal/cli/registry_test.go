@@ -17,7 +17,7 @@ func specNames() []string {
 }
 
 func TestTheRegistryNamesEveryVerb(t *testing.T) {
-	want := "completion exclude help indexer list search search-set server set stats unexclude verbs"
+	want := "completion discover exclude help indexer list search search-set server set stats unexclude verbs"
 	got := specNames()
 	sort.Strings(got)
 	if strings.Join(got, " ") != want {
@@ -155,7 +155,7 @@ func TestAFlagHasTheSameKindInEveryVerb(t *testing.T) {
 func TestIndexerHasItsSubverbs(t *testing.T) {
 	for _, v := range verbSpecs() {
 		if v.Name == "indexer" {
-			if strings.Join(v.Subverbs, " ") != "build delete download reference replace refresh validate list discover" {
+			if strings.Join(v.Subverbs, " ") != "build delete download reference replace refresh validate list" {
 				t.Errorf("subverbs %v", v.Subverbs)
 			}
 			return

@@ -29,8 +29,6 @@ cmarkfind indexer validate [SET]
 
 cmarkfind indexer [list] [SET]
 
-cmarkfind indexer discover SITE
-
 # DESCRIPTION
 
 An index is a folder of compressed files, made from the pages of one set
@@ -49,21 +47,6 @@ folder is a complete index that can be published as it is.
 validate reads every file of an index and checks it against the digest in
 manifest.json. list says what an index holds: pages, chunks, generation and
 when it was built, and the words it holds without positions.
-
-discover asks where a site publishes its index and says what it found, and
-changes nothing: no corpus is opened or made and no index file is fetched, only
-the manifest. SITE is a site address (https://example.org/) or the address of a
-manifest.json. For a site, discover reads /.well-known/cmarkfind.json at the
-site's root, a small JSON object such as {"index": "/cmarkfind/manifest.json"}
-whose "index" is a path or address on the same site, ending in manifest.json
-(at most 64 KiB; a key may not repeat; other keys are ignored). The file may
-also hold a "search" key naming a search service's OpenSearch description; that
-is for search clients, discover never follows it, and a file with "search" and
-no "index" is a good file that names no manifest. When that file is not there,
-or names no manifest, discover tries /cmarkfind/manifest.json. A site that names a
-manifest that is missing is not searched at the default path instead. It
-prints the manifest's address, how it was found, and the generation, page
-count and build time the manifest declares.
 
 download and reference make an index set from the index a site publishes, so that a site can be searched
 without reading its pages. download makes a mirror: the index's files
@@ -153,11 +136,7 @@ search. A folder with no owner file goes to the first corpus that builds in it.
 66 when SET is not a set or has no index (or there is no corpus), 2 when SET
 fits more than one set, 65 when an index is damaged, 73 when an index cannot be
 written. validate checks every set and exits with the first failure's class.
-discover exits 1 when the site publishes no index (a site that offers only a
-search service is one; or its cmarkfind.json names a manifest that is missing), 2 for a missing or bad address, 65 when its
-cmarkfind.json or manifest is wrong (another origin, an "index" that is empty
-or not a string, not a manifest.json, a repeated key, over 64 KiB, a format or analyzer this program does not know),
-and 69 when the site cannot be reached. add exits 2 for a missing or bad
+download and reference exit 2 for a missing or bad
 address, 66 when the site publishes no index, 65 when the index fails
 verification or needs a feature or analyzer this program lacks, 69 when the site
 cannot be reached, and 73 when the name is already a set; a failure leaves no
@@ -172,7 +151,6 @@ cmarkfind-exit-status(7).
     cmarkfind indexer build
     cmarkfind indexer build rsdoiel.github.io
     cmarkfind indexer validate
-    cmarkfind indexer discover https://example.org/
     cmarkfind indexer download https://example.org/
     cmarkfind indexer reference https://example.org/
     cmarkfind indexer refresh

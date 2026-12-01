@@ -76,12 +76,16 @@ set ignore SET | unignore SET | fields [-reset] SET [FIELD=ROLE...]
   shows or sets how it reads front matter. See cmarkfind-set(7).
 
 indexer build SOURCE | delete INDEX-SET | download SITE | reference SITE | replace INDEX-SET
-indexer refresh [SET] | validate [SET] | list [SET] | discover SITE
+indexer refresh [SET] | validate [SET] | list [SET]
 : Make, remove and keep index sets: build reads a site or folder, delete removes
   an index set, download keeps a copy of the index a site publishes, reference
   keeps only its manifest, replace makes one again from what it recorded, and
   refresh reads a manifest again. The indexes are kept in CMARKFIND_INDEX, else
   an index folder beside the corpus. See cmarkfind-indexer(7).
+
+discover SITE
+: Find the index a site publishes and say what it found; nothing is changed. See
+  cmarkfind-discover(7).
 
 server | server port N | server set NAME VALUE | server show
 : Run a search service for this machine only (127.0.0.1): Markdown, HTML and
@@ -196,7 +200,7 @@ help [TOPIC]
 
 # SEE ALSO
 
-cmarkfind-indexer-build(7), cmarkfind-indexer-delete(7), cmarkfind-list(7), cmarkfind-search(7), cmarkfind-search-set(7), cmarkfind-set(7), cmarkfind-indexer(7), cmarkfind-server(7), cmarkfind-stats(7),
+cmarkfind-indexer-build(7), cmarkfind-indexer-delete(7), cmarkfind-list(7), cmarkfind-discover(7), cmarkfind-search(7), cmarkfind-search-set(7), cmarkfind-set(7), cmarkfind-indexer(7), cmarkfind-server(7), cmarkfind-stats(7),
 cmarkfind-exclude(7), cmarkfind-unexclude(7), cmarkfind-verbs(7),
 cmarkfind-completion(7), cmarkfind-query(7),
 cmarkfind-corpus(7), cmarkfind-exit-status(7)

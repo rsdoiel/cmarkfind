@@ -138,11 +138,11 @@ func bashReplies(t *testing.T, scriptText, typed string) []string {
 }
 
 var completionCases = []struct{ typed, want string }{
-	{"", "completion exclude help indexer list search search-set server set stats unexclude verbs"},
+	{"", "completion discover exclude help indexer list search search-set server set stats unexclude verbs"},
 	{"in", "indexer"},
 	{"-", "-db -help -license -version"},
 	{"-db x.db se", "search search-set server set"},
-	{"-db x.db ", "completion exclude help indexer list search search-set server set stats unexclude verbs"},
+	{"-db x.db ", "completion discover exclude help indexer list search search-set server set stats unexclude verbs"},
 	{"indexer build -s", "-site-url"},
 	{"indexer build -b", "-batch"},
 	{"indexer build -pause 5s -u", "-until-done -user-agent"},
@@ -151,14 +151,14 @@ var completionCases = []struct{ typed, want string }{
 	{"search-set -", "-json -limit"},
 	{"set ", "fields ignore unignore"},
 	{"set fields -", "-json -reset"},
-	{"indexer ", "build delete discover download list reference refresh replace validate"},
+	{"indexer ", "build delete download list reference refresh replace validate"},
 	{"indexer b", "build"},
 	{"indexer build -", "-batch -depth -every -json -max-pages -name -pause -robots -site-url -until-done -user-agent"},
 	{"indexer list -", "-json"},
 	{"completion ", "bash powershell"},
 	{"completion bash -", "-check -install -json -uninstall"},
 	{"help v", "verbs"},
-	{"help ", "completion corpus exclude exit-status index indexer indexer-build indexer-delete list query search search-set server set stats unexclude verbs"},
+	{"help ", "completion corpus discover exclude exit-status index indexer indexer-build indexer-delete list query search search-set server set stats unexclude verbs"},
 	{"help indexer-build ", ""},
 	{"stats -j", "-json"},
 }

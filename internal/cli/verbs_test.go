@@ -58,7 +58,7 @@ func TestVerbsJSONHasSubverbsAndFlags(t *testing.T) {
 		}
 	}
 	idx := v.Verbs[by["indexer"]]
-	if strings.Join(idx.Subverbs, " ") != "build delete download reference replace refresh validate list discover" {
+	if strings.Join(idx.Subverbs, " ") != "build delete download reference replace refresh validate list" {
 		t.Errorf("indexer subverbs %v", idx.Subverbs)
 	}
 	found := false
