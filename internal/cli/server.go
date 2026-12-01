@@ -202,7 +202,7 @@ func (o *out) serverRun(ctx context.Context, dbFile string, args []string, mode 
 		if n == 1 {
 			verb = "index set has no current index and is"
 		}
-		fmt.Fprintf(o.stderr, "%s: warning: %d %s left out of searches; run cmarkfind indexer build\n", appName, n, verb)
+		fmt.Fprintf(o.stderr, "%s: warning: %d %s left out of searches; any cmarkfind search builds them\n", appName, n, verb)
 	}
 	srv := server.New(db, settings, serverVersion())
 	srv.Stored = stored

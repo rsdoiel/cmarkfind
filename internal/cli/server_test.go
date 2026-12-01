@@ -289,7 +289,7 @@ func TestServerSaysOnStandardErrorWhenASetNeedsBuildingAndDoesNotBuildIt(t *test
 		t.Fatal(err)
 	}
 	s := runServer(t, "-db", db, "server", "port", "0")
-	if e := s.stderr.String(); !strings.Contains(e, "indexer build") || !strings.Contains(e, "1 index set") {
+	if e := s.stderr.String(); !strings.Contains(e, "any cmarkfind search builds") || !strings.Contains(e, "1 index set") {
 		t.Errorf("no start-up warning about the set that needs an index: %q", e)
 	}
 	if code, body := s.get(t, "/search.json?q=otter"); code != 503 || strings.Contains(body, "example.org/a.md") || !strings.Contains(body, "needs building") {
