@@ -49,6 +49,7 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
           - sitemaps
           - RSS feeds
 
+      (2026-11-30: the `discover` verb must also report the `/.well-known/` files, sitemap, OpenSearch description, feeds, and an estimate of the document count (from toc.opml, the sitemap or feeds), so the right build strategy can be chosen.)
       The discovery results should indicate if any of these are available. If they are then a crawl can be kicked off using a specific one. A traditional crawl should be possible too, but that option should be the last resort and probably not integrated into the browsers (unknown time and network costs). 
 - [ ] issue #5 Add support to designate a URL to listen on. This could be done as an optional parametere following `cmarkfind server` and also designated in the cmarkfind's YAML configuration file.
 - [ ] issue #6 If the content indexes is available as HTML then the HTML link should be used when the list is returned as HTML
