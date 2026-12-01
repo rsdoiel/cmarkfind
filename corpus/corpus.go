@@ -19,7 +19,7 @@ import (
 )
 
 // SchemaVersion is the schema this package reads and writes.
-const SchemaVersion = 7
+const SchemaVersion = 8
 
 var (
 	// ErrSchema says the file is not a corpus this package can use: not a
@@ -36,9 +36,6 @@ var (
 const schema = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS excluded (prefix TEXT PRIMARY KEY, added_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS pins (address TEXT PRIMARY KEY, added_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS tags (address TEXT NOT NULL, tag TEXT NOT NULL, added_at TEXT NOT NULL, PRIMARY KEY (address, tag));
-CREATE INDEX IF NOT EXISTS tags_by_tag ON tags(tag);
 CREATE TABLE IF NOT EXISTS attempts (address TEXT PRIMARY KEY, site TEXT NOT NULL, checked_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sites (site TEXT PRIMARY KEY, listed INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS sets (
@@ -144,13 +141,21 @@ func Open(path string) (*DB, error) {
 	return &DB{sql: raw, path: path}, nil
 }
 
-// upgrade takes a file from schema version from to SchemaVersion. Version 7
+// upgrade takes a file from schema version from to SchemaVersion. Version 8
+// drops the pins and tags tables (user pins and tags are retired). Version 7
 // adds pages.meta, the page's front matter as JSON (empty means not read yet; the
 // next fill reads such a page again). Version 6
 // adds the sets and collections tables (created with the schema above). Version 5
 // drops the FTS5 table and its triggers (search reads the index now); the next
 // search builds the index.
 func upgrade(raw *sql.DB, from int) error {
+	if from < 8 { // pins and user tags are retired
+		for _, q := range []string{`DROP TABLE IF EXISTS pins`, `DROP TABLE IF EXISTS tags`} {
+			if _, err := raw.Exec(q); err != nil {
+				return err
+			}
+		}
+	}
 	if from < 7 { // the front matter of each page; empty until the page is read again
 		if err := addColumn(raw, "pages", "meta", "TEXT NOT NULL DEFAULT ''"); err != nil {
 			return err

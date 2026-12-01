@@ -18,16 +18,12 @@ import (
  *   Tier (string)    — how it entered the corpus (own, read, toc, ...)
  *   Snippet (string) — the matching text, matches in [brackets]; empty in a listing
  *   Anchor (string)  — slug of the heading the first match is under (address#Anchor); empty before the first heading, under a level 1 heading (the title) and in a listing
- *   Pinned (bool)    — the person pinned the page
- *   Tags ([]string)  — the person's tags on the page
  *
  * Example:
  *   fmt.Println(h.Title, h.Address, h.Snippet)
  */
 type Hit struct {
 	Address, Title, Site, Tier, Snippet, Anchor string
-	Pinned                                      bool
-	Tags                                        []string
 }
 
 /** FacetValue is one value of a facet: how many of the pages the search found
@@ -69,7 +65,6 @@ type FacetField struct {
  * Fields:
  *   Hits ([]Hit)    — best first
  *   Searched (int)  — pages the corpus holds that could have matched
- *   Filtered (int)  — of those, the pages that pass the tag and pinned options; 0 when none was given
  *   Pending (int)   — pages the sites list that have not been fetched yet
  *
  * Example:
@@ -79,7 +74,6 @@ type Results struct {
 	Facets   []FacetField
 	Hits     []Hit
 	Searched int
-	Filtered int
 	Pending  int
 	Total    int // every match of the sets searched, after curation, whatever Offset and Limit cut (a query search; 0 for a filter listing)
 }
@@ -88,17 +82,13 @@ type Results struct {
  *
  * Fields:
  *   Limit (int)     — the most hits to return; 0 means 20
- *   Tags ([]string) — a page must carry every tag given (folded to lower case)
- *   Pinned (bool)   — only pinned pages
  *
  * Example:
- *   o := corpus.SearchOptions{Limit: 10, Tags: []string{"rivers"}}
+ *   o := corpus.SearchOptions{Limit: 10}
  */
 type SearchOptions struct {
-	Limit  int
-	Tags   []string
-	Pinned bool
-	Set    string // search only this set (a site key as ResolveSet returns it); empty searches every set not ignored
+	Limit int
+	Set   string // search only this set (a site key as ResolveSet returns it); empty searches every set not ignored
 
 	Offset  int  // hits to skip before the Limit hits returned (a query search); 0 starts at the best
 	NoBuild bool // never build an index on the way: a set that needs one is left out (ErrNeedsBuild when it is the one named)
@@ -125,15 +115,6 @@ type ExtraSet struct {
 	Name  string
 	Index *index.Index
 }
-
-const hitColumns = `p.address, p.title, p.site, p.tier, EXISTS(SELECT 1 FROM pins k WHERE k.address = p.address)`
-
-const listSQL = `
-SELECT ` + hitColumns + `, ''
-FROM pages p
-WHERE p.gone_at = ''%s
-ORDER BY p.title, p.address
-LIMIT ?`
 
 /** Search runs query over the corpus. It is SearchWith with only a limit.
  *
@@ -173,16 +154,12 @@ func (d *DB) Search(ctx context.Context, query string, limit int) (*Results, err
  *   error    — ErrBadTag for a bad tag; database errors; an unparsable query is not an error
  *
  * Example:
- *   r, err := db.SearchWith(ctx, "otter", corpus.SearchOptions{Tags: []string{"rivers"}})
+ *   r, err := db.SearchWith(ctx, "otter", corpus.SearchOptions{})
  */
 func (d *DB) SearchWith(ctx context.Context, query string, opts SearchOptions) (*Results, error) {
 	limit := opts.Limit
 	if limit <= 0 {
 		limit = 20
-	}
-	frag, fargs, err := filterSQL(opts)
-	if err != nil {
-		return nil, err
 	}
 	sites, extras, err := d.setsAndExtras(ctx, opts)
 	if err != nil {
@@ -205,31 +182,17 @@ func (d *DB) SearchWith(ctx context.Context, query string, opts SearchOptions) (
 	if res.Pending, err = d.pending(ctx); err != nil {
 		return nil, err
 	}
-	filtered := frag != ""
-	if filtered {
-		if err := d.sql.QueryRowContext(ctx, `SELECT count(*) FROM pages p WHERE p.gone_at = '' AND p.site IN `+in+frag, append(append([]any{}, inArgs...), fargs...)...).Scan(&res.Filtered); err != nil {
-			return nil, classify(err)
-		}
-	}
-	// the sets a search reads bound what a filter lists too
-	frag, fargs = " AND p.site IN "+in+frag, append(append([]any{}, inArgs...), fargs...)
+	// the sets a search reads bound the pages that can match
+	frag, fargs := " AND p.site IN "+in, append([]any{}, inArgs...)
 	var hits []Hit
 	switch {
 	case strings.TrimSpace(query) != "":
 		hits, res.Total, res.Facets, err = d.searchSets(ctx, sites, opts.Set == "", query, frag, fargs, limit, opts)
-	case filtered:
-		hits, err = d.run(ctx, fmt.Sprintf(listSQL, frag), append(append([]any{}, fargs...), limit))
-		res.Total = len(hits)
 	default:
 		return res, nil
 	}
 	if err != nil {
 		return nil, classify(err)
-	}
-	for i := range hits {
-		if hits[i].Tags, err = d.TagsOf(ctx, hits[i].Address); err != nil {
-			return nil, err
-		}
 	}
 	res.Hits = hits
 	return res, nil
@@ -337,23 +300,6 @@ func (d *DB) setsAndExtras(ctx context.Context, opts SearchOptions) ([]string, [
 		extras = nil // a stored set named alone
 	}
 	return sites, extras, nil
-}
-
-func (d *DB) run(ctx context.Context, q string, args []any) ([]Hit, error) {
-	rows, err := d.sql.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var hits []Hit
-	for rows.Next() {
-		var h Hit
-		if err := rows.Scan(&h.Address, &h.Title, &h.Site, &h.Tier, &h.Pinned, &h.Snippet); err != nil {
-			return nil, err
-		}
-		hits = append(hits, h)
-	}
-	return hits, rows.Err()
 }
 
 // pendingSQL is, per site, what it lists less what is stored (and not gone) and

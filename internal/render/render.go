@@ -188,12 +188,6 @@ func Body(w io.Writer, res *corpus.Results, set string) {
 	}
 	for _, h := range res.Hits {
 		detail := h.Tier
-		if h.Pinned {
-			detail += ", pinned"
-		}
-		if len(h.Tags) > 0 {
-			detail += ", tags: " + Text(strings.Join(h.Tags, " "))
-		}
 		Hit(w, indent, h.Title, h.Address, h.Anchor, Text(detail), Snippet(h.Snippet))
 	}
 }
@@ -223,30 +217,22 @@ func FacetsJSON(facets []corpus.FacetField) map[string]any {
 }
 
 /** JSON is the object `search -json` prints for a result: hits, searched,
- * pending, facets, and filtered when a filter was asked for.
+ * pending and facets.
  *
  * Parameters:
  *   res (*corpus.Results) — the result
- *   filtered (bool)       — whether a tag or pinned option was given
  *
  * Returns:
  *   map[string]any — the object, ready to marshal
  *
  * Example:
- *   b, _ := json.Marshal(render.JSON(res, false))
+ *   b, _ := json.Marshal(render.JSON(res))
  */
-func JSON(res *corpus.Results, filtered bool) map[string]any {
+func JSON(res *corpus.Results) map[string]any {
 	hits := make([]map[string]any, 0, len(res.Hits))
 	for _, h := range res.Hits {
-		ts := h.Tags
-		if ts == nil {
-			ts = []string{}
-		}
-		hits = append(hits, map[string]any{"address": h.Address, "title": h.Title, "site": h.Site, "tier": h.Tier, "snippet": h.Snippet, "anchor": h.Anchor, "pinned": h.Pinned, "tags": ts})
+		hits = append(hits, map[string]any{"address": h.Address, "title": h.Title, "site": h.Site, "tier": h.Tier, "snippet": h.Snippet, "anchor": h.Anchor})
 	}
 	m := map[string]any{"hits": hits, "searched": res.Searched, "pending": res.Pending, "facets": FacetsJSON(res.Facets)}
-	if filtered {
-		m["filtered"] = res.Filtered
-	}
 	return m
 }

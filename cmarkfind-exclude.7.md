@@ -41,4 +41,4 @@ https://example.org/drafts-old matches too).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-unexclude(7), cmarkfind-forget(7), cmarkfind-fill(7)
+cmarkfind(1), cmarkfind-unexclude(7), cmarkfind-forget(7), cmarkfind-indexer-build(7)

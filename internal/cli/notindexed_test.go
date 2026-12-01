@@ -36,7 +36,7 @@ func TestAPageTooBigForTheIndexIsWarnedAboutAndTheCorpusStaysSearchable(t *testi
 		t.Skip("builds an index over a 2.2 million character page")
 	}
 	db, site := dbPath(t), hugeSite(t)
-	r := do(t, "-db", db, "fill", site)
+	r := do(t, "-db", db, "indexer", "build", site)
 	if r.code != 0 || !strings.Contains(r.out, "added 2") {
 		t.Fatalf("fill: %+v", r)
 	}

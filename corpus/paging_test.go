@@ -131,18 +131,6 @@ func TestTotalCountsTheSetsSearchedAfterCurationAndNoneMore(t *testing.T) {
 	if r, _ := db.SearchWith(ctx, "tomatoes", SearchOptions{Limit: 5}); r.Total != 40 {
 		t.Errorf("after an exclusion of 10: total %d, want 40", r.Total)
 	}
-	if _, err := db.Pin(ctx, "https://b.example/p001.md"); err != nil {
-		t.Fatal(err)
-	}
-	if err := func() error { _, e := db.Tag(ctx, "https://b.example/p002.md", "keep"); return e }(); err != nil {
-		t.Fatal(err)
-	}
-	if r, _ := db.SearchWith(ctx, "tomatoes", SearchOptions{Limit: 5, Tags: []string{"keep"}}); r.Total != 1 {
-		t.Errorf("tag filter: total %d, want 1", r.Total)
-	}
-	if r, _ := db.SearchWith(ctx, "tomatoes", SearchOptions{Limit: 5, Pinned: true}); r.Total != 1 {
-		t.Errorf("pinned filter: total %d, want 1", r.Total)
-	}
 }
 
 func TestNoBuildLeavesOutASetThatNeedsAnIndexAndNeverWritesOne(t *testing.T) {

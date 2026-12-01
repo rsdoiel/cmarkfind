@@ -15,7 +15,7 @@ func TestSearchFindsChineseAndJapaneseText(t *testing.T) {
 	os.MkdirAll(filepath.Join(root, ".well-known"), 0o755)
 	os.WriteFile(filepath.Join(root, ".well-known", "toc.opml"), []byte(
 		`<opml version="2.0"><head/><body><outline text="n" url="https://example.org/neko.md"/><outline text="l" url="https://example.org/latin.md"/></body></opml>`), 0o644)
-	if r := do(t, "-db", db, "fill", root); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "build", root); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
 	r := do(t, "-db", db, "search", "猫")

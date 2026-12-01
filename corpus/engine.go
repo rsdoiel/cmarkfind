@@ -209,7 +209,6 @@ func rankOf(tier string) int {
 
 type pageMeta struct {
 	title, site, tier string
-	pinned            bool
 }
 
 // metaOf reads what a hit shows and ranks by, for the given addresses.
@@ -224,8 +223,7 @@ func (d *DB) metaOf(ctx context.Context, addrs []string) (map[string]pageMeta, e
 		for j, a := range part {
 			args[j] = a
 		}
-		rows, err := d.sql.QueryContext(ctx, `SELECT p.address, p.title, p.site, p.tier,
-			EXISTS(SELECT 1 FROM pins k WHERE k.address = p.address)
+		rows, err := d.sql.QueryContext(ctx, `SELECT p.address, p.title, p.site, p.tier
 			FROM pages p WHERE p.gone_at = '' AND p.address IN (`+marks+`)`, args...)
 		if err != nil {
 			return nil, classify(err)
@@ -233,7 +231,7 @@ func (d *DB) metaOf(ctx context.Context, addrs []string) (map[string]pageMeta, e
 		for rows.Next() {
 			var a string
 			var m pageMeta
-			if err := rows.Scan(&a, &m.title, &m.site, &m.tier, &m.pinned); err != nil {
+			if err := rows.Scan(&a, &m.title, &m.site, &m.tier); err != nil {
 				rows.Close()
 				return nil, classify(err)
 			}
@@ -271,9 +269,8 @@ const rrfK = 60
 
 // searchSets answers a query from the index of each set in sites: every set is
 // searched alone and its hits ranked by score (to two decimals), then tier, then
-// address; the lists are merged by reciprocal rank fusion, then pinned hits come
-// first, then the fused score, tier and address; cut at limit, with a bracketed
-// snippet each. The pinned and tag sets filter before ranking. With aggregate,
+// address; the lists are merged by reciprocal rank fusion, then ordered by the fused
+// score, tier and address; cut at limit, with a bracketed snippet each. With aggregate,
 // a set whose analyzer this program does not read is left out with a warning.
 func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, query, frag string, fargs []any, limit int, opts SearchOptions) ([]Hit, int, []FacetField, error) {
 	// open each set's index first: a query's field clauses are parsed for the
@@ -404,16 +401,13 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 		}
 		readable++
 		if set.source != "local" {
-			mine, err := d.publishedHits(ctx, set.site, set.source, found, opts, excluded)
-			if err != nil {
-				return nil, 0, nil, err
-			}
+			mine := publishedHits(found, excluded)
 			for _, c := range mine {
-				meta[c.Address] = pageMeta{site: set.site, tier: set.source, pinned: c.Pinned}
+				meta[c.Address] = pageMeta{site: set.site, tier: set.source}
 			}
 			cs := make([]*cand, len(mine))
 			for i, c := range mine {
-				cs[i] = &cand{h: c.Hit, ix: ix, fromIndex: true}
+				cs[i] = &cand{h: c, ix: ix, fromIndex: true}
 			}
 			finish(cs, set.site, ix)
 			continue
@@ -450,9 +444,6 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 	sort.SliceStable(all, func(i, j int) bool {
 		a, b := all[i], all[j]
 		ma, mb := meta[a.h.Address], meta[b.h.Address]
-		if ma.pinned != mb.pinned {
-			return ma.pinned
-		}
 		if a.fused != b.fused {
 			return a.fused > b.fused
 		}
@@ -481,7 +472,7 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 				title = fr.Title
 			}
 		}
-		hits = append(hits, Hit{Address: c.h.Address, Title: title, Site: m.site, Tier: m.tier, Snippet: snip, Anchor: anchor, Pinned: m.pinned})
+		hits = append(hits, Hit{Address: c.h.Address, Title: title, Site: m.site, Tier: m.tier, Snippet: snip, Anchor: anchor})
 	}
 	return hits, total, facets, nil
 }
@@ -551,122 +542,14 @@ func (d *DB) sourcesOf(ctx context.Context) (map[string]string, error) {
 	return out, classify(rows.Err())
 }
 
-// publishedHit is a hit of a mirror or reference with what curation says of its address.
-type publishedHit struct {
-	index.Hit
-	Pinned bool
-}
-
-// publishedHits applies curation, by address, to the hits of a published index
-// (cmarkfind DR-0017 item 3): an excluded address is dropped, the tag and pinned
-// options keep the addresses that pass them, and each hit says whether it is pinned.
-// Nothing here needs a row in pages.
-func (d *DB) publishedHits(ctx context.Context, site, source string, found []index.Hit, opts SearchOptions, excluded func(string) bool) ([]publishedHit, error) {
-	var addrs []string
+// publishedHits drops the excluded addresses from the hits of a published index
+// (cmarkfind DR-0017 item 3). Nothing here needs a row in pages.
+func publishedHits(found []index.Hit, excluded func(string) bool) []index.Hit {
 	var kept []index.Hit
 	for _, h := range found {
 		if !excluded(h.Address) {
 			kept = append(kept, h)
-			addrs = append(addrs, h.Address)
 		}
 	}
-	pass, err := d.passByAddress(ctx, opts, addrs)
-	if err != nil {
-		return nil, err
-	}
-	pinned, err := d.pinnedAmong(ctx, addrs)
-	if err != nil {
-		return nil, err
-	}
-	var out []publishedHit
-	for _, h := range kept {
-		if pass != nil && !pass[h.Address] {
-			continue
-		}
-		out = append(out, publishedHit{Hit: h, Pinned: pinned[h.Address]})
-	}
-	return out, nil
-}
-
-// byAddress runs a query that selects addresses, for the addresses given, in batches.
-func (d *DB) byAddress(ctx context.Context, addrs []string, query string, extra []any) (map[string]bool, error) {
-	out := map[string]bool{}
-	const batch = 500
-	for i := 0; i < len(addrs); i += batch {
-		part := addrs[i:min(i+batch, len(addrs))]
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(part)), ",")
-		args := make([]any, 0, len(part)+len(extra))
-		for _, a := range part {
-			args = append(args, a)
-		}
-		args = append(args, extra...)
-		rows, err := d.sql.QueryContext(ctx, strings.Replace(query, "(@)", "("+marks+")", 1), args...)
-		if err != nil {
-			return nil, classify(err)
-		}
-		for rows.Next() {
-			var a string
-			if err := rows.Scan(&a); err != nil {
-				rows.Close()
-				return nil, classify(err)
-			}
-			out[a] = true
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, classify(err)
-		}
-	}
-	return out, nil
-}
-
-// pinnedAmong are the addresses of addrs that are pinned.
-func (d *DB) pinnedAmong(ctx context.Context, addrs []string) (map[string]bool, error) {
-	return d.byAddress(ctx, addrs, `SELECT address FROM pins WHERE address IN (@)`, nil)
-}
-
-// passByAddress are the addresses of addrs that pass the tag and pinned options
-// (nil when there are none: everything passes), as filterSQL says of pages.
-func (d *DB) passByAddress(ctx context.Context, o SearchOptions, addrs []string) (map[string]bool, error) {
-	tags, err := foldTags(o.Tags)
-	if err != nil {
-		return nil, err
-	}
-	if !o.Pinned && len(tags) == 0 {
-		return nil, nil
-	}
-	pass := map[string]bool{}
-	for _, a := range addrs {
-		pass[a] = true
-	}
-	if o.Pinned {
-		pins, err := d.pinnedAmong(ctx, addrs)
-		if err != nil {
-			return nil, err
-		}
-		for a := range pass {
-			if !pins[a] {
-				delete(pass, a)
-			}
-		}
-	}
-	if len(tags) > 0 {
-		sort.Strings(tags)
-		marks := strings.TrimSuffix(strings.Repeat("?,", len(tags)), ",")
-		args := make([]any, 0, len(tags)+1)
-		for _, t := range tags {
-			args = append(args, t)
-		}
-		args = append(args, len(tags))
-		all, err := d.byAddress(ctx, addrs, `SELECT address FROM tags WHERE address IN (@) AND tag IN (`+marks+`) GROUP BY address HAVING count(*) = ?`, args)
-		if err != nil {
-			return nil, err
-		}
-		for a := range pass {
-			if !all[a] {
-				delete(pass, a)
-			}
-		}
-	}
-	return pass, nil
+	return kept
 }

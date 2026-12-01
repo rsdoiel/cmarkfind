@@ -57,26 +57,18 @@ func TestVerbsJSONHasSubverbsAndFlags(t *testing.T) {
 			t.Errorf("%s: subverbs must be [] not null", x.Name)
 		}
 	}
-	fill := v.Verbs[by["fill"]]
+	idx := v.Verbs[by["indexer"]]
+	if strings.Join(idx.Subverbs, " ") != "build delete download reference replace refresh validate list discover" {
+		t.Errorf("indexer subverbs %v", idx.Subverbs)
+	}
 	found := false
-	for _, f := range fill.Flags {
+	for _, f := range idx.Sub["build"] {
 		if f.Name == "site-url" && !f.Bool {
 			found = true
 		}
 	}
 	if !found {
-		t.Errorf("fill flags %+v lack -site-url", fill.Flags)
-	}
-	idx := v.Verbs[by["indexer"]]
-	if strings.Join(idx.Subverbs, " ") != "build validate list discover add refresh" {
-		t.Errorf("indexer subverbs %v", idx.Subverbs)
-	}
-	var chunk bool
-	for _, f := range idx.Sub["build"] {
-		chunk = chunk || f.Name == "chunk"
-	}
-	if !chunk {
-		t.Errorf("indexer build flags missing -chunk: %+v", idx.Sub)
+		t.Errorf("indexer build flags lack -site-url: %+v", idx.Sub)
 	}
 }
 
@@ -85,7 +77,7 @@ func TestVerbsNeedsNoCorpusAndTakesNoArguments(t *testing.T) {
 	if r := do(t, "-db", db, "verbs"); r.code != 0 {
 		t.Errorf("verbs with no corpus: %+v", r)
 	}
-	if r := do(t, "verbs", "fill"); r.code != 2 {
+	if r := do(t, "verbs", "indexer", "build"); r.code != 2 {
 		t.Errorf("verbs fill: %+v", r)
 	}
 	if r := do(t, "verbs", "-nosuch"); r.code != 2 {

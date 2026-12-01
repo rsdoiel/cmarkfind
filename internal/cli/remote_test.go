@@ -89,7 +89,7 @@ func newDB(t *testing.T) string {
 
 func sourceOf(t *testing.T, db, name string) string {
 	t.Helper()
-	r := do(t, "-db", db, "set", "list", "-json")
+	r := do(t, "-db", db, "list", "-json")
 	if r.code != 0 { // no corpus, so no set
 		return ""
 	}
@@ -263,7 +263,7 @@ func TestDiscoverIndexAndSearchTogetherFollowTheIndex(t *testing.T) {
 func TestIndexerAddOfASiteThatOnlyOffersSearchIsNothingPublishedNotBadData(t *testing.T) {
 	s := publish(t, "")
 	s.put("/.well-known/cmarkfind.json", `{"search": "/opensearch.xml"}`)
-	r := do(t, "-db", newDB(t), "indexer", "add", s.root())
+	r := do(t, "-db", newDB(t), "indexer", "download", s.root())
 	if r.code != 66 {
 		t.Errorf("exit %d, want 66 (nothing published): %+v", r.code, r)
 	}
@@ -293,7 +293,7 @@ func TestDiscoverExitCodes(t *testing.T) {
 func TestAddMakesAMirrorThatSearchesOfflineWithTheIndexsOwnTitleAndTheTierMirror(t *testing.T) {
 	s := publish(t, buildPublished(t, 3))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "add", s.root()); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "download", s.root()); r.code != 0 {
 		t.Fatalf("add: %+v", r)
 	}
 	if got := sourceOf(t, db, s.setName()); got != "mirror" {
@@ -321,7 +321,7 @@ func TestAddMakesAMirrorThatSearchesOfflineWithTheIndexsOwnTitleAndTheTierMirror
 func TestAddReferenceKeepsOnlyTheManifestAndFetchesAtEachSearch(t *testing.T) {
 	s := publish(t, buildPublished(t, 3))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "add", "-reference", s.root()); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "reference", s.root()); r.code != 0 {
 		t.Fatalf("add: %+v", r)
 	}
 	if got := sourceOf(t, db, s.setName()); got != "reference" {
@@ -352,20 +352,20 @@ func TestAddReferenceKeepsOnlyTheManifestAndFetchesAtEachSearch(t *testing.T) {
 func TestAddExitCodes(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "add", s.root()); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "download", s.root()); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "add", s.root()); r.code != 73 || !strings.Contains(r.errOut, s.setName()) {
+	if r := do(t, "-db", db, "indexer", "download", s.root()); r.code != 73 || !strings.Contains(r.errOut, s.setName()) {
 		t.Errorf("the set exists: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "add", "-reference", s.root()); r.code != 73 {
+	if r := do(t, "-db", db, "indexer", "reference", s.root()); r.code != 73 {
 		t.Errorf("the set exists, as a reference: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "add"); r.code != 2 {
+	if r := do(t, "-db", db, "indexer", "download"); r.code != 2 {
 		t.Errorf("no argument: %+v", r)
 	}
 	empty := publish(t, "")
-	if r := do(t, "-db", newDB(t), "indexer", "add", empty.root()); r.code != 66 {
+	if r := do(t, "-db", newDB(t), "indexer", "download", empty.root()); r.code != 66 {
 		t.Errorf("nothing published: %+v", r)
 	}
 	bad := buildPublished(t, 1)
@@ -379,7 +379,7 @@ func TestAddExitCodes(t *testing.T) {
 	os.WriteFile(filepath.Join(bad, "manifest.json"), raw, 0o644)
 	badSite := publish(t, bad)
 	db2 := newDB(t)
-	if r := do(t, "-db", db2, "indexer", "add", badSite.root()); r.code != 65 {
+	if r := do(t, "-db", db2, "indexer", "download", badSite.root()); r.code != 65 {
 		t.Errorf("an unverifiable index: %+v", r)
 	}
 	if got := sourceOf(t, db2, badSite.setName()); got != "" {
@@ -388,7 +388,7 @@ func TestAddExitCodes(t *testing.T) {
 	gone := publish(t, buildPublished(t, 1))
 	url := gone.root()
 	gone.Close()
-	if r := do(t, "-db", newDB(t), "indexer", "add", url); r.code != 69 {
+	if r := do(t, "-db", newDB(t), "indexer", "download", url); r.code != 69 {
 		t.Errorf("unreachable: %+v", r)
 	}
 }
@@ -397,7 +397,7 @@ func TestAddByManifestAddressNamesTheSetByTheManifest(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
 	m := s.URL + "/cmarkfind/manifest.json"
-	if r := do(t, "-db", db, "indexer", "add", m); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "download", m); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if got := sourceOf(t, db, m); got != "mirror" {
@@ -409,10 +409,10 @@ func TestAddByManifestAddressNamesTheSetByTheManifest(t *testing.T) {
 func TestFillOfASiteThatIsAMirrorIsRefusedWithExitOneAndTheSetKeepsItsSource(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "add", s.root()); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "download", s.root()); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	r := do(t, "-db", db, "fill", s.URL+"/.well-known/toc.opml")
+	r := do(t, "-db", db, "indexer", "build", s.URL+"/.well-known/toc.opml")
 	if r.code != 1 || !strings.Contains(r.errOut, s.setName()) {
 		t.Errorf("fill: %+v", r)
 	}
@@ -424,12 +424,12 @@ func TestFillOfASiteThatIsAMirrorIsRefusedWithExitOneAndTheSetKeepsItsSource(t *
 func TestSetFieldsOnAMirrorIsAUsageErrorAndForgetRemovesItWithItsFolder(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "add", s.root())
+	do(t, "-db", db, "indexer", "download", s.root())
 	if r := do(t, "-db", db, "set", "fields", s.setName(), "keywords=facet"); r.code != 2 {
 		t.Errorf("set fields: %+v", r)
 	}
 	dir := setIndexDir(t, db, s.setName())
-	if r := do(t, "-db", db, "forget", s.setName()); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "delete", s.setName()); r.code != 0 {
 		t.Fatalf("forget: %+v", r)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
@@ -443,7 +443,7 @@ func TestSetFieldsOnAMirrorIsAUsageErrorAndForgetRemovesItWithItsFolder(t *testi
 func TestSetIgnoreLeavesAMirrorOutOfSearchAndSearchSetStillReachesIt(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "add", s.root())
+	do(t, "-db", db, "indexer", "download", s.root())
 	do(t, "-db", db, "set", "ignore", s.setName())
 	if r := do(t, "-db", db, "search", "tomatoes"); r.code != 1 {
 		t.Errorf("search of an ignored mirror: %+v", r)
@@ -455,10 +455,10 @@ func TestSetIgnoreLeavesAMirrorOutOfSearchAndSearchSetStillReachesIt(t *testing.
 
 // ---- curation by address --------------------------------------------------
 
-func TestPinsTagsAndExclusionsApplyToMirrorHitsByAddress(t *testing.T) {
+func TestExclusionsApplyToMirrorHitsByAddress(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "add", s.root())
+	do(t, "-db", db, "indexer", "download", s.root())
 	first := func(args ...string) []map[string]any {
 		r := do(t, append([]string{"-db", db, "search", "-json"}, args...)...)
 		if r.code != 0 {
@@ -471,24 +471,6 @@ func TestPinsTagsAndExclusionsApplyToMirrorHitsByAddress(t *testing.T) {
 		t.Fatalf("%d hits", len(plain))
 	}
 	last := plain[1]["address"].(string)
-	// a pin puts the page first, and -pinned keeps only it
-	if r := do(t, "-db", db, "pin", last); r.code != 0 {
-		t.Fatalf("pin: %+v", r)
-	}
-	if got := first("tomatoes"); got[0]["address"] != last || got[0]["pinned"] != true {
-		t.Errorf("pinned page not first: %v", got)
-	}
-	if got := first("-pinned", "tomatoes"); len(got) != 1 || got[0]["address"] != last {
-		t.Errorf("-pinned: %v", got)
-	}
-	// a tag filters
-	other := plain[0]["address"].(string)
-	if r := do(t, "-db", db, "tag", other, "garden"); r.code != 0 {
-		t.Fatalf("tag: %+v", r)
-	}
-	if got := first("-tag", "garden", "tomatoes"); len(got) != 1 || got[0]["address"] != other {
-		t.Errorf("-tag: %v", got)
-	}
 	// an exclusion drops the hit at search time and leaves the index as published
 	dir := setIndexDir(t, db, s.setName())
 	before, _ := os.ReadFile(filepath.Join(dir, "manifest.json"))
@@ -514,7 +496,7 @@ func TestPinsTagsAndExclusionsApplyToMirrorHitsByAddress(t *testing.T) {
 func TestRefreshHigherReplacesEqualChangesNothingAndLowerIsARollback(t *testing.T) {
 	s := publish(t, buildPublished(t, 3))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "add", s.root())
+	do(t, "-db", db, "indexer", "download", s.root())
 	dir := setIndexDir(t, db, s.setName())
 	snapshot := func() map[string]string {
 		m := map[string]string{}
@@ -582,7 +564,7 @@ func TestRefreshHigherReplacesEqualChangesNothingAndLowerIsARollback(t *testing.
 func TestRefreshOfAReferenceStoresTheNewManifestAndRefusesALowerOne(t *testing.T) {
 	s := publish(t, buildPublished(t, 3))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "add", "-reference", s.root())
+	do(t, "-db", db, "indexer", "reference", s.root())
 	s.set(buildPublished(t, 5, index.Doc{Address: "https://pub.example/d.md", Title: "More tomatoes", Body: "Tomatoes, tomatoes."}))
 	if r := do(t, "-db", db, "indexer", "refresh", s.setName()); r.code != 0 {
 		t.Fatalf("higher: %+v", r)
@@ -600,8 +582,8 @@ func TestRefreshOfEverySetTriesAllAndExitsWithTheFirstFailure(t *testing.T) {
 	good := publish(t, buildPublished(t, 1))
 	dead := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "add", good.root())
-	do(t, "-db", db, "indexer", "add", dead.root())
+	do(t, "-db", db, "indexer", "download", good.root())
+	do(t, "-db", db, "indexer", "download", dead.root())
 	good.set(buildPublished(t, 2, index.Doc{Address: "https://pub.example/d.md", Title: "More tomatoes", Body: "Tomatoes."}))
 	dead.Close()
 	r := do(t, "-db", db, "indexer", "refresh")
@@ -617,8 +599,8 @@ func TestRefreshOfEverySetTriesAllAndExitsWithTheFirstFailure(t *testing.T) {
 func TestRefreshArgumentsAndExitCodes(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "add", s.root())
-	do(t, "-db", db, "fill", localSite(t))
+	do(t, "-db", db, "indexer", "download", s.root())
+	do(t, "-db", db, "indexer", "build", localSite(t))
 	local := ""
 	for _, n := range setNames(t, db) {
 		if sourceOf(t, db, n) == "local" {
@@ -647,8 +629,8 @@ func TestRefreshArgumentsAndExitCodes(t *testing.T) {
 func TestAReferenceThatCannotBeReadIsLeftOutWithAWarningAndTheOthersAreSearched(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "fill", localSite(t))
-	do(t, "-db", db, "indexer", "add", "-reference", s.root())
+	do(t, "-db", db, "indexer", "build", localSite(t))
+	do(t, "-db", db, "indexer", "reference", s.root())
 	s.Close()
 	r := do(t, "-db", db, "search", "-json", "otter OR tomatoes")
 	if r.code != 0 || len(hitsOf(t, r.out)) != 1 {
@@ -665,7 +647,7 @@ func TestAReferenceThatCannotBeReadIsLeftOutWithAWarningAndTheOthersAreSearched(
 func TestSearchWhenEveryChosenSetFailedExitsWithTheFirstFailureClass(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "add", "-reference", s.root())
+	do(t, "-db", db, "indexer", "reference", s.root())
 	s.Close()
 	if r := do(t, "-db", db, "search", "tomatoes"); r.code != 69 {
 		t.Errorf("only an unreachable reference: %+v", r)
@@ -675,7 +657,7 @@ func TestSearchWhenEveryChosenSetFailedExitsWithTheFirstFailureClass(t *testing.
 func TestAMirrorWhoseFilesWereDamagedOnDiskIsLeftOutWithExit65WhenAlone(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "add", s.root())
+	do(t, "-db", db, "indexer", "download", s.root())
 	dir := setIndexDir(t, db, s.setName())
 	var shard string
 	filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
@@ -695,7 +677,7 @@ func TestAMirrorWhoseFilesWereDamagedOnDiskIsLeftOutWithExit65WhenAlone(t *testi
 func TestIndexerListShowsTheSourceTheGenerationHeldAndWhenItWasChecked(t *testing.T) {
 	s := publish(t, buildPublished(t, 6))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "add", s.root())
+	do(t, "-db", db, "indexer", "download", s.root())
 	r := do(t, "-db", db, "indexer", "list", "-json")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)

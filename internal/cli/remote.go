@@ -14,6 +14,7 @@ import (
 	"github.com/rsdoiel/cmarkfind/index"
 	"github.com/rsdoiel/cmarkfind/remote"
 	"github.com/rsdoiel/markdownweb/fetch"
+	"github.com/rsdoiel/markdownweb/toc"
 )
 
 // fetchOptions are the options of the fetcher the remote verbs use: the
@@ -65,20 +66,23 @@ func (o *out) indexDiscover(ctx context.Context, dbFile string, args []string) e
 	return nil
 }
 
-/** indexAdd is `indexer add [-reference] SITE`: it makes a mirror (the published
+/** indexAdd is `indexer download SITE` and `indexer reference SITE`: it makes a mirror (the published
  * index fetched, verified and stored) or, with -reference, a reference (the
  * manifest stored, the rest fetched at each search) of the index a site
  * publishes. The set is named by the site's outline address, as a fill of the
  * same site would name it, or by the manifest's address when given one.
  */
-func (o *out) indexAdd(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("indexer add", o)
-	reference := fset.Bool("reference", false, "")
+func (o *out) indexAdd(ctx context.Context, dbFile string, args []string, reference bool) error {
+	verb := "download"
+	if reference {
+		verb = "reference"
+	}
+	fset, j := flags("indexer "+verb, o)
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
 	if fset.NArg() != 1 {
-		return fmt.Errorf("%w: indexer add takes one site or manifest address", ErrUsage)
+		return fmt.Errorf("%w: indexer %s takes one site or manifest address", ErrUsage, verb)
 	}
 	addr := fset.Arg(0)
 	if !httpAddress(addr) {
@@ -105,7 +109,7 @@ func (o *out) indexAdd(ctx context.Context, dbFile string, args []string) error 
 	defer db.Close()
 	db.SetFetchOptions(fetchOptions())
 	source := "mirror"
-	if *reference {
+	if reference {
 		source = "reference"
 	}
 	rs, err := db.AddRemoteSet(ctx, name, source, found.Manifest)
@@ -193,4 +197,92 @@ func (o *out) indexRefresh(ctx context.Context, dbFile string, args []string) er
 		fmt.Fprintf(o.stdout, "%s\n", b)
 	}
 	return first
+}
+
+/** indexReplace is `indexer replace INDEX-SET`: it deletes an index set and makes
+ * it again from what the index set recorded: a downloaded or referenced one is
+ * fetched again from its manifest (the site is asked first, so an unreachable
+ * site leaves the index set as it was), one built from a web site is built
+ * again from its outline, and one built from a named folder is read again from
+ * that folder. An index set built from a folder that is not recorded cannot be
+ * replaced: the message says to delete it and build it again.
+ */
+func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) error {
+	fset, j := flags("indexer replace", o)
+	if err := parse(fset, args, o, j); err != nil {
+		return err
+	}
+	if fset.NArg() != 1 {
+		return fmt.Errorf("%w: indexer replace takes one INDEX-SET", ErrUsage)
+	}
+	db, err := openExisting(dbFile)
+	if err != nil {
+		return err
+	}
+	name, err := db.ResolveSet(ctx, fset.Arg(0))
+	if err != nil {
+		db.Close()
+		return err
+	}
+	sets, err := db.Sets(ctx)
+	if err != nil {
+		db.Close()
+		return err
+	}
+	var info corpus.SetInfo
+	for _, s := range sets {
+		if s.Name == name {
+			info = s
+		}
+	}
+	switch {
+	case info.Source == "mirror" || info.Source == "reference":
+		defer db.Close()
+		ri, err := db.RemoteInfoOf(ctx, name)
+		if err != nil {
+			return err
+		}
+		if _, err := remote.Discover(ctx, fetchOptions(), ri.Manifest); err != nil {
+			if errors.Is(err, remote.ErrNoIndex) {
+				return fmt.Errorf("%w: %v", index.ErrMissing, err)
+			}
+			return err
+		}
+		if _, err := db.Forget(ctx, name); err != nil {
+			return err
+		}
+		db.SetFetchOptions(fetchOptions())
+		rs, err := db.AddRemoteSet(ctx, name, info.Source, ri.Manifest)
+		o.indexWarnings(db)
+		if err != nil {
+			return err
+		}
+		if o.json {
+			b, _ := json.Marshal(map[string]any{"name": rs.Name, "source": rs.Source, "manifest": rs.Manifest, "generation": rs.Generation, "files": rs.Files})
+			fmt.Fprintf(o.stdout, "%s\n", b)
+			return nil
+		}
+		fmt.Fprintf(o.stdout, "replaced %s %s\ngeneration %d\n", rs.Source, rs.Name, rs.Generation)
+		return nil
+	case info.Root != "": // a named folder of Markdown
+		defer db.Close()
+		if _, err := db.Forget(ctx, name); err != nil {
+			return err
+		}
+		rep, err := db.FillCollection(ctx, name, info.Root, toc.Limits{})
+		if rep != nil {
+			o.report(rep, false)
+		}
+		o.indexWarnings(db)
+		return err
+	case httpAddress(name): // built from a web site's outline
+		if _, err := db.Forget(ctx, name); err != nil {
+			db.Close()
+			return err
+		}
+		db.Close()
+		return o.build(ctx, dbFile, []string{name})
+	}
+	db.Close()
+	return negative("%s was built from a folder that is not recorded; run cmarkfind indexer delete %s, then cmarkfind indexer build FOLDER", name, name)
 }

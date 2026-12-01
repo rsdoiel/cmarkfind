@@ -9,21 +9,27 @@ author: R. S. Doiel
 
 # NAME
 
-cmarkfind-indexer — build, check and list a search index, and find a site's published one
+cmarkfind-indexer — build, delete, download, reference, replace, refresh and check index sets
 
 # SYNOPSIS
 
-cmarkfind indexer build [-chunk N] [SET]
+cmarkfind indexer build [OPTIONS] SOURCE
+
+cmarkfind indexer delete [OPTIONS] INDEX-SET
+
+cmarkfind indexer download SITE
+
+cmarkfind indexer reference SITE
+
+cmarkfind indexer replace INDEX-SET
+
+cmarkfind indexer refresh [SET]
 
 cmarkfind indexer validate [SET]
 
 cmarkfind indexer [list] [SET]
 
 cmarkfind indexer discover SITE
-
-cmarkfind indexer add [-reference] SITE
-
-cmarkfind indexer refresh [SET]
 
 # DESCRIPTION
 
@@ -59,10 +65,10 @@ manifest that is missing is not searched at the default path instead. It
 prints the manifest's address, how it was found, and the generation, page
 count and build time the manifest declares.
 
-add makes a set from the index a site publishes, so that a site can be searched
-without reading its pages. By default the set is a mirror: the index's files
+download and reference make an index set from the index a site publishes, so that a site can be searched
+without reading its pages. download makes a mirror: the index's files
 are fetched, checked against the digests in its manifest and kept in the set's
-folder, and the set searches offline. With -reference it is a reference: only
+folder, and the set searches offline. reference makes a reference: only
 the manifest is kept (checked first), and every search fetches the files it
 reads, checking each one against the manifest, so it needs the site to be
 reachable and always reads the stored generation. Either way no page of the
@@ -167,8 +173,8 @@ cmarkfind-exit-status(7).
     cmarkfind indexer build rsdoiel.github.io
     cmarkfind indexer validate
     cmarkfind indexer discover https://example.org/
-    cmarkfind indexer add https://example.org/
-    cmarkfind indexer add -reference https://example.org/
+    cmarkfind indexer download https://example.org/
+    cmarkfind indexer reference https://example.org/
     cmarkfind indexer refresh
 
 # SEE ALSO

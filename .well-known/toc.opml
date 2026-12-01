@@ -2,26 +2,23 @@
 <opml version="2.0">
 	<head>
 		<title>cmarkfind</title>
-		<dateModified>Sat, 28 Nov 2026 16:29:20 -0800</dateModified>
+		<dateModified>Tue, 1 Dec 2026 06:33:46 -0800</dateModified>
 	</head>
 	<body>
 		<outline text="Pages">
 			<outline text="cmarkfind" url="https://rsdoiel.github.io/cmarkfind/index.md"></outline>
 			<outline text="cmarkfind(1)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind.1.md"></outline>
-			<outline text="cmarkfind-fill(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-fill.7.md"></outline>
+			<outline text="cmarkfind-indexer-build(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-indexer-build.7.md"></outline>
 			<outline text="cmarkfind-search(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-search.7.md"></outline>
 			<outline text="cmarkfind-search-set(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-search-set.7.md"></outline>
+			<outline text="cmarkfind-list(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-list.7.md"></outline>
 			<outline text="cmarkfind-set(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-set.7.md"></outline>
 			<outline text="cmarkfind-indexer(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-indexer.7.md"></outline>
 			<outline text="cmarkfind-server(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-server.7.md"></outline>
 			<outline text="cmarkfind-stats(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-stats.7.md"></outline>
-			<outline text="cmarkfind-forget(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-forget.7.md"></outline>
+			<outline text="cmarkfind-indexer-delete(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-indexer-delete.7.md"></outline>
 			<outline text="cmarkfind-exclude(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-exclude.7.md"></outline>
 			<outline text="cmarkfind-unexclude(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-unexclude.7.md"></outline>
-			<outline text="cmarkfind-pin(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-pin.7.md"></outline>
-			<outline text="cmarkfind-unpin(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-unpin.7.md"></outline>
-			<outline text="cmarkfind-tag(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-tag.7.md"></outline>
-			<outline text="cmarkfind-untag(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-untag.7.md"></outline>
 			<outline text="cmarkfind-verbs(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-verbs.7.md"></outline>
 			<outline text="cmarkfind-completion(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-completion.7.md"></outline>
 			<outline text="cmarkfind-query(7)" url="https://rsdoiel.github.io/cmarkfind/cmarkfind-query.7.md"></outline>

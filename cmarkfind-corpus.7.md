@@ -39,4 +39,4 @@ only: no link, image, HTML or terminal hyperlink in it is made live.
 
 # SEE ALSO
 
-cmarkfind-fill(7), cmarkfind-search(7), cmarkfind-stats(7), cmarkfind-forget(7)
+cmarkfind-indexer-build(7), cmarkfind-search(7), cmarkfind-stats(7), cmarkfind-forget(7)

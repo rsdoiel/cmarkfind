@@ -17,7 +17,7 @@ func specNames() []string {
 }
 
 func TestTheRegistryNamesEveryVerb(t *testing.T) {
-	want := "completion exclude fill forget help indexer pin search search-set server set stats tag unexclude unpin untag verbs"
+	want := "completion exclude help indexer list search search-set server set stats unexclude verbs"
 	got := specNames()
 	sort.Strings(got)
 	if strings.Join(got, " ") != want {
@@ -78,15 +78,17 @@ func flagNames(fl []flagInfo) string {
 // The flags are read from the verbs' own FlagSets, so the table cannot drift.
 func TestVerbFlagsAreReadFromTheVerbs(t *testing.T) {
 	cases := map[string]string{
-		"fill":          "batch depth every json max-pages name pause robots site-url until-done user-agent",
-		"search":        "json limit pinned tag",
-		"search-set":    "json limit pinned tag",
-		"set fields":    "json reset",
-		"stats":         "json",
-		"forget":        "all dry-run json",
-		"indexer build": "chunk json",
-		"pin":           "json list",
-		"completion":    "check install json uninstall",
+		"indexer build":     "batch depth every json max-pages name pause robots site-url until-done user-agent",
+		"search":            "json limit",
+		"search-set":        "json limit",
+		"list":              "json",
+		"set fields":        "json reset",
+		"stats":             "json",
+		"indexer delete":    "all dry-run json",
+		"indexer download":  "json",
+		"indexer reference": "json",
+		"indexer replace":   "json",
+		"completion":        "check install json uninstall",
 	}
 	for name, want := range cases {
 		fl, err := verbFlags(name)
@@ -98,7 +100,7 @@ func TestVerbFlagsAreReadFromTheVerbs(t *testing.T) {
 			t.Errorf("%s flags\n got %s\nwant %s", name, got, want)
 		}
 	}
-	fl, _ := verbFlags("fill")
+	fl, _ := verbFlags("indexer build")
 	kinds := map[string]bool{}
 	for _, f := range fl {
 		kinds[f.Name] = f.Bool
@@ -153,7 +155,7 @@ func TestAFlagHasTheSameKindInEveryVerb(t *testing.T) {
 func TestIndexerHasItsSubverbs(t *testing.T) {
 	for _, v := range verbSpecs() {
 		if v.Name == "indexer" {
-			if strings.Join(v.Subverbs, " ") != "build validate list discover add refresh" {
+			if strings.Join(v.Subverbs, " ") != "build delete download reference replace refresh validate list discover" {
 				t.Errorf("subverbs %v", v.Subverbs)
 			}
 			return

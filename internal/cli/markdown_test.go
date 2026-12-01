@@ -52,7 +52,7 @@ func TestSearchPrintsEachHitAsAMarkdownLink(t *testing.T) {
 func TestMarkdownLinkTextAndDestinationAreEscapedAndTerminalSafe(t *testing.T) {
 	clearEnv(t)
 	db := dbPath(t)
-	if r := do(t, "-db", db, "fill", markdownSite(t)); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "build", markdownSite(t)); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	r := do(t, "-db", db, "search", "zebra")
@@ -91,17 +91,6 @@ func TestSearchIndexPrintsTheSameMarkdownLinks(t *testing.T) {
 	}
 }
 
-func TestPinnedAndTaggedHitsSaySoOnTheirDetailLine(t *testing.T) {
-	clearEnv(t)
-	db := filled(t)
-	do(t, "-db", db, "pin", "https://example.org/b.md")
-	do(t, "-db", db, "tag", "https://example.org/b.md", "setts")
-	r := do(t, "-db", db, "search", "badgers")
-	if !strings.Contains(r.out, "  own, pinned, tags: setts\n") {
-		t.Errorf("%s", r.out)
-	}
-}
-
 func TestSearchLinksTheHeadingTheMatchIsUnder(t *testing.T) {
 	clearEnv(t)
 	root := t.TempDir()
@@ -110,7 +99,7 @@ func TestSearchLinksTheHeadingTheMatchIsUnder(t *testing.T) {
 	os.WriteFile(filepath.Join(root, ".well-known", "toc.opml"),
 		[]byte(`<?xml version="1.0"?><opml version="2.0"><head/><body><outline text="w" url="https://example.org/w.md"/></body></opml>`), 0o644)
 	db := dbPath(t)
-	if r := do(t, "-db", db, "fill", root); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "build", root); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	r := do(t, "-db", db, "search", "crane")

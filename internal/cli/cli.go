@@ -196,8 +196,8 @@ func openExisting(path string) (*corpus.DB, error) {
 	return db, err
 }
 
-func (o *out) fill(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("fill", o)
+func (o *out) build(ctx context.Context, dbFile string, args []string) error {
+	fset, j := flags("indexer build", o)
 	pause := fset.Duration("pause", time.Second, "")
 	robots := fset.Bool("robots", true, "")
 	ua := fset.String("user-agent", "", "")
@@ -219,7 +219,7 @@ func (o *out) fill(ctx context.Context, dbFile string, args []string) error {
 		depthSet = depthSet || f.Name == "depth"
 	})
 	if fset.NArg() != 1 {
-		return fmt.Errorf("%w: fill takes one SOURCE, a folder or an http(s) address", ErrUsage)
+		return fmt.Errorf("%w: indexer build takes one SOURCE, a folder or an http(s) address", ErrUsage)
 	}
 	if *maxPages < 0 || *depth < 0 || *pause < 0 || *batch < 0 {
 		return fmt.Errorf("%w: -max-pages, -depth, -pause and -batch must not be negative", ErrUsage)
@@ -265,7 +265,7 @@ func (o *out) fill(ctx context.Context, dbFile string, args []string) error {
 			return err
 		}
 		if !st.IsDir() {
-			return fmt.Errorf("%w: %s is not a folder; fill takes a site's folder or an address", ErrUsage, src)
+			return fmt.Errorf("%w: %s is not a folder; indexer build takes a site's folder or an address", ErrUsage, src)
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(dbFile), 0o755); err != nil {
@@ -385,12 +385,6 @@ func (o *out) report(r *corpus.FillReport, batched bool) {
 	}
 }
 
-// tagList is a repeatable -tag option.
-type tagList []string
-
-func (t *tagList) String() string     { return strings.Join(*t, ",") }
-func (t *tagList) Set(v string) error { *t = append(*t, v); return nil }
-
 func (o *out) search(ctx context.Context, dbFile string, args []string) error {
 	return o.runSearch(ctx, dbFile, args, "search", false)
 }
@@ -405,9 +399,6 @@ func (o *out) searchSet(ctx context.Context, dbFile string, args []string) error
 func (o *out) runSearch(ctx context.Context, dbFile string, args []string, verb string, oneSet bool) error {
 	fset, j := flags(verb, o)
 	limit := fset.Int("limit", 10, "")
-	pinned := fset.Bool("pinned", false, "")
-	var tags tagList
-	fset.Var(&tags, "tag", "")
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
@@ -421,15 +412,15 @@ func (o *out) runSearch(ctx context.Context, dbFile string, args []string, verb 
 		}
 		name, rest = rest[0], rest[1:]
 	}
-	if len(rest) == 0 && len(tags) == 0 && !*pinned {
-		return fmt.Errorf("%w: %s needs a query, or -tag or -pinned", ErrUsage, verb)
+	if len(rest) == 0 {
+		return fmt.Errorf("%w: %s needs a query", ErrUsage, verb)
 	}
 	db, err := openExisting(dbFile)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	opts := corpus.SearchOptions{Limit: *limit, Tags: tags, Pinned: *pinned}
+	opts := corpus.SearchOptions{Limit: *limit}
 	if oneSet {
 		if opts.Set, err = db.ResolveSet(ctx, name); err != nil {
 			return err
@@ -447,26 +438,13 @@ func (o *out) runSearch(ctx context.Context, dbFile string, args []string, verb 
 	if err != nil {
 		return err
 	}
-	filtered := len(tags) > 0 || *pinned
 	if o.json {
-		b, _ := json.Marshal(render.JSON(res, filtered))
+		b, _ := json.Marshal(render.JSON(res))
 		fmt.Fprintf(o.stdout, "%s\n", b)
 	} else {
 		render.Body(o.stdout, res, setName)
 		n := len(res.Hits)
 		more := ""
-		if filtered {
-			what := "with the tag"
-			switch {
-			case *pinned && len(tags) > 0:
-				what = "pinned with the tag"
-			case *pinned:
-				what = "pinned"
-			case len(tags) > 1:
-				what = "with the tags"
-			}
-			more = fmt.Sprintf(", %d %s", res.Filtered, what)
-		}
 		if res.Pending > 0 {
 			more += fmt.Sprintf("; %d listed pages not fetched yet", res.Pending)
 		}
@@ -519,11 +497,11 @@ func (o *out) stats(ctx context.Context, dbFile string, args []string) error {
 		for _, s := range st.Sites {
 			sites = append(sites, map[string]any{"site": s.Site, "tier": s.Tier, "pages": s.Pages, "gone": s.Gone, "listed": s.Listed, "pending": s.Pending})
 		}
-		b, _ := json.Marshal(map[string]any{"path": dbFile, "schema_version": st.SchemaVersion, "bytes": size, "pages": st.Pages, "gone": st.Gone, "excluded": st.Excluded, "pinned": st.Pinned, "tags": st.Tags, "tag_pages": st.TagPages, "pending": st.Pending, "sites": sites, "document_only": docOnly, "not_indexed": notIndexed})
+		b, _ := json.Marshal(map[string]any{"path": dbFile, "schema_version": st.SchemaVersion, "bytes": size, "pages": st.Pages, "gone": st.Gone, "excluded": st.Excluded, "pending": st.Pending, "sites": sites, "document_only": docOnly, "not_indexed": notIndexed})
 		fmt.Fprintf(o.stdout, "%s\n", b)
 		return nil
 	}
-	fmt.Fprintf(o.stdout, "path %s\nschema %d\nsize %d bytes\npages %d\ngone %d\nexcluded %d\npinned %d\ntags %d (%d on pages)\npending %d\n", dbFile, st.SchemaVersion, size, st.Pages, st.Gone, st.Excluded, st.Pinned, st.Tags, st.TagPages, st.Pending)
+	fmt.Fprintf(o.stdout, "path %s\nschema %d\nsize %d bytes\npages %d\ngone %d\nexcluded %d\npending %d\n", dbFile, st.SchemaVersion, size, st.Pages, st.Gone, st.Excluded, st.Pending)
 	if len(st.DocumentOnly) > 0 {
 		fmt.Fprintf(o.stdout, "document-only %d  %s\n", len(st.DocumentOnly), strings.Join(st.DocumentOnly, " "))
 	}
@@ -553,15 +531,15 @@ func (o *out) note(format string, a ...any) {
 	fmt.Fprintf(o.stderr, "%s: %s\n", appName, fmt.Sprintf(format, a...))
 }
 
-func (o *out) forget(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("forget", o)
+func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error {
+	fset, j := flags("indexer delete", o)
 	all := fset.Bool("all", false, "")
 	dry := fset.Bool("dry-run", false, "")
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
 	if (*all && fset.NArg() != 0) || (!*all && fset.NArg() != 1) {
-		return fmt.Errorf("%w: forget takes one SITE, or -all", ErrUsage)
+		return fmt.Errorf("%w: indexer delete takes one INDEX-SET, or -all", ErrUsage)
 	}
 	db, err := openExisting(dbFile)
 	if err != nil {
@@ -605,9 +583,9 @@ func (o *out) forget(ctx context.Context, dbFile string, args []string) error {
 		b, _ := json.Marshal(map[string]any{"forgotten": n, "dry_run": *dry})
 		fmt.Fprintf(o.stdout, "%s\n", b)
 	} else if *dry {
-		fmt.Fprintf(o.stdout, "would forget %d %s\n", n, plural(n, "page", "pages"))
+		fmt.Fprintf(o.stdout, "would delete %d %s\n", n, plural(n, "page", "pages"))
 	} else {
-		fmt.Fprintf(o.stdout, "forgot %d %s\n", n, plural(n, "page", "pages"))
+		fmt.Fprintf(o.stdout, "deleted %d %s\n", n, plural(n, "page", "pages"))
 	}
 	if n == 0 && !*all {
 		o.note("no pages from %s", site)

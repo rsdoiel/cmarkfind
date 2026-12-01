@@ -31,11 +31,11 @@ type Topic struct {
  *   n := len(cli.Topics)
  */
 var Topics = []Topic{
-	{"fill", "read a site's pages into the corpus", `# SYNOPSIS
+	{"indexer-build", "read a site's pages and build its index set", `# SYNOPSIS
 
-cmarkfind fill [OPTIONS] SOURCE
+cmarkfind indexer build [OPTIONS] SOURCE
 
-cmarkfind fill -name NAME [OPTIONS] FOLDER
+cmarkfind indexer build -name NAME [OPTIONS] FOLDER
 
 # DESCRIPTION
 
@@ -110,9 +110,9 @@ itself.
 
 # EXAMPLES
 
-    cmarkfind fill ~/Sites/example.org
-    cmarkfind fill https://rsdoiel.github.io
-    cmarkfind fill -batch 25 -every 1h -until-done https://example.org
+    cmarkfind indexer build ~/Sites/example.org
+    cmarkfind indexer build https://rsdoiel.github.io
+    cmarkfind indexer build -batch 25 -every 1h -until-done https://example.org
 
 # EXIT STATUS
 
@@ -180,19 +180,25 @@ See cmarkfind-exit-status(7).
 
 cmarkfind(1), cmarkfind-query(7), cmarkfind-corpus(7)
 `},
-	{"indexer", "build, check and list a search index, and find a site's published one", `# SYNOPSIS
+	{"indexer", "build, delete, download, reference, replace, refresh and check index sets", `# SYNOPSIS
 
-cmarkfind indexer build [-chunk N] [SET]
+cmarkfind indexer build [OPTIONS] SOURCE
+
+cmarkfind indexer delete [OPTIONS] INDEX-SET
+
+cmarkfind indexer download SITE
+
+cmarkfind indexer reference SITE
+
+cmarkfind indexer replace INDEX-SET
+
+cmarkfind indexer refresh [SET]
 
 cmarkfind indexer validate [SET]
 
 cmarkfind indexer [list] [SET]
 
 cmarkfind indexer discover SITE
-
-cmarkfind indexer add [-reference] SITE
-
-cmarkfind indexer refresh [SET]
 
 # DESCRIPTION
 
@@ -228,10 +234,10 @@ manifest that is missing is not searched at the default path instead. It
 prints the manifest's address, how it was found, and the generation, page
 count and build time the manifest declares.
 
-add makes a set from the index a site publishes, so that a site can be searched
-without reading its pages. By default the set is a mirror: the index's files
+download and reference make an index set from the index a site publishes, so that a site can be searched
+without reading its pages. download makes a mirror: the index's files
 are fetched, checked against the digests in its manifest and kept in the set's
-folder, and the set searches offline. With -reference it is a reference: only
+folder, and the set searches offline. reference makes a reference: only
 the manifest is kept (checked first), and every search fetches the files it
 reads, checking each one against the manifest, so it needs the site to be
 reachable and always reads the stored generation. Either way no page of the
@@ -336,8 +342,8 @@ cmarkfind-exit-status(7).
     cmarkfind indexer build rsdoiel.github.io
     cmarkfind indexer validate
     cmarkfind indexer discover https://example.org/
-    cmarkfind indexer add https://example.org/
-    cmarkfind indexer add -reference https://example.org/
+    cmarkfind indexer download https://example.org/
+    cmarkfind indexer reference https://example.org/
     cmarkfind indexer refresh
 
 # SEE ALSO
@@ -470,11 +476,31 @@ status. See cmarkfind-exit-status(7).
 
 cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7), cmarkfind-set(7), cmarkfind-indexer(7), cmarkfind-exit-status(7)
 `},
+	{"list", "list the index sets, or show one", `# SYNOPSIS
+
+cmarkfind list [OPTIONS]
+
+cmarkfind list [OPTIONS] INDEX-SET
+
+# DESCRIPTION
+
+Without an argument, list prints one line for each index set: its name, how it
+was made (built, downloaded or referenced), its pages, and whether it is ignored. With
+INDEX-SET it shows that one: its name, source, pages, whether it is ignored, its
+field mapping, the folder of its index, whether the index is built and its
+facets. INDEX-SET is named as for set (cmarkfind-set(7)).
+
+# OPTIONS
+
+-json
+: Write the result as JSON (list: {"sets": [...]}).
+
+# EXAMPLES
+
+    {app_name} list
+    {app_name} list rsdoiel.github.io
+`},
 	{"set", "list and manage index sets", `# SYNOPSIS
-
-cmarkfind set list
-
-cmarkfind set show SET
 
 cmarkfind set ignore SET
 
@@ -501,7 +527,7 @@ refused and the candidates are listed.
 
 list names every set with its source, its pages and whether it is ignored.
 show says what one holds, where its index is, its field mapping and, for a
-collection (cmarkfind-fill(7)), the folder it reads. ignore
+collection (cmarkfind-indexer-build(7)), the folder it reads. ignore
 leaves a set out of search, so a near copy of a site you are not interested in
 does not fill a lookup with duplicates; search-set still reaches it. unignore
 puts it back. Nothing is ignored until you say so.
@@ -562,9 +588,9 @@ cmarkfind-exit-status(7).
 
 # EXAMPLES
 
-    cmarkfind set list
+    cmarkfind list
     cmarkfind set ignore tortuga.local
-    cmarkfind set show rsdoiel.github.io
+    cmarkfind list rsdoiel.github.io
 
 # SEE ALSO
 
@@ -635,16 +661,16 @@ excluded, forgotten or replaced by a smaller one.
 
 cmarkfind(1), cmarkfind-corpus(7)
 `},
-	{"forget", "delete a site's pages, or every page", `# SYNOPSIS
+	{"indexer-delete", "delete an index set and its pages, or all of them", `# SYNOPSIS
 
-cmarkfind forget [OPTIONS] SITE
+cmarkfind indexer delete [OPTIONS] INDEX-SET
 
-cmarkfind forget -all
+cmarkfind indexer delete -all
 
 # DESCRIPTION
 
 Delete the pages stored from one site (a folder or an address, named as for
-cmarkfind-fill(7); a collection by its name), or every page. The site's set (cmarkfind-set(7)) and its
+cmarkfind-indexer-build(7); a collection by its name), or every page. The site's set (cmarkfind-set(7)) and its
 index go with its pages. Exclusions are kept, so a later fill does not bring back
 what exclude keeps out.
 
@@ -665,12 +691,12 @@ what exclude keeps out.
 
 # EXAMPLES
 
-    cmarkfind forget -dry-run https://example.org
-    cmarkfind forget ~/Sites/example.org
+    cmarkfind indexer delete -dry-run https://example.org
+    cmarkfind indexer delete ~/Sites/example.org
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-exclude(7), cmarkfind-fill(7)
+cmarkfind(1), cmarkfind-exclude(7), cmarkfind-indexer-build(7)
 `},
 	{"exclude", "keep an address prefix out of the corpus", `# SYNOPSIS
 
@@ -702,7 +728,7 @@ https://example.org/drafts-old matches too).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-unexclude(7), cmarkfind-forget(7), cmarkfind-fill(7)
+cmarkfind(1), cmarkfind-unexclude(7), cmarkfind-forget(7), cmarkfind-indexer-build(7)
 `},
 	{"unexclude", "remove an exclusion", `# SYNOPSIS
 
@@ -724,117 +750,6 @@ Remove an exclusion. The pages it kept out come back with the next fill.
 # SEE ALSO
 
 cmarkfind(1), cmarkfind-exclude(7)
-`},
-	{"pin", "keep a page near the top of the results", `# SYNOPSIS
-
-cmarkfind pin ADDRESS...
-
-cmarkfind pin -list
-
-# DESCRIPTION
-
-Pin pages. A pinned page that matches a search is listed before the other
-matches; among the pinned ones, and among the others, the order is as before.
-A pin never makes a page match, and a page marked gone is not searched.
-
-ADDRESS is the page's published address as search shows it, an http:// or
-https:// address, matched as written. Pinning twice does nothing. An address the
-corpus does not hold may be pinned (the page may be filled later); that is
-noted on standard error. Pins are kept by forget and by a refill.
-
-# OPTIONS
-
--list
-: Show the pinned addresses with their titles, and whether each page is stored,
-  gone or not in the corpus.
-
--json
-: Write the result as JSON.
-
-# EXAMPLES
-
-    cmarkfind pin https://example.org/oberon.md
-    cmarkfind pin -list
-    cmarkfind search -pinned compiler
-
-# SEE ALSO
-
-cmarkfind(1), cmarkfind-unpin(7), cmarkfind-search(7), cmarkfind-tag(7)
-`},
-	{"unpin", "remove a pin", `# SYNOPSIS
-
-cmarkfind unpin ADDRESS...
-
-# DESCRIPTION
-
-Remove pins. The pages stay in the corpus.
-
-# OPTIONS
-
--json
-: Write {"unpinned": N}.
-
-# EXIT STATUS
-
-1 when none of the addresses was pinned. See cmarkfind-exit-status(7).
-
-# SEE ALSO
-
-cmarkfind(1), cmarkfind-pin(7)
-`},
-	{"tag", "give a page your own tags", `# SYNOPSIS
-
-cmarkfind tag ADDRESS TAG...
-
-cmarkfind tag -list [ADDRESS]
-
-# DESCRIPTION
-
-Give a page tags, your own words for what it is about. A tag is 1 to 64 letters,
-digits, - or _ and is folded to lower case. Tags are not part of the page text:
-a plain word does not match a tag. Find pages by tag with
-cmarkfind search -tag TAG; give -tag more than once and a page must carry every
-tag. Tags are kept by forget and by a refill. Front matter tags are not read.
-
-# OPTIONS
-
--list
-: Show every tag with the number of pages that carry it, or with an ADDRESS,
-  that page's tags.
-
--json
-: Write the result as JSON.
-
-# EXAMPLES
-
-    cmarkfind tag https://example.org/oberon.md compilers history
-    cmarkfind search -tag compilers
-    cmarkfind search -tag compilers -tag history oberon
-
-# SEE ALSO
-
-cmarkfind(1), cmarkfind-untag(7), cmarkfind-search(7), cmarkfind-pin(7)
-`},
-	{"untag", "take tags off a page", `# SYNOPSIS
-
-cmarkfind untag ADDRESS TAG...
-
-# DESCRIPTION
-
-Take tags off a page.
-
-# OPTIONS
-
--json
-: Write {"address": ..., "removed": N}.
-
-# EXIT STATUS
-
-1 when the page carried none of the tags. See cmarkfind-exit-status(7).
-
-# SEE ALSO
-
-cmarkfind(1), cmarkfind-tag(7)
 `},
 	{"verbs", "list the verbs and their options", `# SYNOPSIS
 
@@ -1048,7 +963,7 @@ only: no link, image, HTML or terminal hyperlink in it is made live.
 
 # SEE ALSO
 
-cmarkfind-fill(7), cmarkfind-search(7), cmarkfind-stats(7), cmarkfind-forget(7)
+cmarkfind-indexer-build(7), cmarkfind-search(7), cmarkfind-stats(7), cmarkfind-forget(7)
 `},
 	{"exit-status", "what the exit codes mean", `# DESCRIPTION
 
@@ -1080,7 +995,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 66
 : A folder, the corpus (for search and stats) or a table of contents is missing;
   a set is not known; an index is missing (no manifest.json in its folder), or
-  a site publishes none (indexer add).
+  a site publishes none (indexer download).
 
 69
 : The site cannot be reached.
@@ -1091,7 +1006,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 73
 : The corpus file or its directory, or an index's directory, cannot be created;
   completion's script or its directory cannot be created, or a file cmarkfind did
-  not write is in the way; indexer add of a name that is already a set; server on a port that is in use.
+  not write is in the way; indexer download of a name that is already a set; server on a port that is in use.
 
 74
 : A read or write failed part way: completion's startup file, or a server setting.

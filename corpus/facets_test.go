@@ -228,8 +228,7 @@ func TestThereAreNoFacetsWithoutValuesOrWithoutAQuery(t *testing.T) {
 	if r, _ := db.SearchWith(ctx, "four", SearchOptions{Limit: 10}); len(r.Facets) != 0 { // p4 has no front matter
 		t.Errorf("a result with no values: %v", r.Facets)
 	}
-	db.Tag(ctx, "https://f.example/p1.md", "x")
-	if r, _ := db.SearchWith(ctx, "", SearchOptions{Limit: 10, Tags: []string{"x"}}); len(r.Facets) != 0 {
+	if r, _ := db.SearchWith(ctx, "", SearchOptions{Limit: 10}); len(r.Facets) != 0 {
 		t.Errorf("a listing with no query: %v", r.Facets)
 	}
 }

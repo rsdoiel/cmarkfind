@@ -15,8 +15,6 @@ func TestAVersion5FileUpgradesInPlaceToSchema6KeepingEveryRow(t *testing.T) {
 	db, path := open(t)
 	ctx := context.Background()
 	fill(t, db, site(t, threePages))
-	db.Pin(ctx, "https://example.org/a.md")
-	db.Tag(ctx, "https://example.org/a.md", "x")
 	db.Exclude(ctx, "https://example.org/zzz/")
 	db.Close()
 
@@ -34,13 +32,13 @@ func TestAVersion5FileUpgradesInPlaceToSchema6KeepingEveryRow(t *testing.T) {
 		t.Fatalf("open schema 5: %v", err)
 	}
 	defer db2.Close()
-	if SchemaVersion != 7 {
-		t.Errorf("SchemaVersion = %d, want 7", SchemaVersion)
+	if SchemaVersion != 8 {
+		t.Errorf("SchemaVersion = %d, want 8", SchemaVersion)
 	}
 	var v string
 	db2.sql.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&v)
-	if v != strconv.Itoa(7) {
-		t.Errorf("schema_version = %q, want 7", v)
+	if v != strconv.Itoa(8) {
+		t.Errorf("schema_version = %q, want 8", v)
 	}
 	tb := tables(t, path)
 	for _, want := range []string{"sets", "collections"} {
@@ -51,12 +49,10 @@ func TestAVersion5FileUpgradesInPlaceToSchema6KeepingEveryRow(t *testing.T) {
 	if n := search(t, db2, "badgers"); len(n.Hits) != 1 {
 		t.Errorf("hits %v", addresses(n))
 	}
-	var pins, tags, ex int
-	db2.sql.QueryRow(`SELECT count(*) FROM pins`).Scan(&pins)
-	db2.sql.QueryRow(`SELECT count(*) FROM tags`).Scan(&tags)
+	var ex int
 	db2.sql.QueryRow(`SELECT count(*) FROM excluded`).Scan(&ex)
-	if pins != 1 || tags != 1 || ex != 1 {
-		t.Errorf("pins %d, tags %d, exclusions %d", pins, tags, ex)
+	if ex != 1 {
+		t.Errorf("exclusions %d", ex)
 	}
 }
 

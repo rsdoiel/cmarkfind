@@ -1,5 +1,5 @@
 ---
-title: cmarkfind-forget
+title: cmarkfind-indexer-delete
 section: 7
 header: user manual
 footer: version 0.0.2 4d63f75
@@ -9,18 +9,18 @@ author: R. S. Doiel
 
 # NAME
 
-cmarkfind-forget — delete a site's pages, or every page
+cmarkfind-indexer-delete — delete an index set and its pages, or all of them
 
 # SYNOPSIS
 
-cmarkfind forget [OPTIONS] SITE
+cmarkfind indexer delete [OPTIONS] INDEX-SET
 
-cmarkfind forget -all
+cmarkfind indexer delete -all
 
 # DESCRIPTION
 
 Delete the pages stored from one site (a folder or an address, named as for
-cmarkfind-fill(7); a collection by its name), or every page. The site's set (cmarkfind-set(7)) and its
+cmarkfind-indexer-build(7); a collection by its name), or every page. The site's set (cmarkfind-set(7)) and its
 index go with its pages. Exclusions are kept, so a later fill does not bring back
 what exclude keeps out.
 
@@ -41,9 +41,9 @@ what exclude keeps out.
 
 # EXAMPLES
 
-    cmarkfind forget -dry-run https://example.org
-    cmarkfind forget ~/Sites/example.org
+    cmarkfind indexer delete -dry-run https://example.org
+    cmarkfind indexer delete ~/Sites/example.org
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-exclude(7), cmarkfind-fill(7)
+cmarkfind(1), cmarkfind-exclude(7), cmarkfind-indexer-build(7)

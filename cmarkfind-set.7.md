@@ -13,10 +13,6 @@ cmarkfind-set — list and manage index sets
 
 # SYNOPSIS
 
-cmarkfind set list
-
-cmarkfind set show SET
-
 cmarkfind set ignore SET
 
 cmarkfind set unignore SET
@@ -42,7 +38,7 @@ refused and the candidates are listed.
 
 list names every set with its source, its pages and whether it is ignored.
 show says what one holds, where its index is, its field mapping and, for a
-collection (cmarkfind-fill(7)), the folder it reads. ignore
+collection (cmarkfind-indexer-build(7)), the folder it reads. ignore
 leaves a set out of search, so a near copy of a site you are not interested in
 does not fill a lookup with duplicates; search-set still reaches it. unignore
 puts it back. Nothing is ignored until you say so.
@@ -103,9 +99,9 @@ cmarkfind-exit-status(7).
 
 # EXAMPLES
 
-    cmarkfind set list
+    cmarkfind list
     cmarkfind set ignore tortuga.local
-    cmarkfind set show rsdoiel.github.io
+    cmarkfind list rsdoiel.github.io
 
 # SEE ALSO
 

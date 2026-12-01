@@ -68,20 +68,15 @@ func (v verbSpec) Paths() []string {
  */
 func verbSpecs() []verbSpec {
 	specs := []verbSpec{
-		{Name: "fill", run: (*out).fill},
 		{Name: "search", run: (*out).search},
 		{Name: "search-set", run: (*out).searchSet},
-		{Name: "set", Subverbs: []string{"list", "show", "ignore", "unignore", "fields"}, run: (*out).set},
-		{Name: "indexer", Subverbs: []string{"build", "validate", "list", "discover", "add", "refresh"}, run: (*out).indexer},
+		{Name: "set", Subverbs: []string{"ignore", "unignore", "fields"}, run: (*out).set},
+		{Name: "list", run: (*out).list},
+		{Name: "indexer", Subverbs: []string{"build", "delete", "download", "reference", "replace", "refresh", "validate", "list", "discover"}, run: (*out).indexer},
 		{Name: "server", Subverbs: []string{"port", "set", "show"}, run: (*out).serverVerb},
 		{Name: "stats", run: (*out).stats},
-		{Name: "forget", run: (*out).forget},
 		{Name: "exclude", run: (*out).exclude},
 		{Name: "unexclude", run: (*out).unexclude},
-		{Name: "pin", run: (*out).pin},
-		{Name: "unpin", run: (*out).unpin},
-		{Name: "tag", run: (*out).tag},
-		{Name: "untag", run: (*out).untag},
 		{Name: "verbs", run: (*out).verbs},
 		{Name: "completion", run: (*out).completion},
 		{Name: "help", Summary: "show this page or one topic's page", static: []flagInfo{{"json", true}}},

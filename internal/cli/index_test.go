@@ -93,7 +93,7 @@ func TestIndexMissingIsSixtySix(t *testing.T) {
 		t.Errorf("list: %+v", r)
 	}
 	// build needs the corpus
-	if r := do(t, "-db", filepath.Join(t.TempDir(), "none.db"), "indexer", "build"); r.code != 66 {
+	if r := rebuild(t, filepath.Join(t.TempDir(), "none.db")); r.code != 66 {
 		t.Errorf("build without corpus: %+v", r)
 	}
 }
@@ -152,7 +152,7 @@ func TestIndexListSaysWhatIsThere(t *testing.T) {
 func TestIndexDirectoryIsBesideTheCorpusAndFollowsTheEnvironment(t *testing.T) {
 	db := filled(t)
 	t.Setenv("CMARKFIND_INDEX", "")
-	if r := do(t, "-db", db, "indexer", "build"); r.code != 0 {
+	if r := rebuild(t, db); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	dir := setIndexDir(t, db, setNames(t, db)[0])
@@ -162,7 +162,7 @@ func TestIndexDirectoryIsBesideTheCorpusAndFollowsTheEnvironment(t *testing.T) {
 	// the environment names another folder; the set's index is built there on first use
 	other := filepath.Join(t.TempDir(), "elsewhere")
 	t.Setenv("CMARKFIND_INDEX", other)
-	if r := do(t, "-db", db, "indexer", "build"); r.code != 0 || !strings.Contains(r.out, "built 1") {
+	if r := rebuild(t, db); r.code != 0 || !strings.Contains(r.out, "built 1") {
 		t.Fatalf("%+v", r)
 	}
 	if d := setIndexDir(t, db, setNames(t, db)[0]); !strings.HasPrefix(d, other) {
@@ -188,7 +188,7 @@ func TestIndexRebuildRaisesGenerationAndPrunes(t *testing.T) {
 		raw.Close()
 	}
 	change("The otter swims and dives.", "h2")
-	if r := do(t, "-db", db, "indexer", "build"); r.code != 0 || !strings.Contains(r.out, "built 1") {
+	if r := rebuild(t, db); r.code != 0 || !strings.Contains(r.out, "built 1") {
 		t.Fatalf("%+v", r)
 	}
 	if r := do(t, "-db", db, "indexer", "list", set); !strings.Contains(r.out, "generation 2") {
@@ -209,7 +209,7 @@ func TestIndexRebuildRaisesGenerationAndPrunes(t *testing.T) {
 		return nil
 	})
 	change("The otter swims and dives and rests.", "h3")
-	if r := do(t, "-db", db, "indexer", "build"); r.code != 0 {
+	if r := rebuild(t, db); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if after := count(); after > before {
@@ -227,7 +227,7 @@ func TestIndexBuildAppliesExclusionsAndGone(t *testing.T) {
 	raw.Exec(`INSERT INTO excluded(prefix, added_at) VALUES ('https://example.org/b', 'x')`)
 	raw.Exec(`UPDATE pages SET gone_at = 'x' WHERE address LIKE '%c.md'`)
 	raw.Close()
-	if r := do(t, "-db", db, "indexer", "build"); r.code != 0 {
+	if r := rebuild(t, db); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	for _, w := range []string{"badgers", "crane"} {
@@ -250,12 +250,15 @@ func TestBareIndexVerbPointsToIndexer(t *testing.T) {
 func TestIndexBuildUsageErrors(t *testing.T) {
 	db, set, _ := built(t)
 	for name, args := range map[string][]string{
-		"two sets":        {"indexer", "build", set, set},
-		"bad chunk":       {"indexer", "build", "-chunk", "0", set},
 		"unknown verb":    {"indexer", "frob"},
 		"validate 2 sets": {"indexer", "validate", set, set},
 	} {
 		if r := do(t, append([]string{"-db", db}, args...)...); r.code != 2 {
+			t.Errorf("%s: exit %d, %q", name, r.code, r.errOut)
+		}
+	}
+	for name, args := range map[string][]string{"two sets": {set, set}, "bad chunk": {"-chunk", "0", set}} {
+		if r := rebuild(t, db, args...); r.code != 2 {
 			t.Errorf("%s: exit %d, %q", name, r.code, r.errOut)
 		}
 	}
@@ -266,7 +269,7 @@ func TestIndexBuildCantCreate(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "afile")
 	os.WriteFile(f, []byte("x"), 0o644)
 	t.Setenv("CMARKFIND_INDEX", filepath.Join(f, "sub")) // a directory under a file
-	if r := do(t, "-db", db, "indexer", "build"); r.code != 73 {
+	if r := rebuild(t, db); r.code != 73 {
 		t.Errorf("exit %d, %q", r.code, r.errOut)
 	}
 }
@@ -355,7 +358,7 @@ func TestAnUnwritableIndexDirectoryIsCantCreateAfterAFill(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "afile")
 	os.WriteFile(file, []byte("x"), 0o644)
 	t.Setenv("CMARKFIND_INDEX", filepath.Join(file, "idx")) // a directory under a file
-	r := do(t, "-db", dbPath(t), "fill", localSite(t))
+	r := do(t, "-db", dbPath(t), "indexer", "build", localSite(t))
 	if r.code != 73 {
 		t.Errorf("%+v", r)
 	}
@@ -368,7 +371,7 @@ func TestAnIndexFolderAnotherCorpusOwnsIsExit78InPlainAndJSON(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", shared)
 	filled(t) // the first corpus builds and owns it
 	other := dbPath(t)
-	r := do(t, "-db", other, "fill", localSite(t))
+	r := do(t, "-db", other, "indexer", "build", localSite(t))
 	if r.code != 78 || !strings.Contains(r.errOut, "another corpus") || !strings.Contains(r.errOut, shared) {
 		t.Errorf("%+v", r)
 	}

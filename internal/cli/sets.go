@@ -10,18 +10,14 @@ import (
 	"github.com/rsdoiel/cmarkfind/corpus"
 )
 
-// set is the verb for index sets: list, show, ignore, unignore, fields. A set is
-// one site instance, made by fill and removed by forget.
+// set is the verb for the settings of an index set: ignore, unignore, fields. An
+// index set is one site instance, made by indexer build and removed by indexer delete.
 func (o *out) set(ctx context.Context, dbFile string, args []string) error {
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
-		return fmt.Errorf("%w: set takes list, show, ignore, unignore or fields", ErrUsage)
+		return fmt.Errorf("%w: set takes ignore, unignore or fields", ErrUsage)
 	}
 	sub, args := args[0], args[1:]
 	switch sub {
-	case "list":
-		return o.setList(ctx, dbFile, args)
-	case "show":
-		return o.setShow(ctx, dbFile, args)
 	case "ignore":
 		return o.setIgnore(ctx, dbFile, args, true)
 	case "unignore":
@@ -29,16 +25,16 @@ func (o *out) set(ctx context.Context, dbFile string, args []string) error {
 	case "fields":
 		return o.setFields(ctx, dbFile, args)
 	}
-	return fmt.Errorf("%w: unknown set verb %q (list, show, ignore, unignore, fields)", ErrUsage, sub)
+	return fmt.Errorf("%w: unknown set verb %q (ignore, unignore, fields)", ErrUsage, sub)
 }
 
 func (o *out) setList(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("set list", o)
+	fset, j := flags("list", o)
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
 	if fset.NArg() != 0 {
-		return fmt.Errorf("%w: set list takes no arguments", ErrUsage)
+		return fmt.Errorf("%w: list takes at most one INDEX-SET", ErrUsage)
 	}
 	db, err := openExisting(dbFile)
 	if err != nil {
@@ -63,7 +59,7 @@ func (o *out) setList(ctx context.Context, dbFile string, args []string) error {
 		if s.Ignored {
 			state = ", ignored"
 		}
-		fmt.Fprintf(o.stdout, "%s  %s, %d %s%s\n", s.Name, s.Source, s.Pages, plural(s.Pages, "page", "pages"), state)
+		fmt.Fprintf(o.stdout, "%s  %s, %d %s%s\n", s.Name, kindWord(s.Source), s.Pages, plural(s.Pages, "page", "pages"), state)
 	}
 	return nil
 }
@@ -77,12 +73,12 @@ func (o *out) oneSet(ctx context.Context, db *corpus.DB, verb string, rest []str
 }
 
 func (o *out) setShow(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("set show", o)
+	fset, j := flags("list", o)
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
 	if fset.NArg() != 1 {
-		return fmt.Errorf("%w: set show takes one SET", ErrUsage)
+		return fmt.Errorf("%w: list takes at most one INDEX-SET", ErrUsage)
 	}
 	db, err := openExisting(dbFile)
 	if err != nil {
@@ -119,7 +115,7 @@ func (o *out) setShow(ctx context.Context, dbFile string, args []string) error {
 			fmt.Fprintf(o.stdout, "%s\n", b)
 			return nil
 		}
-		fmt.Fprintf(o.stdout, "name %s\nsource %s\npages %d\nignored %t\nfields %s\nindex %s\nbuilt %t\n", s.Name, s.Source, s.Pages, s.Ignored, fields, s.IndexDir, s.Built)
+		fmt.Fprintf(o.stdout, "name %s\nsource %s\npages %d\nignored %t\nfields %s\nindex %s\nbuilt %t\n", s.Name, kindWord(s.Source), s.Pages, s.Ignored, fields, s.IndexDir, s.Built)
 		if s.Root != "" {
 			fmt.Fprintf(o.stdout, "root %s\n", s.Root)
 		}
@@ -241,4 +237,34 @@ func facetDefsJSON(m *corpus.Mapping) []map[string]any {
 		out = append(out, map[string]any{"field": f.Field, "label": f.Label, "date": f.Date})
 	}
 	return out
+}
+
+// list is the verb that lists the index sets, or shows one: list [INDEX-SET].
+func (o *out) list(ctx context.Context, dbFile string, args []string) error {
+	fset, j := flags("list", o)
+	if err := parse(fset, args, o, j); err != nil {
+		return err
+	}
+	switch fset.NArg() {
+	case 0:
+		return o.setList(ctx, dbFile, args)
+	case 1:
+		return o.setShow(ctx, dbFile, args)
+	}
+	return fmt.Errorf("%w: list takes at most one INDEX-SET", ErrUsage)
+}
+
+// kindWord is the word a person reads for how an index set came to be: built
+// here, downloaded (a mirror) or referenced. The stored and JSON names stay
+// local, mirror and reference.
+func kindWord(source string) string {
+	switch source {
+	case "local":
+		return "built"
+	case "mirror":
+		return "downloaded"
+	case "reference":
+		return "referenced"
+	}
+	return source
 }

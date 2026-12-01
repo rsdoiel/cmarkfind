@@ -22,8 +22,6 @@
 <h1 id="name">NAME</h1>
 <p>cmarkfind-set — list and manage index sets</p>
 <h1 id="synopsis">SYNOPSIS</h1>
-<p>cmarkfind set list</p>
-<p>cmarkfind set show SET</p>
 <p>cmarkfind set ignore SET</p>
 <p>cmarkfind set unignore SET</p>
 <p>cmarkfind set fields [-reset] SET [FIELD=ROLE[,ROLE]…]…</p>
@@ -45,8 +43,8 @@ http and https of one host) is refused and the candidates are
 listed.</p>
 <p>list names every set with its source, its pages and whether it is
 ignored. show says what one holds, where its index is, its field mapping
-and, for a collection (cmarkfind-fill(7)), the folder it reads. ignore
-leaves a set out of search, so a near copy of a site you are not
+and, for a collection (cmarkfind-indexer-build(7)), the folder it reads.
+ignore leaves a set out of search, so a near copy of a site you are not
 interested in does not fill a lookup with duplicates; search-set still
 reaches it. unignore puts it back. Nothing is ignored until you say
 so.</p>
@@ -103,9 +101,9 @@ is missing, or a role, a field name or an assignment is not usable (a
 built-in field cannot be mapped). list of a corpus with no sets is 0 and
 prints nothing. See cmarkfind-exit-status(7).</p>
 <h1 id="examples">EXAMPLES</h1>
-<pre><code>cmarkfind set list
+<pre><code>cmarkfind list
 cmarkfind set ignore tortuga.local
-cmarkfind set show rsdoiel.github.io</code></pre>
+cmarkfind list rsdoiel.github.io</code></pre>
 <h1 id="see-also">SEE ALSO</h1>
 <p>cmarkfind(1), cmarkfind-search(7), cmarkfind-search-set(7),
 cmarkfind-indexer(7)</p>

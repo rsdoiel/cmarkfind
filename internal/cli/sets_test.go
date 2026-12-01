@@ -60,7 +60,7 @@ func twoSets(t *testing.T) (db, a, b string) {
 	db = dbPath(t)
 	a, b = hostSite(t, "a.example", smallPages), hostSite(t, "b.example", bigPages)
 	for _, s := range []string{a, b} {
-		if r := do(t, "-db", db, "fill", s); r.code != 0 {
+		if r := do(t, "-db", db, "indexer", "build", s); r.code != 0 {
 			t.Fatalf("fill %s: %+v", s, r)
 		}
 	}
@@ -69,7 +69,7 @@ func twoSets(t *testing.T) (db, a, b string) {
 
 func setNames(t *testing.T, db string) []string {
 	t.Helper()
-	r := do(t, "-db", db, "set", "list", "-json")
+	r := do(t, "-db", db, "list", "-json")
 	if r.code != 0 {
 		t.Fatalf("set list: %+v", r)
 	}
@@ -84,7 +84,7 @@ func setNames(t *testing.T, db string) []string {
 // setIndexDir is the folder `set show` names for a set's index.
 func setIndexDir(t *testing.T, db, name string) string {
 	t.Helper()
-	r := do(t, "-db", db, "set", "show", "-json", name)
+	r := do(t, "-db", db, "list", "-json", name)
 	if r.code != 0 {
 		t.Fatalf("set show %s: %+v", name, r)
 	}
@@ -108,11 +108,11 @@ func manifest(t *testing.T, dir string) string {
 
 func TestAFillMakesOneSetPerSiteAndSetListShowsThem(t *testing.T) {
 	db, a, b := twoSets(t)
-	r := do(t, "-db", db, "set", "list")
+	r := do(t, "-db", db, "list")
 	if r.code != 0 || !strings.Contains(r.out, a) || !strings.Contains(r.out, b) {
 		t.Fatalf("set list: %+v", r)
 	}
-	j := parseJSON(t, do(t, "-db", db, "set", "list", "-json").out)
+	j := parseJSON(t, do(t, "-db", db, "list", "-json").out)
 	sets, _ := j["sets"].([]any)
 	if len(sets) != 2 {
 		t.Fatalf("sets = %v", j["sets"])
@@ -132,12 +132,12 @@ func TestAFillMakesOneSetPerSiteAndSetListShowsThem(t *testing.T) {
 
 func TestSetListOfACorpusWithNoSetsIsExit0AndAnEmptyList(t *testing.T) {
 	db, a, _ := twoSets(t)
-	do(t, "-db", db, "forget", a)
-	do(t, "-db", db, "forget", "--all")
-	if r := do(t, "-db", db, "set", "list"); r.code != 0 {
+	do(t, "-db", db, "indexer", "delete", a)
+	do(t, "-db", db, "indexer", "delete", "--all")
+	if r := do(t, "-db", db, "list"); r.code != 0 {
 		t.Errorf("empty list: %+v", r)
 	}
-	j := parseJSON(t, do(t, "-db", db, "set", "list", "-json").out)
+	j := parseJSON(t, do(t, "-db", db, "list", "-json").out)
 	if sets, ok := j["sets"].([]any); !ok || len(sets) != 0 {
 		t.Errorf("sets must be [], got %v", j["sets"])
 	}
@@ -149,7 +149,7 @@ func TestForgetRemovesTheSetAndItsIndexFolder(t *testing.T) {
 	if _, err := os.Stat(dirA); err != nil {
 		t.Fatalf("set A has no index folder: %v", err)
 	}
-	if r := do(t, "-db", db, "forget", a); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "delete", a); r.code != 0 {
 		t.Fatalf("forget: %+v", r)
 	}
 	if got := setNames(t, db); len(got) != 1 || got[0] != b {
@@ -194,7 +194,7 @@ func TestTheFirstSetBuildRemovesTheOldTopLevelIndexOfAFolderTheCorpusOwns(t *tes
 	if _, err := os.Stat(filepath.Join(top, "manifest.json")); err != nil {
 		t.Fatalf("the old index was not set up: %v", err)
 	}
-	if r := do(t, "-db", db, "indexer", "build"); r.code != 0 {
+	if r := rebuild(t, db); r.code != 0 {
 		t.Fatalf("indexer build: %+v", r)
 	}
 	if _, err := os.Stat(filepath.Join(top, "manifest.json")); !os.IsNotExist(err) {
@@ -210,7 +210,7 @@ func TestTheFirstSetBuildRemovesTheOldTopLevelIndexOfAFolderTheCorpusOwns(t *tes
 func TestASetIsNamedByItsKeyItsHostOrItsAddress(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db, srv := dbPath(t), webSite(t)
-	if r := do(t, "-db", db, "fill", "-pause", "0s", srv.URL); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
 	host := strings.TrimPrefix(srv.URL, "http://")
@@ -218,7 +218,7 @@ func TestASetIsNamedByItsKeyItsHostOrItsAddress(t *testing.T) {
 		srv.URL, srv.URL + "/", host, host + "/",
 		srv.URL + "/.well-known/toc.opml",
 	} {
-		r := do(t, "-db", db, "set", "show", name)
+		r := do(t, "-db", db, "list", name)
 		if r.code != 0 || !strings.Contains(r.out, host) {
 			t.Errorf("set show %q: %+v", name, r)
 		}
@@ -227,7 +227,7 @@ func TestASetIsNamedByItsKeyItsHostOrItsAddress(t *testing.T) {
 
 func TestAFolderSetIsNamedByItsPath(t *testing.T) {
 	db, a, _ := twoSets(t)
-	if r := do(t, "-db", db, "set", "show", a); r.code != 0 {
+	if r := do(t, "-db", db, "list", a); r.code != 0 {
 		t.Errorf("set show %s: %+v", a, r)
 	}
 }
@@ -235,12 +235,12 @@ func TestAFolderSetIsNamedByItsPath(t *testing.T) {
 func TestAnUnknownSetIsExit66InPlainAndJSON(t *testing.T) {
 	db, _, _ := twoSets(t)
 	for _, args := range [][]string{
-		{"set", "show", "nowhere.example"},
+		{"list", "nowhere.example"},
 		{"set", "ignore", "nowhere.example"},
 		{"set", "unignore", "nowhere.example"},
 		{"set", "fields", "nowhere.example"},
 		{"search-set", "nowhere.example", "otter"},
-		{"indexer", "build", "nowhere.example"},
+		{"indexer", "replace", "nowhere.example"},
 		{"indexer", "validate", "nowhere.example"},
 	} {
 		r := do(t, append([]string{"-db", db}, args...)...)
@@ -248,7 +248,7 @@ func TestAnUnknownSetIsExit66InPlainAndJSON(t *testing.T) {
 			t.Errorf("%v: %+v", args, r)
 		}
 	}
-	r := do(t, "-db", db, "set", "show", "-json", "nowhere.example")
+	r := do(t, "-db", db, "list", "-json", "nowhere.example")
 	j := parseJSON(t, r.out)
 	if r.code != 66 || j["class"] != "no_input" || j["code"] != float64(66) || j["error"] == "" {
 		t.Errorf("json error: %+v", r)
@@ -261,7 +261,7 @@ func TestAnUnknownSetIsExit66InPlainAndJSON(t *testing.T) {
 func TestAnAmbiguousSetNameIsExit2AndListsTheCandidates(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db := dbPath(t)
-	do(t, "-db", db, "fill", hostSite(t, "x.example", smallPages)) // makes the file
+	do(t, "-db", db, "indexer", "build", hostSite(t, "x.example", smallPages)) // makes the file
 	raw, err := openRaw(db)
 	if err != nil {
 		t.Fatal(err)
@@ -274,11 +274,11 @@ func TestAnAmbiguousSetNameIsExit2AndListsTheCandidates(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r := do(t, "-db", db, "set", "show", "dual.test")
+	r := do(t, "-db", db, "list", "dual.test")
 	if r.code != 2 || !strings.Contains(r.errOut, "http://dual.test") || !strings.Contains(r.errOut, "https://dual.test") {
 		t.Errorf("ambiguous name: %+v", r)
 	}
-	if r := do(t, "-db", db, "set", "show", "https://dual.test"); r.code != 0 {
+	if r := do(t, "-db", db, "list", "https://dual.test"); r.code != 0 {
 		t.Errorf("the scheme resolves it: %+v", r)
 	}
 }
@@ -387,21 +387,8 @@ func twoSetsA(t *testing.T, db, b string) string {
 	return ""
 }
 
-func TestPinsTagsAndExclusionsAreCorpusWideAndApplyInEverySet(t *testing.T) {
+func TestExclusionsAreCorpusWideAndApplyInEverySet(t *testing.T) {
 	db, a, b := twoSets(t)
-	if r := do(t, "-db", db, "pin", addrB3); r.code != 0 {
-		t.Fatalf("pin: %+v", r)
-	}
-	got := setHits(t, db, "search", "-limit", "20", "otter")
-	if len(got) == 0 || got[0] != addrB3 {
-		t.Errorf("the pinned page is not first: %v", got)
-	}
-	if r := do(t, "-db", db, "tag", addrA1, "keep"); r.code != 0 {
-		t.Fatalf("tag: %+v", r)
-	}
-	if got := setHits(t, db, "search", "-tag", "keep", "otter"); len(got) != 1 || got[0] != addrA1 {
-		t.Errorf("tag filter = %v", got)
-	}
 	if r := do(t, "-db", db, "exclude", "https://b.example/b3"); r.code != 0 {
 		t.Fatalf("exclude: %+v", r)
 	}
@@ -427,14 +414,14 @@ func TestAnIgnoredSetIsLeftOutOfSearchAndKeptBySearchSetAndShownByList(t *testin
 	if got := setHits(t, db, "search-set", "-limit", "20", b, "otter"); len(got) != 3 {
 		t.Errorf("search-set on an ignored set = %v", got)
 	}
-	j := parseJSON(t, do(t, "-db", db, "set", "list", "-json").out)
+	j := parseJSON(t, do(t, "-db", db, "list", "-json").out)
 	for _, s := range j["sets"].([]any) {
 		m := s.(map[string]any)
 		if want := m["name"] == b; m["ignored"] != want {
 			t.Errorf("%v ignored = %v, want %v", m["name"], m["ignored"], want)
 		}
 	}
-	if r := do(t, "-db", db, "set", "list"); !strings.Contains(r.out, "ignored") {
+	if r := do(t, "-db", db, "list"); !strings.Contains(r.out, "ignored") {
 		t.Errorf("plain set list does not say which is ignored: %q", r.out)
 	}
 	if r := do(t, "-db", db, "set", "unignore", b); r.code != 0 {
@@ -471,10 +458,10 @@ func TestIgnoringTwiceAndUnignoringASetThatIsNotIgnoredAreFine(t *testing.T) {
 func TestAnIgnoredSetSurvivesAFillOfItsSite(t *testing.T) {
 	db, a, _ := twoSets(t)
 	do(t, "-db", db, "set", "ignore", a)
-	if r := do(t, "-db", db, "fill", a); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "build", a); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
-	for _, s := range parseJSON(t, do(t, "-db", db, "set", "list", "-json").out)["sets"].([]any) {
+	for _, s := range parseJSON(t, do(t, "-db", db, "list", "-json").out)["sets"].([]any) {
 		if m := s.(map[string]any); m["name"] == a && m["ignored"] != true {
 			t.Errorf("the fill cleared the ignore flag: %v", m)
 		}
@@ -512,7 +499,7 @@ func TestSetFieldsShowsTheEffectiveMappingOneFieldPerLine(t *testing.T) {
 	if roles, _ := fields["author"].([]any); len(roles) != 1 || roles[0] != "fielded" {
 		t.Errorf("json fields %v", j["fields"])
 	}
-	if j := parseJSON(t, do(t, "-db", db, "set", "show", "-json", a).out); j["fields"] != "default" {
+	if j := parseJSON(t, do(t, "-db", db, "list", "-json", a).out); j["fields"] != "default" {
 		t.Errorf("set show fields = %v", j["fields"])
 	}
 }
@@ -532,13 +519,13 @@ func TestSetFieldsAssignsRolesRemovesAFieldAndResets(t *testing.T) {
 	if strings.Contains(out, "keywords") {
 		t.Errorf("keywords=none left it mapped:\n%s", out)
 	}
-	if j := parseJSON(t, do(t, "-db", db, "set", "show", "-json", a).out); j["fields"] != "custom" {
+	if j := parseJSON(t, do(t, "-db", db, "list", "-json", a).out); j["fields"] != "custom" {
 		t.Errorf("set show fields = %v", j["fields"])
 	}
 	if r := do(t, "-db", db, "set", "fields", "-reset", a); r.code != 0 || !strings.Contains(r.out, "keywords") {
 		t.Errorf("reset: %+v", r)
 	}
-	if j := parseJSON(t, do(t, "-db", db, "set", "show", "-json", a).out); j["fields"] != "default" {
+	if j := parseJSON(t, do(t, "-db", db, "list", "-json", a).out); j["fields"] != "default" {
 		t.Errorf("after reset fields = %v", j["fields"])
 	}
 }
@@ -579,7 +566,7 @@ func TestSetFieldsRebuildsThatSetAtOnceAndNoOther(t *testing.T) {
 	if manifest(t, setIndexDir(t, db, b)) != mb {
 		t.Error("another set's index was replaced")
 	}
-	if r := do(t, "-db", db, "indexer", "build"); !strings.Contains(r.out, "built 0, unchanged 2") {
+	if r := rebuild(t, db); !strings.Contains(r.out, "built 0, unchanged 2") {
 		t.Errorf("%+v", r)
 	}
 	// the same assignment again, and -reset to what it already is, change nothing
@@ -597,7 +584,7 @@ func TestAnUnparsableDateIsAWarningOnFillAndTheExitIs0(t *testing.T) {
 		"bad.md": "---\ndate: tomorrow-ish\n---\nzebra odd\n",
 	})
 	db := dbPath(t)
-	r := do(t, "-db", db, "fill", root)
+	r := do(t, "-db", db, "indexer", "build", root)
 	if r.code != 0 || !strings.Contains(r.out, "added 2") {
 		t.Fatalf("%+v", r)
 	}
@@ -607,7 +594,7 @@ func TestAnUnparsableDateIsAWarningOnFillAndTheExitIs0(t *testing.T) {
 	if r := do(t, "-db", db, "search", "zebra"); r.code != 0 {
 		t.Errorf("both pages are found by their text: %+v", r)
 	}
-	if r := do(t, "-db", db, "stats"); !strings.Contains(r.out, "schema 7") {
+	if r := do(t, "-db", db, "stats"); !strings.Contains(r.out, "schema 8") {
 		t.Errorf("schema: %q", r.out)
 	}
 }
@@ -616,7 +603,7 @@ func TestAnUnparsableDateIsAWarningOnFillAndTheExitIs0(t *testing.T) {
 
 func TestAnUnchangedSetBuildsNothing(t *testing.T) {
 	db, _, _ := twoSets(t)
-	r := do(t, "-db", db, "indexer", "build")
+	r := rebuild(t, db)
 	if r.code != 0 || !strings.Contains(r.out, "built 0, unchanged 2") {
 		t.Errorf("%+v", r)
 	}
@@ -628,7 +615,7 @@ func TestAFillRebuildsOnlyTheSetOfTheSiteThatChanged(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(a, "a1.md"), []byte("# Otters\n\nOtter otter otter otter and a heron.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if r := do(t, "-db", db, "fill", a); r.code != 0 || !strings.Contains(r.out, "updated 1") {
+	if r := do(t, "-db", db, "indexer", "build", a); r.code != 0 || !strings.Contains(r.out, "updated 1") {
 		t.Fatalf("fill: %+v", r)
 	}
 	if manifest(t, setIndexDir(t, db, a)) == aBefore {
@@ -645,7 +632,7 @@ func TestAFillRebuildsOnlyTheSetOfTheSiteThatChanged(t *testing.T) {
 func TestAFillThatChangesNothingBuildsNothing(t *testing.T) {
 	db, a, b := twoSets(t)
 	aBefore, bBefore := manifest(t, setIndexDir(t, db, a)), manifest(t, setIndexDir(t, db, b))
-	do(t, "-db", db, "fill", a)
+	do(t, "-db", db, "indexer", "build", a)
 	if manifest(t, setIndexDir(t, db, a)) != aBefore || manifest(t, setIndexDir(t, db, b)) != bBefore {
 		t.Error("an unchanged fill rebuilt an index")
 	}
@@ -683,7 +670,7 @@ func TestAMissingSetIndexIsBuiltOnTheNextSearch(t *testing.T) {
 func TestIndexerBuildAndValidateTakeASetName(t *testing.T) {
 	db, a, _ := twoSets(t)
 	os.RemoveAll(setIndexDir(t, db, a))
-	r := do(t, "-db", db, "indexer", "build", a)
+	r := rebuild(t, db, a)
 	if r.code != 0 || !strings.Contains(r.out, "built 1, unchanged 0") {
 		t.Errorf("build one set: %+v", r)
 	}

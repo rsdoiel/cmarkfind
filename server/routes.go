@@ -318,7 +318,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, f format) {
 	pg := pageOf(query, set, start, count, res)
 	switch f {
 	case formatJSON:
-		m := render.JSON(res, false)
+		m := render.JSON(res)
 		m["totalResults"], m["startIndex"], m["itemsPerPage"] = res.Total, start, count
 		m["previous"], m["next"] = nilIfEmpty(pg.Prev), nilIfEmpty(pg.Next)
 		replyJSON(w, m)

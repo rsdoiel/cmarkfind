@@ -33,9 +33,6 @@ type SiteStat struct {
  *   Gone (int)          — pages marked gone
  *   SchemaVersion (int) — the schema the file carries
  *   Excluded (int)      — exclusion rules
- *   Pinned (int)        — pinned addresses
- *   Tags (int)          — distinct tags
- *   TagPages (int)      — tag and page pairs
  *   Pending (int)       — pages the sites list that are not fetched yet
  *   Sites ([]SiteStat)  — counts by site and tier, ordered by site then tier
  *   DocumentOnly ([]string) — very common words the index holds without positions
@@ -50,9 +47,6 @@ type Stats struct {
 	Pages, Gone   int
 	SchemaVersion int
 	Excluded      int
-	Pinned        int // pinned addresses
-	Tags          int // distinct tags
-	TagPages      int // tag and page pairs
 	Pending       int
 	Sites         []SiteStat
 	DocumentOnly  []string // words the index holds without positions
@@ -108,9 +102,6 @@ func (d *DB) Stats(ctx context.Context) (*Stats, error) {
 	}
 	sort.Strings(st.NotIndexed)
 	if err := d.sql.QueryRowContext(ctx, `SELECT count(*) FROM excluded`).Scan(&st.Excluded); err != nil {
-		return nil, classify(err)
-	}
-	if err := d.sql.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM pins), (SELECT count(DISTINCT tag) FROM tags), (SELECT count(*) FROM tags)`).Scan(&st.Pinned, &st.Tags, &st.TagPages); err != nil {
 		return nil, classify(err)
 	}
 	rows, err := d.sql.QueryContext(ctx, `

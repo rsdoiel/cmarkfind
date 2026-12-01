@@ -19,7 +19,7 @@ func fieldSet(t *testing.T) (db, set string) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	root := hostSite(t, "f.example", fieldPagesCLI)
 	db = dbPath(t)
-	if r := do(t, "-db", db, "fill", root); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "build", root); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
 	return db, root
@@ -126,7 +126,7 @@ func TestTheTextRoleLetsAPlainSearchFindAnAuthor(t *testing.T) {
 func TestAFieldMappedInOneSetIsSearchedThereAndMatchesNothingInTheOther(t *testing.T) {
 	db, a := fieldSet(t)
 	b := hostSite(t, "g.example", map[string]string{"e1.md": "---\nauthor: Ann Elsewhere\n---\nann and compilers\n"})
-	if r := do(t, "-db", db, "fill", b); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "build", b); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	do(t, "-db", db, "set", "fields", b, "author=none")

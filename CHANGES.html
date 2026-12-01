@@ -20,6 +20,28 @@
 </nav>
 <section id="main-content">
 <h1 id="change-log">Change log</h1>
+<h2 id="unreleased">Unreleased</h2>
+<ul>
+<li>Pages, messages and the search service description say index set
+where they mean one: the server’s <code>/</code>, <code>/sets</code> and
+<code>/stats</code> pages (<code>built</code>, <code>downloaded</code>
+and <code>referenced index sets</code>), the <code>set</code> error
+text, the start-up warning, <code>every index set is ignored</code> and
+<code>no index sets at PATH</code>. Verbs, options, paths, the
+<code>set</code> parameter and JSON keys are unchanged.</li>
+<li>Dates in RFC 822 / RFC 1123 form
+(<code>Wed, 25 Nov 2026 16:17:38 GMT</code>, the weekday and the time
+optional, a four-digit year) are read as dates in front matter and in
+queries, as the day written with the time and zone dropped, the same
+rule as the ISO forms. antennaApp writes <code>pubDate</code> and
+<code>dateModified</code> this way; they were warned about and left
+without a value.</li>
+<li><code>server</code>: <code>/sets</code> and <code>/stats</code> no
+longer repair the corpus file’s sets table when it is out of step with
+the pages; they list the sets from the table and the pages together and
+write nothing (<code>corpus.DB.SetsReadOnly</code>). <code>Sets</code>
+is unchanged.</li>
+</ul>
 <h2 id="v0.0.2-2026-11-28">v0.0.2, 2026-11-28</h2>
 <ul>
 <li>markdownweb is v0.0.7 (it was v0.0.5).</li>

@@ -40,7 +40,7 @@ func collDB(t *testing.T) (db, root string) {
 
 func TestAFolderWithNoOutlineFilledByNameIsSearchableUnderCollectionAddresses(t *testing.T) {
 	db, root := collDB(t)
-	r := do(t, "-db", db, "fill", "-name", "sandbox-writing", root)
+	r := do(t, "-db", db, "indexer", "build", "-name", "sandbox-writing", root)
 	if r.code != 0 || !strings.Contains(r.out, "added 5") {
 		t.Fatalf("fill: %+v", r)
 	}
@@ -73,11 +73,11 @@ func TestAFolderWithNoOutlineFilledByNameIsSearchableUnderCollectionAddresses(t 
 
 func TestACollectionIsASetNamedByItsName(t *testing.T) {
 	db, root := collDB(t)
-	do(t, "-db", db, "fill", "-name", "sandbox-writing", root)
+	do(t, "-db", db, "indexer", "build", "-name", "sandbox-writing", root)
 	if got := setNames(t, db); len(got) != 1 || got[0] != "sandbox-writing" {
 		t.Fatalf("sets %v", got)
 	}
-	j := parseJSON(t, do(t, "-db", db, "set", "show", "-json", "sandbox-writing").out)
+	j := parseJSON(t, do(t, "-db", db, "list", "-json", "sandbox-writing").out)
 	if j["pages"] != float64(5) || j["root"] != root {
 		t.Errorf("set show: %v", j)
 	}
@@ -94,25 +94,25 @@ func TestACollectionIsASetNamedByItsName(t *testing.T) {
 
 func TestRefillingACollectionChangesWhatChangedAndMarksTheRestGone(t *testing.T) {
 	db, root := collDB(t)
-	do(t, "-db", db, "fill", "-name", "w", root)
-	r := do(t, "-db", db, "fill", "-name", "w", root)
+	do(t, "-db", db, "indexer", "build", "-name", "w", root)
+	r := do(t, "-db", db, "indexer", "build", "-name", "w", root)
 	if r.code != 0 || !strings.Contains(r.out, "unchanged 5") || !strings.Contains(r.out, "added 0") {
 		t.Fatalf("second fill: %+v", r)
 	}
 	os.WriteFile(filepath.Join(root, "top.md"), []byte("# Top note\n\nWombats sleep all day and quolls hunt at night.\n"), 0o644)
-	if r := do(t, "-db", db, "fill", "-name", "w", root); !strings.Contains(r.out, "updated 1") {
+	if r := do(t, "-db", db, "indexer", "build", "-name", "w", root); !strings.Contains(r.out, "updated 1") {
 		t.Errorf("edit: %+v", r)
 	}
 	if r := do(t, "-db", db, "search", "quolls"); r.code != 0 {
 		t.Errorf("the edit is not searchable: %+v", r)
 	}
 	os.Rename(filepath.Join(root, "plain.md"), filepath.Join(root, "renamed.md"))
-	r = do(t, "-db", db, "fill", "-name", "w", root)
+	r = do(t, "-db", db, "indexer", "build", "-name", "w", root)
 	if !strings.Contains(r.out, "added 1") || !strings.Contains(r.out, "gone 1") {
 		t.Errorf("rename: %+v", r)
 	}
 	os.Remove(filepath.Join(root, "essays", "a b.md"))
-	if r := do(t, "-db", db, "fill", "-name", "w", root); !strings.Contains(r.out, "gone 1") {
+	if r := do(t, "-db", db, "indexer", "build", "-name", "w", root); !strings.Contains(r.out, "gone 1") {
 		t.Errorf("delete: %+v", r)
 	}
 	if r := do(t, "-db", db, "search", "quokkas"); r.code != 1 {
@@ -137,7 +137,7 @@ func TestTheWalkSkipsDotFoldersLinksOtherFilesAndAFileOverTheLimit(t *testing.T)
 		t.Skip("no symbolic links here")
 	}
 	os.Symlink(filepath.Join(outside, "d"), filepath.Join(root, "linkdir"))
-	r := do(t, "-db", db, "fill", "-name", "w", root)
+	r := do(t, "-db", db, "indexer", "build", "-name", "w", root)
 	if r.code != 0 || !strings.Contains(r.out, "added 2") || !strings.Contains(r.out, "skipped 1") {
 		t.Fatalf("fill: %+v", r)
 	}
@@ -163,7 +163,7 @@ func TestAnUnreadableFileIsCountedTheOthersAreStoredAndTheExitIs77(t *testing.T)
 	db, root := collDB(t)
 	os.Chmod(filepath.Join(root, "top.md"), 0)
 	t.Cleanup(func() { os.Chmod(filepath.Join(root, "top.md"), 0o644) })
-	r := do(t, "-db", db, "fill", "-name", "w", root)
+	r := do(t, "-db", db, "indexer", "build", "-name", "w", root)
 	if r.code != 77 || !strings.Contains(r.out, "added 4") || !strings.Contains(r.out, "failed 1") {
 		t.Errorf("%+v", r)
 	}
@@ -175,7 +175,7 @@ func TestCollectionNamesAndOptionsThatDoNotGoTogetherAreExit2(t *testing.T) {
 		if name == "http" {
 			continue // a valid name
 		}
-		if r := do(t, "-db", db, "fill", "-name", name, root); r.code != 2 {
+		if r := do(t, "-db", db, "indexer", "build", "-name", name, root); r.code != 2 {
 			t.Errorf("name %q: %+v", name, r)
 		}
 	}
@@ -189,25 +189,25 @@ func TestCollectionNamesAndOptionsThatDoNotGoTogetherAreExit2(t *testing.T) {
 			t.Errorf("%v: %+v", args, r)
 		}
 	}
-	if r := do(t, "-db", db, "fill", "-name", "w", filepath.Join(t.TempDir(), "missing")); r.code != 66 {
+	if r := do(t, "-db", db, "indexer", "build", "-name", "w", filepath.Join(t.TempDir(), "missing")); r.code != 66 {
 		t.Errorf("a missing folder: %+v", r)
 	}
-	if r := do(t, "-db", db, "fill", "-name", "w", filepath.Join(root, "top.md")); r.code != 2 {
+	if r := do(t, "-db", db, "indexer", "build", "-name", "w", filepath.Join(root, "top.md")); r.code != 2 {
 		t.Errorf("a file is not a folder: %+v", r)
 	}
 }
 
 func TestOneFolderUnderTwoNamesIsTwoSetsAndAnotherFolderUnderATakenNameIsRefused(t *testing.T) {
 	db, root := collDB(t)
-	do(t, "-db", db, "fill", "-name", "one", root)
-	if r := do(t, "-db", db, "fill", "-name", "two", root); r.code != 0 {
+	do(t, "-db", db, "indexer", "build", "-name", "one", root)
+	if r := do(t, "-db", db, "indexer", "build", "-name", "two", root); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if got := setNames(t, db); len(got) != 2 {
 		t.Errorf("sets %v", got)
 	}
 	other := writeTree(t, map[string]string{"x.md": "# X\n\nother\n"})
-	r := do(t, "-db", db, "fill", "-name", "one", other)
+	r := do(t, "-db", db, "indexer", "build", "-name", "one", other)
 	if r.code != 2 || !strings.Contains(r.errOut, root) {
 		t.Errorf("another folder under a taken name: %+v", r)
 	}
@@ -215,20 +215,20 @@ func TestOneFolderUnderTwoNamesIsTwoSetsAndAnotherFolderUnderATakenNameIsRefused
 
 func TestForgetByCollectionNameRemovesPagesRowAndSet(t *testing.T) {
 	db, root := collDB(t)
-	do(t, "-db", db, "fill", "-name", "w", root)
-	r := do(t, "-db", db, "forget", "-dry-run", "w")
-	if r.code != 0 || !strings.Contains(r.out, "would forget 5") {
+	do(t, "-db", db, "indexer", "build", "-name", "w", root)
+	r := do(t, "-db", db, "indexer", "delete", "-dry-run", "w")
+	if r.code != 0 || !strings.Contains(r.out, "would delete 5") {
 		t.Errorf("dry run: %+v", r)
 	}
-	r = do(t, "-db", db, "forget", "w")
-	if r.code != 0 || !strings.Contains(r.out, "forgot 5") {
+	r = do(t, "-db", db, "indexer", "delete", "w")
+	if r.code != 0 || !strings.Contains(r.out, "deleted 5") {
 		t.Fatalf("forget: %+v", r)
 	}
 	if got := setNames(t, db); len(got) != 0 {
 		t.Errorf("sets %v", got)
 	}
 	// the folder can now go under another name
-	if r := do(t, "-db", db, "fill", "-name", "w", writeTree(t, map[string]string{"y.md": "# Y\n\nfresh\n"})); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "build", "-name", "w", writeTree(t, map[string]string{"y.md": "# Y\n\nfresh\n"})); r.code != 0 {
 		t.Errorf("the name is free again: %+v", r)
 	}
 }
@@ -238,15 +238,15 @@ func TestAnOutlineInTheFolderIsIgnoredWithNameAndReadWithout(t *testing.T) {
 	site := localSite(t) // a.md, b.md, c.md and an outline of them
 	os.WriteFile(filepath.Join(site, "extra.md"), []byte("# Extra\n\nnot in the outline\n"), 0o644)
 	db := dbPath(t)
-	if r := do(t, "-db", db, "fill", "-name", "folder", site); r.code != 0 || !strings.Contains(r.out, "added 4") {
+	if r := do(t, "-db", db, "indexer", "build", "-name", "folder", site); r.code != 0 || !strings.Contains(r.out, "added 4") {
 		t.Errorf("as a collection every file: %+v", r)
 	}
 	db2 := dbPath(t)
-	if r := do(t, "-db", db2, "fill", site); r.code != 0 || !strings.Contains(r.out, "added 3") {
+	if r := do(t, "-db", db2, "indexer", "build", site); r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Errorf("as a site only the outline's: %+v", r)
 	}
 	// the same folder as a site and as a collection: two sets
-	if r := do(t, "-db", db, "fill", site); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "build", site); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if got := setNames(t, db); len(got) != 2 {
@@ -256,11 +256,11 @@ func TestAnOutlineInTheFolderIsIgnoredWithNameAndReadWithout(t *testing.T) {
 
 func TestACollectionIsExcludedByItsPrefixAndLimitedByMaxPages(t *testing.T) {
 	db, root := collDB(t)
-	do(t, "-db", db, "fill", "-name", "w", root)
+	do(t, "-db", db, "indexer", "build", "-name", "w", root)
 	if r := do(t, "-db", db, "exclude", "collection://w/essays/"); r.code != 0 {
 		t.Fatalf("exclude: %+v", r)
 	}
-	r := do(t, "-db", db, "fill", "-name", "w", root)
+	r := do(t, "-db", db, "indexer", "build", "-name", "w", root)
 	if r.code != 0 || !strings.Contains(r.out, "unchanged 2") || !strings.Contains(r.out, "excluded 3") {
 		t.Errorf("fill with an exclusion: %+v", r)
 	}
@@ -268,12 +268,12 @@ func TestACollectionIsExcludedByItsPrefixAndLimitedByMaxPages(t *testing.T) {
 		t.Errorf("excluded: %+v", r)
 	}
 	db2 := dbPath(t)
-	r = do(t, "-db", db2, "fill", "-name", "w", "-max-pages", "2", root)
+	r = do(t, "-db", db2, "indexer", "build", "-name", "w", "-max-pages", "2", root)
 	if r.code != 0 || !strings.Contains(r.out, "added 2") {
 		t.Errorf("-max-pages: %+v", r)
 	}
 	// a fill cut short marks nothing gone
-	if r := do(t, "-db", db2, "fill", "-name", "w", "-max-pages", "1", root); strings.Contains(r.out, "gone 1") {
+	if r := do(t, "-db", db2, "indexer", "build", "-name", "w", "-max-pages", "1", root); strings.Contains(r.out, "gone 1") {
 		t.Errorf("a cut fill marked pages gone: %+v", r)
 	}
 }
@@ -281,11 +281,11 @@ func TestACollectionIsExcludedByItsPrefixAndLimitedByMaxPages(t *testing.T) {
 func TestAFolderWithNoMarkdownExitsAsAnEmptyOutlineDoes(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	empty := writeTree(t, map[string]string{"notes.txt": "x"})
-	r := do(t, "-db", dbPath(t), "fill", "-name", "w", empty)
+	r := do(t, "-db", dbPath(t), "indexer", "build", "-name", "w", empty)
 	emptyOutline := t.TempDir()
 	os.MkdirAll(filepath.Join(emptyOutline, ".well-known"), 0o755)
 	os.WriteFile(filepath.Join(emptyOutline, ".well-known", "toc.opml"), []byte(`<opml version="2.0"><head/><body></body></opml>`), 0o644)
-	o := do(t, "-db", dbPath(t), "fill", emptyOutline)
+	o := do(t, "-db", dbPath(t), "indexer", "build", emptyOutline)
 	if r.code != o.code {
 		t.Errorf("collection %+v, outline %+v", r, o)
 	}
@@ -300,7 +300,7 @@ func TestANoteWithBrokenFrontMatterIsCountedNamedAndTheRestStored(t *testing.T) 
 		"bad.md":  "---\ntitle: [unclosed\n---\nechidnas curl up\n",
 		"good.md": "# Good\n\nkoalas doze\n",
 	})
-	r := do(t, "-db", db, "fill", "-name", "w", root)
+	r := do(t, "-db", db, "indexer", "build", "-name", "w", root)
 	if r.code != 65 || !strings.Contains(r.out, "added 1") || !strings.Contains(r.out, "failed 1") || !strings.Contains(r.errOut, "bad.md") {
 		t.Fatalf("%+v", r)
 	}
@@ -309,12 +309,12 @@ func TestANoteWithBrokenFrontMatterIsCountedNamedAndTheRestStored(t *testing.T) 
 	}
 }
 
-func TestTheFillTopicDocumentsName(t *testing.T) {
-	r := do(t, "help", "fill")
+func TestTheIndexerBuildTopicDocumentsName(t *testing.T) {
+	r := do(t, "help", "indexer-build")
 	if r.code != 0 || !strings.Contains(r.out, "-name") || !strings.Contains(r.out, "collection://") {
-		t.Errorf("fill topic: %.200s", r.out)
+		t.Errorf("indexer-build topic: %.200s", r.out)
 	}
-	if j, _ := verbFlags("fill"); !strings.Contains(flagNames(j), "name") {
-		t.Errorf("fill flags %v", j)
+	if j, _ := verbFlags("indexer build"); !strings.Contains(flagNames(j), "name") {
+		t.Errorf("indexer build flags %v", j)
 	}
 }

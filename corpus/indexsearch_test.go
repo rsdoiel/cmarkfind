@@ -169,16 +169,6 @@ func TestASnippetBracketsTheHitWords(t *testing.T) {
 	}
 }
 
-func TestATagFilterWithAQueryKeepsOnlyTaggedMatchesAndCountsThePassingPages(t *testing.T) {
-	db := rankDB(t)
-	ctx := context.Background()
-	db.Tag(ctx, weakAddr, "x")
-	r := searchWith(t, db, "otter", SearchOptions{Tags: []string{"x"}})
-	if got := addresses(r); len(got) != 1 || got[0] != weakAddr || r.Filtered != 1 {
-		t.Errorf("%v filtered %d", got, r.Filtered)
-	}
-}
-
 func TestAQueryOverTheLimitIsAnErrorTheCallerCanClassify(t *testing.T) {
 	db, _ := open(t)
 	fill(t, db, site(t, threePages))
@@ -223,8 +213,6 @@ func TestAVersion4FileUpgradesInPlaceDropsFTS5AndSearchesTheIndex(t *testing.T) 
 	ctx := context.Background()
 	root := site(t, rankSite2())
 	fill(t, db, root)
-	db.Pin(ctx, weakAddr)
-	db.Tag(ctx, weakAddr, "x")
 	db.Exclude(ctx, "https://example.org/zzz/")
 	db.Close()
 	os.RemoveAll(filepath.Join(filepath.Dir(path), "index"))
@@ -248,7 +236,7 @@ func TestAVersion4FileUpgradesInPlaceDropsFTS5AndSearchesTheIndex(t *testing.T) 
 		}
 	}
 	r := search(t, db2, "otter")
-	if len(r.Hits) != 2 || r.Hits[0].Address != weakAddr || !r.Hits[0].Pinned || len(r.Hits[0].Tags) != 1 {
+	if len(r.Hits) != 2 || r.Hits[0].Address == weakAddr {
 		t.Errorf("hits %+v", r.Hits)
 	}
 	if ex, _ := db2.Excluded(ctx); len(ex) != 1 {
@@ -260,7 +248,7 @@ func TestAVersion4FileUpgradesInPlaceDropsFTS5AndSearchesTheIndex(t *testing.T) 
 	}
 	var v string
 	db2.sql.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&v)
-	if v != "7" || SchemaVersion != 7 {
+	if v != "8" || SchemaVersion != 8 {
 		t.Errorf("schema_version %q, constant %d", v, SchemaVersion)
 	}
 }

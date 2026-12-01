@@ -41,7 +41,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 66
 : A folder, the corpus (for search and stats) or a table of contents is missing;
   a set is not known; an index is missing (no manifest.json in its folder), or
-  a site publishes none (indexer add).
+  a site publishes none (indexer download).
 
 69
 : The site cannot be reached.
@@ -52,7 +52,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 73
 : The corpus file or its directory, or an index's directory, cannot be created;
   completion's script or its directory cannot be created, or a file cmarkfind did
-  not write is in the way; indexer add of a name that is already a set; server on a port that is in use.
+  not write is in the way; indexer download of a name that is already a set; server on a port that is in use.
 
 74
 : A read or write failed part way: completion's startup file, or a server setting.

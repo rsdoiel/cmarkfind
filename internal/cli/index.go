@@ -33,19 +33,25 @@ func (o *out) indexer(ctx context.Context, dbFile string, args []string) error {
 	}
 	switch verb {
 	case "build":
-		return o.indexBuild(ctx, dbFile, args)
+		return o.build(ctx, dbFile, args)
+	case "delete":
+		return o.deleteSet(ctx, dbFile, args)
+	case "download":
+		return o.indexAdd(ctx, dbFile, args, false)
+	case "reference":
+		return o.indexAdd(ctx, dbFile, args, true)
+	case "replace":
+		return o.indexReplace(ctx, dbFile, args)
 	case "validate":
 		return o.indexValidate(ctx, dbFile, args)
 	case "list":
 		return o.indexList(ctx, dbFile, args)
 	case "discover":
 		return o.indexDiscover(ctx, dbFile, args)
-	case "add":
-		return o.indexAdd(ctx, dbFile, args)
 	case "refresh":
 		return o.indexRefresh(ctx, dbFile, args)
 	}
-	return fmt.Errorf("%w: unknown indexer verb %q (build, validate, list, discover, add, refresh)", ErrUsage, verb)
+	return fmt.Errorf("%w: unknown indexer verb %q (build, delete, download, reference, replace, refresh, validate, list, discover)", ErrUsage, verb)
 }
 
 // indexSets resolves the optional SET argument of an indexer verb: the one set,
@@ -70,8 +76,8 @@ func indexSets(ctx context.Context, db *corpus.DB, verb string, args []string) (
 	return nil, fmt.Errorf("%w: %s", corpus.ErrNoSet, args[0])
 }
 
-func (o *out) indexBuild(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("indexer build", o)
+func (o *out) rebuildIndexes(ctx context.Context, dbFile string, args []string) error {
+	fset, j := flags("indexer rebuild", o)
 	chunk := fset.Int("chunk", 0, "")
 	if err := parse(fset, args, o, j); err != nil {
 		return err

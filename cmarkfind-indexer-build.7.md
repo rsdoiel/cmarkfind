@@ -1,5 +1,5 @@
 ---
-title: cmarkfind-fill
+title: cmarkfind-indexer-build
 section: 7
 header: user manual
 footer: version 0.0.2 4d63f75
@@ -9,13 +9,13 @@ author: R. S. Doiel
 
 # NAME
 
-cmarkfind-fill — read a site's pages into the corpus
+cmarkfind-indexer-build — read a site's pages and build its index set
 
 # SYNOPSIS
 
-cmarkfind fill [OPTIONS] SOURCE
+cmarkfind indexer build [OPTIONS] SOURCE
 
-cmarkfind fill -name NAME [OPTIONS] FOLDER
+cmarkfind indexer build -name NAME [OPTIONS] FOLDER
 
 # DESCRIPTION
 
@@ -90,9 +90,9 @@ itself.
 
 # EXAMPLES
 
-    cmarkfind fill ~/Sites/example.org
-    cmarkfind fill https://rsdoiel.github.io
-    cmarkfind fill -batch 25 -every 1h -until-done https://example.org
+    cmarkfind indexer build ~/Sites/example.org
+    cmarkfind indexer build https://rsdoiel.github.io
+    cmarkfind indexer build -batch 25 -every 1h -until-done https://example.org
 
 # EXIT STATUS
 

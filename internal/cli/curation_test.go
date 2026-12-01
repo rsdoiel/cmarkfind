@@ -12,10 +12,10 @@ func searchCode(t *testing.T, db, q string) int { return do(t, "-db", db, "searc
 func TestForgetBySiteLeavesTheOtherSiteAndKeepsWhatWasFilledByTheSameName(t *testing.T) {
 	db := dbPath(t)
 	one, srv := localSite(t), webSite(t)
-	do(t, "-db", db, "fill", one)
-	do(t, "-db", db, "fill", "-pause", "0s", srv.URL)
-	r := do(t, "-db", db, "forget", one)
-	if r.code != 0 || !strings.Contains(r.out, "forgot 3") {
+	do(t, "-db", db, "indexer", "build", one)
+	do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL)
+	r := do(t, "-db", db, "indexer", "delete", one)
+	if r.code != 0 || !strings.Contains(r.out, "deleted 3") {
 		t.Fatalf("%+v", r)
 	}
 	if searchCode(t, db, "otter") != 1 {
@@ -25,22 +25,22 @@ func TestForgetBySiteLeavesTheOtherSiteAndKeepsWhatWasFilledByTheSameName(t *tes
 		t.Error("the other site was touched")
 	}
 	// the address form: the root and the outline name the same site
-	r = do(t, "-db", db, "forget", srv.URL)
-	if r.code != 0 || !strings.Contains(r.out, "forgot 3") {
+	r = do(t, "-db", db, "indexer", "delete", srv.URL)
+	if r.code != 0 || !strings.Contains(r.out, "deleted 3") {
 		t.Errorf("by root address: %+v", r)
 	}
 }
 
 func TestForgetDryRunDeletesNothingAndAllEmptiesTheCorpus(t *testing.T) {
 	db := filled(t)
-	r := do(t, "-db", db, "forget", "-dry-run", "-all")
-	if r.code != 0 || !strings.Contains(r.out, "would forget 3") {
+	r := do(t, "-db", db, "indexer", "delete", "-dry-run", "-all")
+	if r.code != 0 || !strings.Contains(r.out, "would delete 3") {
 		t.Fatalf("%+v", r)
 	}
 	if searchCode(t, db, "badgers") != 0 {
 		t.Fatal("dry run deleted")
 	}
-	r = do(t, "-db", db, "forget", "-all", "-json")
+	r = do(t, "-db", db, "indexer", "delete", "-all", "-json")
 	if j := parseJSON(t, r.out); r.code != 0 || j["forgotten"] != float64(3) {
 		t.Errorf("%+v", r)
 	}
@@ -51,7 +51,7 @@ func TestForgetDryRunDeletesNothingAndAllEmptiesTheCorpus(t *testing.T) {
 
 func TestExcludeRemovesStoredPagesAndTheNextFillSkipsThem(t *testing.T) {
 	db, site := dbPath(t), localSite(t)
-	do(t, "-db", db, "fill", site)
+	do(t, "-db", db, "indexer", "build", site)
 	r := do(t, "-db", db, "exclude", "https://example.org/b")
 	if r.code != 0 || !strings.Contains(r.out, "removed 1") {
 		t.Fatalf("%+v", r)
@@ -59,7 +59,7 @@ func TestExcludeRemovesStoredPagesAndTheNextFillSkipsThem(t *testing.T) {
 	if searchCode(t, db, "badgers") != 1 {
 		t.Error("an excluded page is still found")
 	}
-	r = do(t, "-db", db, "fill", site)
+	r = do(t, "-db", db, "indexer", "build", site)
 	if r.code != 0 || !strings.Contains(r.out, "excluded 1") {
 		t.Errorf("fill: %+v", r)
 	}
@@ -75,7 +75,7 @@ func TestExcludeRemovesStoredPagesAndTheNextFillSkipsThem(t *testing.T) {
 	if r := do(t, "-db", db, "unexclude", "https://example.org/b"); r.code != 0 {
 		t.Errorf("unexclude: %+v", r)
 	}
-	do(t, "-db", db, "fill", site)
+	do(t, "-db", db, "indexer", "build", site)
 	if searchCode(t, db, "badgers") != 0 {
 		t.Error("after unexclude a fill should bring it back")
 	}
@@ -97,18 +97,18 @@ func TestCurationExitCodes(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"forget nothing named", []string{"-db", db, "forget"}, 2},
-		{"forget a site and -all", []string{"-db", db, "forget", "-all", "x"}, 2},
-		{"forget two sites", []string{"-db", db, "forget", "a", "b"}, 2},
-		{"forget a site that stored nothing", []string{"-db", db, "forget", t.TempDir()}, 1},
-		{"forget missing corpus", []string{"-db", missing, "forget", "-all"}, 66},
+		{"forget nothing named", []string{"-db", db, "indexer", "delete"}, 2},
+		{"forget a site and -all", []string{"-db", db, "indexer", "delete", "-all", "x"}, 2},
+		{"forget two sites", []string{"-db", db, "indexer", "delete", "a", "b"}, 2},
+		{"forget a site that stored nothing", []string{"-db", db, "indexer", "delete", t.TempDir()}, 1},
+		{"forget missing corpus", []string{"-db", missing, "indexer", "delete", "-all"}, 66},
 		{"exclude no prefix", []string{"-db", db, "exclude"}, 2},
 		{"exclude not an address", []string{"-db", db, "exclude", "drafts/"}, 2},
 		{"exclude list with a prefix", []string{"-db", db, "exclude", "-list", "https://x.org/"}, 2},
 		{"exclude missing corpus", []string{"-db", missing, "exclude", "https://x.org/"}, 66},
 		{"unexclude no rule", []string{"-db", db, "unexclude", "https://x.org/"}, 1},
 		{"unexclude no prefix", []string{"-db", db, "unexclude"}, 2},
-		{"help forget", []string{"help", "forget"}, 0},
+		{"help indexer-delete", []string{"help", "indexer-delete"}, 0},
 		{"help exclude", []string{"help", "exclude"}, 0},
 		{"help unexclude", []string{"help", "unexclude"}, 0},
 	}

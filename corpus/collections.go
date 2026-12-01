@@ -325,3 +325,7 @@ func (d *DB) FillCollection(ctx context.Context, name, root string, lim toc.Limi
 	}
 	return d.afterFill(ctx, rep, serr)
 }
+
+// ErrBadAddress says a page or folder address is not one that can be used
+// (exit class usage, 2).
+var ErrBadAddress = errors.New("corpus: bad page address")

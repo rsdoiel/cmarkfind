@@ -299,13 +299,6 @@ func TestCurationAppliesToAnExtraSetsHits(t *testing.T) {
 			t.Errorf("an excluded address came back: %s", h.Address)
 		}
 	}
-	if _, err := db.Pin(ctx, "https://pub.example/otters.md"); err != nil {
-		t.Fatal(err)
-	}
-	r, _ = db.SearchWith(ctx, "river", SearchOptions{Limit: 20, Extra: []ExtraSet{{Name: extraName, Index: ix}}})
-	if len(r.Hits) == 0 || r.Hits[0].Address != "https://pub.example/otters.md" || !r.Hits[0].Pinned {
-		t.Errorf("a pinned address of the extra set should come first: %v", hitsOf(r))
-	}
 }
 
 func TestSetNamingAStoredSetSearchesOnlyThatSetNotTheExtras(t *testing.T) {

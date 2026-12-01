@@ -46,7 +46,7 @@ func addressesOf(t *testing.T, db string) []string {
 
 func TestSiteURLRewritesEveryAddressToTheGivenHost(t *testing.T) {
 	db := dbPath(t)
-	r := do(t, "-db", db, "fill", "-site-url", "https://example.org", relativeSite(t))
+	r := do(t, "-db", db, "indexer", "build", "-site-url", "https://example.org", relativeSite(t))
 	if r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Fatalf("%+v", r)
 	}
@@ -62,7 +62,7 @@ func TestSiteURLRewritesEveryAddressToTheGivenHost(t *testing.T) {
 
 func TestSiteURLPathIsAPrefix(t *testing.T) {
 	db := dbPath(t)
-	r := do(t, "-db", db, "fill", "-site-url", "https://example.org/blog/", relativeSite(t))
+	r := do(t, "-db", db, "indexer", "build", "-site-url", "https://example.org/blog/", relativeSite(t))
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -79,7 +79,7 @@ func TestWithoutSiteURLAddressesAreStoredAsListedAndPlaceholdersWarn(t *testing.
 	os.WriteFile(filepath.Join(root, ".well-known", "toc.opml"), []byte(`<?xml version="1.0"?><opml version="2.0"><head/><body>`+
 		`<outline text="a" url="/a.md"/><outline text="b" url="/b/"/><outline text="c" url="/c.md"/></body></opml>`), 0o644)
 	db := dbPath(t)
-	r := do(t, "-db", db, "fill", root)
+	r := do(t, "-db", db, "indexer", "build", root)
 	if r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Fatalf("%+v", r)
 	}
@@ -89,7 +89,7 @@ func TestWithoutSiteURLAddressesAreStoredAsListedAndPlaceholdersWarn(t *testing.
 	if strings.Contains(r.out, "-site-url") {
 		t.Errorf("warning went to standard output: %q", r.out)
 	}
-	r = do(t, "-db", dbPath(t), "fill", "-json", root)
+	r = do(t, "-db", dbPath(t), "indexer", "build", "-json", root)
 	parseJSON(t, r.out)
 	if !strings.Contains(r.errOut, "-site-url") {
 		t.Errorf("json mode lost the warning: %q", r.errOut)
@@ -97,7 +97,7 @@ func TestWithoutSiteURLAddressesAreStoredAsListedAndPlaceholdersWarn(t *testing.
 }
 
 func TestAnAbsoluteOutlineDoesNotWarn(t *testing.T) {
-	r := do(t, "-db", dbPath(t), "fill", localSite(t))
+	r := do(t, "-db", dbPath(t), "indexer", "build", localSite(t))
 	if r.code != 0 || strings.Contains(r.errOut, "-site-url") {
 		t.Errorf("%+v", r)
 	}
@@ -105,8 +105,8 @@ func TestAnAbsoluteOutlineDoesNotWarn(t *testing.T) {
 
 func TestRefillingWithAnotherSiteURLMarksTheOldAddressesGone(t *testing.T) {
 	db, site := dbPath(t), relativeSite(t)
-	do(t, "-db", db, "fill", "-site-url", "https://one.example", site)
-	r := do(t, "-db", db, "fill", "-site-url", "https://two.example", site)
+	do(t, "-db", db, "indexer", "build", "-site-url", "https://one.example", site)
+	r := do(t, "-db", db, "indexer", "build", "-site-url", "https://two.example", site)
 	if r.code != 0 || !strings.Contains(r.out, "added 3") || !strings.Contains(r.out, "gone 3") {
 		t.Fatalf("%+v", r)
 	}
@@ -121,12 +121,12 @@ func TestSiteURLBadValuesAndRemoteSourcesAreUsageErrors(t *testing.T) {
 	site := relativeSite(t)
 	srv := webSite(t)
 	for _, c := range [][]string{
-		{"fill", "-site-url", "example.org", site},
-		{"fill", "-site-url", "ftp://example.org", site},
-		{"fill", "-site-url", "https://", site},
-		{"fill", "-site-url", "https://example.org/?q=1", site},
-		{"fill", "-site-url", "https://example.org/#top", site},
-		{"fill", "-site-url", "https://example.org", srv.URL},
+		{"indexer", "build", "-site-url", "example.org", site},
+		{"indexer", "build", "-site-url", "ftp://example.org", site},
+		{"indexer", "build", "-site-url", "https://", site},
+		{"indexer", "build", "-site-url", "https://example.org/?q=1", site},
+		{"indexer", "build", "-site-url", "https://example.org/#top", site},
+		{"indexer", "build", "-site-url", "https://example.org", srv.URL},
 	} {
 		args := append([]string{"-db", dbPath(t)}, c...)
 		r := do(t, args...)

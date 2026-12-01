@@ -249,12 +249,6 @@ func htmlResults(css string, p paging, res *corpus.Results, set string) htmlPage
 			}
 		}
 		hh.Detail = h.Tier
-		if h.Pinned {
-			hh.Detail += ", pinned"
-		}
-		if len(h.Tags) > 0 {
-			hh.Detail += ", tags: " + render.Clean(strings.Join(h.Tags, " "))
-		}
 		pg.Hits = append(pg.Hits, hh)
 	}
 	return pg

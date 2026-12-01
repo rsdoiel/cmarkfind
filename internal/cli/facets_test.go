@@ -28,7 +28,7 @@ func datedSet(t *testing.T) (db, set string) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	root := hostSite(t, "f.example", datedPagesCLI)
 	db = dbPath(t)
-	if r := do(t, "-db", db, "fill", root); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "build", root); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
 	return db, root
@@ -195,13 +195,13 @@ func TestSetFieldsShowsTheLabelsAndSetShowListsTheFacets(t *testing.T) {
 	if !strings.Contains(r.out, "title") || strings.Contains(r.out, `title built-in "`) {
 		t.Errorf("a field with no facet has no label:\n%s", r.out)
 	}
-	s := do(t, "-db", db, "set", "show", set)
+	s := do(t, "-db", db, "list", set)
 	for _, want := range []string{"facets", "Pub Date (datepublished)", "Topics (keywords)"} {
 		if !strings.Contains(s.out, want) {
 			t.Errorf("set show lacks %q:\n%s", want, s.out)
 		}
 	}
-	j := parseJSON(t, do(t, "-db", db, "set", "show", "-json", set).out)
+	j := parseJSON(t, do(t, "-db", db, "list", "-json", set).out)
 	fs, _ := j["facets"].([]any)
 	if len(fs) != 4 {
 		t.Fatalf("facets %v", j["facets"])
@@ -220,7 +220,7 @@ func TestSetFieldsShowsTheLabelsAndSetShowListsTheFacets(t *testing.T) {
 	if fl, _ := jf["facets"].([]any); len(fl) != 4 {
 		t.Errorf("set fields -json facets %v", jf["facets"])
 	}
-	if no := parseJSON(t, do(t, "-db", db, "set", "show", "-json", set).out); no["fields"] != "custom" {
+	if no := parseJSON(t, do(t, "-db", db, "list", "-json", set).out); no["fields"] != "custom" {
 		t.Errorf("fields = %v", no["fields"])
 	}
 }
@@ -231,14 +231,5 @@ func TestABadLabelIsExit2(t *testing.T) {
 		if r := do(t, "-db", db, "set", "fields", set, bad); r.code != 2 {
 			t.Errorf("%s: %+v", bad, r)
 		}
-	}
-}
-
-func TestAListingWithNoQueryHasNoFacets(t *testing.T) {
-	db, _ := facetedSet(t)
-	do(t, "-db", db, "tag", "https://f.example/p1.md", "x")
-	r := do(t, "-db", db, "search", "-tag", "x")
-	if r.code != 0 || strings.Contains(r.out, "Facets") {
-		t.Errorf("%+v", r)
 	}
 }
