@@ -33,7 +33,7 @@ those indexes with a Lucene-style query language. Nothing is sent
 anywhere by a search.</p>
 <h1 id="verbs">VERBS</h1>
 <dl>
-<dt>fill <a href="#options">OPTIONS</a> SOURCE</dt>
+<dt>indexer build <a href="#options">OPTIONS</a> SOURCE</dt>
 <dd>
 Read the pages a site’s table of contents lists and store them. SOURCE
 is a folder (a site on disk, nothing fetched) or an http:// or https://
@@ -61,45 +61,43 @@ Search every index set that is not ignored and merge the answers. QUERY
 is words, “phrases”, AND, OR, NOT and word*; text that is not valid
 query syntax is searched as plain words. Prints each hit’s title,
 address and tier, and the matching text; the count and how many pages
-were searched go to standard error. Options: -limit N (default 10), -tag
-TAG (repeatable; a page must carry every tag), -pinned (only pinned
-pages), -json. With -tag or -pinned the query may be left out: the pages
-that qualify are listed by title. Pinned matches are listed first. Use –
-before a query that starts with a dash.
+were searched go to standard error. Options: -limit N (default 10),
+-json. Use – before a query that starts with a dash.
 </dd>
 <dt>search-set <a href="#options">OPTIONS</a> SET QUERY…</dt>
 <dd>
 Search one index set, ignored or not; options as search. See
 cmarkfind-search-set(7).
 </dd>
-<dt>set list | show SET | ignore SET | unignore SET | fields [-reset]
-SET [FIELD=ROLE…]</dt>
+<dt>list [INDEX-SET]</dt>
+<dd>
+Name the index sets, or say what one holds. See cmarkfind-list(7).
+</dd>
+<dt>set ignore SET | unignore SET | fields [-reset] SET
+[FIELD=ROLE…]</dt>
 <dd>
 An index set is one instance of a site (an outline on the web, or a
-folder), made by fill and removed by forget, with an index of its own.
-list names the sets, show says what one holds, ignore leaves one out of
-search (search-set still reaches it), fields shows or sets how it reads
-front matter. See cmarkfind-set(7).
-</dd>
-<dt>pin ADDRESS… | pin -list, unpin ADDRESS…</dt>
-<dd>
-Pin pages so they are listed first among the matches of a search, or
-take the pin off. See cmarkfind-pin(7).
-</dd>
-<dt>tag ADDRESS TAG… | tag -list [ADDRESS], untag ADDRESS TAG…</dt>
-<dd>
-Give a page your own tags, or take them off. See cmarkfind-tag(7).
+folder), made by indexer build and removed by indexer delete, with an
+index of its own. ignore leaves one out of search (search-set still
+reaches it), fields shows or sets how it reads front matter. See
+cmarkfind-set(7).
 </dd>
 </dl>
-<p>indexer build [SET] | indexer validate [SET] | indexer [list] [SET]
-indexer discover SITE | indexer add [-reference] SITE | indexer refresh
-[SET] : Write the search index of each set that needs one (or of SET),
-check one, or say what one holds. The indexes are kept in
-CMARKFIND_INDEX, else an index folder beside the corpus. discover finds
-the index a site publishes, add keeps a copy of it (or, with -reference,
-only its manifest) as a set, and refresh reads its manifest again. See
+<p>indexer build SOURCE | delete INDEX-SET | download SITE | reference
+SITE | replace INDEX-SET indexer refresh [SET] | validate [SET] | list
+[SET] : Make, remove and keep index sets: build reads a site or folder,
+delete removes an index set, download keeps a copy of the index a site
+publishes, reference keeps only its manifest, replace makes one again
+from what it recorded, and refresh reads a manifest again. The indexes
+are kept in CMARKFIND_INDEX, else an index folder beside the corpus. See
 cmarkfind-indexer(7).</p>
 <dl>
+<dt>discover SITE</dt>
+<dd>
+Say what a site offers (its /.well-known/ files, published index,
+sitemaps, OpenSearch description and feeds) and how many documents it
+has; nothing is changed. See cmarkfind-discover(7).
+</dd>
 <dt>server | server port N | server set NAME VALUE | server show</dt>
 <dd>
 Run a search service for this machine only (127.0.0.1): Markdown, HTML
@@ -116,21 +114,11 @@ Say what the corpus holds: pages, pages gone, counts by site and tier,
 the file’s size and schema version. Option: -json.
 </dd>
 </dl>
-<p>forget <a href="#options">OPTIONS</a> SITE forget -all : Delete the
-pages stored from one site (named as for fill), or every page.
-Exclusions are kept. -dry-run says how many pages would go and deletes
+<p>indexer delete <a href="#options">OPTIONS</a> INDEX-SET indexer
+delete -all : Delete the pages stored from one site (named as for fill),
+or every page. -dry-run says how many pages would go and deletes
 nothing. Exit 1 when SITE stored nothing.</p>
-<p>exclude <a href="#options">OPTIONS</a> PREFIX exclude -list : Keep
-every page whose address starts with PREFIX out of the corpus: stored
-pages under it are deleted and later fills skip (and do not request)
-them. PREFIX is an http:// or https:// address, matched as plain text;
-end a folder with a slash. -list shows the rules.</p>
 <dl>
-<dt>unexclude PREFIX</dt>
-<dd>
-Remove an exclusion. Pages come back with the next fill. Exit 1 if there
-was no such rule.
-</dd>
 <dt>verbs [-json]</dt>
 <dd>
 List the verbs with a line each; with -json also their options. See
@@ -174,10 +162,10 @@ Success.
 </dd>
 <dt>1</dt>
 <dd>
-search or search-set found nothing, or every set is ignored; forget’s
-SITE or unexclude’s PREFIX had nothing to act on; robots.txt forbids the
-table of contents; completion -uninstall found nothing, or -check found
-a problem.
+search or search-set found nothing, or every set is ignored; indexer
+delete’s INDEX-SET had nothing to act on; robots.txt forbids the table
+of contents; completion -uninstall found nothing, or -check found a
+problem.
 </dd>
 <dt>2</dt>
 <dd>
@@ -227,19 +215,17 @@ A bug.
 </dd>
 </dl>
 <h1 id="examples">EXAMPLES</h1>
-<pre><code>cmarkfind fill ~/Sites/example.org
-cmarkfind fill https://rsdoiel.github.io
+<pre><code>cmarkfind indexer build ~/Sites/example.org
+cmarkfind indexer build https://rsdoiel.github.io
 cmarkfind search oberon compiler
 cmarkfind search -json &#39;&quot;shallow water&quot;&#39; | jq .
 cmarkfind stats
-cmarkfind exclude https://example.org/drafts/
-cmarkfind forget ~/Sites/example.org</code></pre>
+cmarkfind indexer delete ~/Sites/example.org</code></pre>
 <h1 id="see-also">SEE ALSO</h1>
-<p>cmarkfind-fill(7), cmarkfind-search(7), cmarkfind-search-set(7),
-cmarkfind-set(7), cmarkfind-indexer(7), cmarkfind-server(7),
-cmarkfind-stats(7), cmarkfind-forget(7), cmarkfind-exclude(7),
-cmarkfind-unexclude(7), cmarkfind-pin(7), cmarkfind-unpin(7),
-cmarkfind-tag(7), cmarkfind-untag(7), cmarkfind-verbs(7),
+<p>cmarkfind-indexer-build(7), cmarkfind-indexer-delete(7),
+cmarkfind-list(7), cmarkfind-discover(7), cmarkfind-search(7),
+cmarkfind-search-set(7), cmarkfind-set(7), cmarkfind-indexer(7),
+cmarkfind-server(7), cmarkfind-stats(7), cmarkfind-verbs(7),
 cmarkfind-completion(7), cmarkfind-query(7), cmarkfind-corpus(7),
 cmarkfind-exit-status(7)</p>
 <p>markdownweb, cmarkbrowser, BonBon (Dave Winer)</p>

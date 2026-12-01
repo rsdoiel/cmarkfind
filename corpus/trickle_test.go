@@ -203,19 +203,3 @@ func TestAVersion2FileIsUpgradedAndItsPagesAreTheOldestChecked(t *testing.T) {
 	}
 }
 
-func TestExcludeForgetsTheAttemptsUnderThePrefix(t *testing.T) {
-	db, _ := open(t)
-	pages := many(3)
-	delete(pages, "/p1.md")
-	w := newWebSite(t, pages)
-	w.list("/p1.md", "/p2.md", "/p3.md")
-	batch(t, db, w, 3)
-	if res := search(t, db, "page"); res.Pending != 0 {
-		t.Fatalf("pending %d", res.Pending)
-	}
-	db.Exclude(context.Background(), w.srv.URL+"/p1.md")
-	// the excluded page is no longer listed for the batch, so it cannot be pending
-	if r := batch(t, db, w, 3); r.Listed != 2 || r.Excluded != 1 {
-		t.Errorf("%+v", r)
-	}
-}

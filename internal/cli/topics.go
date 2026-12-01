@@ -45,8 +45,7 @@ http:// or https:// address, either the site's address or its toc.opml.
 
 Pages already stored are asked for again only if they changed: the web fill
 sends If-None-Match and takes a 304 as unchanged. A page the table of contents
-no longer lists is marked gone and is not searched. A page that is excluded (see
-cmarkfind-exclude(7)) is neither stored nor requested.
+no longer lists is marked gone and is not searched.
 
 A folder of Markdown files that is not a web site and has no outline (your notes,
 a project's documents) is read with -name: every .md and .markdown file under
@@ -121,7 +120,7 @@ its counts, and exits with the class of the first failure.
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-exclude(7), cmarkfind-forget(7), cmarkfind-corpus(7)
+cmarkfind(1), cmarkfind-forget(7), cmarkfind-corpus(7)
 `},
 	{"search", "search the corpus", `# SYNOPSIS
 
@@ -205,8 +204,8 @@ An index is a folder of compressed files, made from the pages of one set
 over HTTP). Each set has an index folder of its own and there is no index of
 the whole corpus. build writes the index of every set that needs one, or of
 SET: a set needs one when it has none, when the one there is not the one this
-corpus last built, or when what it is made from has changed (its pages after
-exclusions, its field mapping). A set that needs nothing is left alone, and
+corpus last built, or when what it is made from has changed (its pages, its field
+mapping). A set that needs nothing is left alone, and
 build says how many it built and how many it left. Building again replaces an
 index: the generation number grows by one and files the new manifest no longer
 names are removed once they are ten minutes old, so a search that began before
@@ -225,9 +224,7 @@ the manifest is kept (checked first), and every search fetches the files it
 reads, checking each one against the manifest, so it needs the site to be
 reachable and always reads the stored generation. Either way no page of the
 site is in the corpus: a hit shows the title and snippet the index holds, its
-tier is the set's source (mirror or reference), and pins, tags and exclusions
-apply to it by address as to any hit. An exclusion drops the hit at search
-time and leaves the published index as it is. The set is named as a fill of the
+tier is the set's source (mirror or reference). The set is named as a fill of the
 same site would name it, by the address of its outline
 (https://example.org/.well-known/toc.opml), or by the manifest's address when
 add is given one, so a site cannot be both filled and mirrored: add of a name
@@ -260,7 +257,7 @@ exact; a query for a phrase through one reads the pages it shows, and the pages
 above them that fail the check, and a limit keeps that small. The word is marked
 in a snippet from the page's text. build
 prints these words with their page and position counts, list prints the words, and a
-fill, forget or exclude that rebuilds warns on standard error when the set of
+fill or forget that rebuilds warns on standard error when the set of
 words has changed. A word of more than 128 bytes (a hash, a pasted blob) is not
 indexed at all. A build that still cannot fit a file names the word and exits
 73; the index already in place is left as it was and keeps answering searches.
@@ -278,7 +275,7 @@ corpus and is not searchable. stats lists such pages as "not indexed".
 
 The indexes are kept in the folder named by the CMARKFIND_INDEX variable, else
 a folder named index beside the corpus file (so -db moves both), one folder
-under it for each set. A fill, forget or exclude that changed pages builds the
+under it for each set. A fill or forget that changed pages builds the
 indexes of the sets it touched, and plain search reads them; a search that finds
 one missing, or built by something else, builds it first. forget removes the
 set's index with its pages. An older cmarkfind kept one index for the whole
@@ -598,8 +595,6 @@ read again on the next fill. A date that cannot be read (not YYYY, YYYY-MM,
 YYYY-MM-DD, or a day with a time) is warned about, once for the page and field,
 and the page is left without it. show lists a set's facets.
 
-Pins, tags and exclusions belong to the corpus and apply in every set.
-
 # OPTIONS
 
 -reset
@@ -676,7 +671,7 @@ positions (see cmarkfind-indexer(7)); JSON has them as "document_only". A page
 whose text is too big for one index file (about two million Chinese or Japanese
 characters) is stored but left out of the index: a "not indexed" line names it
 (JSON: "not_indexed", a list, empty when nothing is missing) until the page is
-excluded, forgotten or replaced by a smaller one.
+forgotten or replaced by a smaller one.
 
 # OPTIONS
 
@@ -701,9 +696,7 @@ cmarkfind indexer delete -all
 
 Delete the pages stored from one site (a folder or an address, named as for
 cmarkfind-indexer-build(7); a collection by its name), or every page. The site's set (cmarkfind-set(7)) and its
-index go with its pages. Exclusions are kept, so a later fill does not bring back
-what exclude keeps out.
-
+index go with its pages. 
 # OPTIONS
 
 -all
@@ -726,60 +719,7 @@ what exclude keeps out.
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-exclude(7), cmarkfind-indexer-build(7)
-`},
-	{"exclude", "keep an address prefix out of the corpus", `# SYNOPSIS
-
-cmarkfind exclude [OPTIONS] PREFIX
-
-cmarkfind exclude -list
-
-# DESCRIPTION
-
-Keep every page whose address starts with PREFIX out of the corpus. Stored pages
-under it are deleted; later fills skip them and do not request them.
-
-PREFIX is an http:// or https:// address, matched as plain text, so end a folder
-with a slash: https://example.org/drafts/ (without the slash,
-https://example.org/drafts-old matches too).
-
-# OPTIONS
-
--list
-: Show the rules.
-
--json
-: Write the result as JSON.
-
-# EXAMPLES
-
-    cmarkfind exclude https://example.org/drafts/
-    cmarkfind exclude -list
-
-# SEE ALSO
-
-cmarkfind(1), cmarkfind-unexclude(7), cmarkfind-forget(7), cmarkfind-indexer-build(7)
-`},
-	{"unexclude", "remove an exclusion", `# SYNOPSIS
-
-cmarkfind unexclude PREFIX
-
-# DESCRIPTION
-
-Remove an exclusion. The pages it kept out come back with the next fill.
-
-# OPTIONS
-
--json
-: Write {"prefix": ..., "removed": true|false}.
-
-# EXIT STATUS
-
-1 when there was no such rule. See cmarkfind-exit-status(7).
-
-# SEE ALSO
-
-cmarkfind(1), cmarkfind-exclude(7)
+cmarkfind(1), cmarkfind-indexer-build(7)
 `},
 	{"verbs", "list the verbs and their options", `# SYNOPSIS
 
@@ -1006,7 +946,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 : Success.
 
 1
-: The answer is no: search or search-set found nothing, or every set is ignored; forget's SITE or unexclude's PREFIX
+: The answer is no: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET
   had nothing to act on; robots.txt forbids the table of contents; completion
   -uninstall found nothing, or -check found a problem; discover found
   no published index; fill of a site whose set is a mirror or reference.

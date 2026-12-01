@@ -21,9 +21,7 @@ cmarkfind indexer delete -all
 
 Delete the pages stored from one site (a folder or an address, named as for
 cmarkfind-indexer-build(7); a collection by its name), or every page. The site's set (cmarkfind-set(7)) and its
-index go with its pages. Exclusions are kept, so a later fill does not bring back
-what exclude keeps out.
-
+index go with its pages. 
 # OPTIONS
 
 -all
@@ -46,4 +44,4 @@ what exclude keeps out.
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-exclude(7), cmarkfind-indexer-build(7)
+cmarkfind(1), cmarkfind-indexer-build(7)

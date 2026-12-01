@@ -387,19 +387,6 @@ func twoSetsA(t *testing.T, db, b string) string {
 	return ""
 }
 
-func TestExclusionsAreCorpusWideAndApplyInEverySet(t *testing.T) {
-	db, a, b := twoSets(t)
-	if r := do(t, "-db", db, "exclude", "https://b.example/b3"); r.code != 0 {
-		t.Fatalf("exclude: %+v", r)
-	}
-	for _, args := range [][]string{{"search", "-limit", "20", "otter"}, {"search-set", "-limit", "20", b, "otter"}} {
-		if got := setHits(t, db, args...); strings.Contains(strings.Join(got, " "), addrB3) {
-			t.Errorf("%v still finds the excluded page: %v", args, got)
-		}
-	}
-	_ = a
-}
-
 // ---- ignoring a set --------------------------------------------------------------------
 
 func TestAnIgnoredSetIsLeftOutOfSearchAndKeptBySearchSetAndShownByList(t *testing.T) {
@@ -635,20 +622,6 @@ func TestAFillThatChangesNothingBuildsNothing(t *testing.T) {
 	do(t, "-db", db, "indexer", "build", a)
 	if manifest(t, setIndexDir(t, db, a)) != aBefore || manifest(t, setIndexDir(t, db, b)) != bBefore {
 		t.Error("an unchanged fill rebuilt an index")
-	}
-}
-
-func TestAnExclusionRebuildsTheSetsItTouchesAndNoOther(t *testing.T) {
-	db, a, b := twoSets(t)
-	aBefore, bBefore := manifest(t, setIndexDir(t, db, a)), manifest(t, setIndexDir(t, db, b))
-	if r := do(t, "-db", db, "exclude", "https://b.example/b3"); r.code != 0 {
-		t.Fatalf("exclude: %+v", r)
-	}
-	if manifest(t, setIndexDir(t, db, b)) == bBefore {
-		t.Error("the set the exclusion touches was not rebuilt")
-	}
-	if manifest(t, setIndexDir(t, db, a)) != aBefore {
-		t.Error("a set the exclusion does not touch was rebuilt")
 	}
 }
 

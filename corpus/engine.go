@@ -345,10 +345,6 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 	if node == nil {
 		return nil, 0, nil, nil
 	}
-	excluded, err := d.excludedBy(ctx)
-	if err != nil {
-		return nil, 0, nil, err
-	}
 	readable := 0
 	var ok map[string]bool
 	if frag != "" {
@@ -401,7 +397,7 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 		}
 		readable++
 		if set.source != "local" {
-			mine := publishedHits(found, excluded)
+			mine := found
 			for _, c := range mine {
 				meta[c.Address] = pageMeta{site: set.site, tier: set.source}
 			}
@@ -540,16 +536,4 @@ func (d *DB) sourcesOf(ctx context.Context) (map[string]string, error) {
 		out[site] = src
 	}
 	return out, classify(rows.Err())
-}
-
-// publishedHits drops the excluded addresses from the hits of a published index
-// (cmarkfind DR-0017 item 3). Nothing here needs a row in pages.
-func publishedHits(found []index.Hit, excluded func(string) bool) []index.Hit {
-	var kept []index.Hit
-	for _, h := range found {
-		if !excluded(h.Address) {
-			kept = append(kept, h)
-		}
-	}
-	return kept
 }

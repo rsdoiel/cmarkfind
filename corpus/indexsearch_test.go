@@ -101,17 +101,11 @@ func TestAFillThatChangesPagesRaisesTheGenerationAndOneThatChangesNothingDoesNot
 	}
 }
 
-func TestForgetAndExcludeAndUnexcludeKeepTheIndexInStep(t *testing.T) {
+func TestForgetKeepsTheIndexInStep(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	fill(t, db, site(t, threePages))
-	if _, err := db.Exclude(ctx, "https://example.org/b"); err != nil {
-		t.Fatal(err)
-	}
-	if n := len(search(t, db, "badgers").Hits); n != 0 {
-		t.Errorf("an excluded page is still found: %d", n)
-	}
 	if _, err := db.ForgetAll(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -205,15 +199,13 @@ INSERT INTO pages_fts(pages_fts) VALUES ('rebuild');
 `
 
 // A schema 4 file has the FTS5 table and its triggers. Opening it drops them,
-// keeps every page, pin, tag and exclusion, and the next search finds pages
+// keeps every page, pin and tag, and the next search finds pages
 // through a freshly built index.
 func TestAVersion4FileUpgradesInPlaceDropsFTS5AndSearchesTheIndex(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db, path := open(t)
-	ctx := context.Background()
 	root := site(t, rankSite2())
 	fill(t, db, root)
-	db.Exclude(ctx, "https://example.org/zzz/")
 	db.Close()
 	os.RemoveAll(filepath.Join(filepath.Dir(path), "index"))
 	raw, err := sql.Open("sqlite", path)
@@ -238,9 +230,6 @@ func TestAVersion4FileUpgradesInPlaceDropsFTS5AndSearchesTheIndex(t *testing.T) 
 	r := search(t, db2, "otter")
 	if len(r.Hits) != 2 || r.Hits[0].Address == weakAddr {
 		t.Errorf("hits %+v", r.Hits)
-	}
-	if ex, _ := db2.Excluded(ctx); len(ex) != 1 {
-		t.Errorf("exclusions %v", ex)
 	}
 	// writing a page after the upgrade must not reach for the dropped table
 	if _, err := db2.sql.Exec(`UPDATE pages SET title = 'Changed' WHERE address = ?`, otherAddr); err != nil {

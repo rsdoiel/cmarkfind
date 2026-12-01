@@ -76,8 +76,6 @@ func verbSpecs() []verbSpec {
 		{Name: "indexer", Subverbs: []string{"build", "delete", "download", "reference", "replace", "refresh", "validate", "list"}, run: (*out).indexer},
 		{Name: "server", Subverbs: []string{"port", "set", "show"}, run: (*out).serverVerb},
 		{Name: "stats", run: (*out).stats},
-		{Name: "exclude", run: (*out).exclude},
-		{Name: "unexclude", run: (*out).unexclude},
 		{Name: "verbs", run: (*out).verbs},
 		{Name: "completion", run: (*out).completion},
 		{Name: "help", Summary: "show this page or one topic's page", static: []flagInfo{{"json", true}}},

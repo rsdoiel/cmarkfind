@@ -56,18 +56,6 @@ func TestAPageTooBigForTheIndexIsWarnedAboutAndTheCorpusStaysSearchable(t *testi
 	if !ok || len(ni) != 1 || ni[0] != "https://example.org/huge.md" {
 		t.Errorf("stats json not_indexed = %v", j["not_indexed"])
 	}
-	// Excluding the page rebuilds the index without it; nothing is missing now.
-	if r := do(t, "-db", db, "exclude", "https://example.org/huge.md"); r.code != 0 {
-		t.Fatalf("exclude: %+v", r)
-	}
-	r = do(t, "-db", db, "stats")
-	if strings.Contains(r.out, "not indexed") {
-		t.Errorf("stats after the page is gone: %q", r.out)
-	}
-	j = parseJSON(t, do(t, "-db", db, "stats", "-json").out)
-	if ni, ok := j["not_indexed"].([]any); !ok || len(ni) != 0 {
-		t.Errorf("not_indexed must be [] when nothing is missing, got %v", j["not_indexed"])
-	}
 }
 
 // A corpus with nothing missing says nothing about it.

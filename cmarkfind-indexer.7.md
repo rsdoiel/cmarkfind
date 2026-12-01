@@ -36,8 +36,8 @@ An index is a folder of compressed files, made from the pages of one set
 over HTTP). Each set has an index folder of its own and there is no index of
 the whole corpus. build writes the index of every set that needs one, or of
 SET: a set needs one when it has none, when the one there is not the one this
-corpus last built, or when what it is made from has changed (its pages after
-exclusions, its field mapping). A set that needs nothing is left alone, and
+corpus last built, or when what it is made from has changed (its pages, its field
+mapping). A set that needs nothing is left alone, and
 build says how many it built and how many it left. Building again replaces an
 index: the generation number grows by one and files the new manifest no longer
 names are removed once they are ten minutes old, so a search that began before
@@ -56,9 +56,7 @@ the manifest is kept (checked first), and every search fetches the files it
 reads, checking each one against the manifest, so it needs the site to be
 reachable and always reads the stored generation. Either way no page of the
 site is in the corpus: a hit shows the title and snippet the index holds, its
-tier is the set's source (mirror or reference), and pins, tags and exclusions
-apply to it by address as to any hit. An exclusion drops the hit at search
-time and leaves the published index as it is. The set is named as a fill of the
+tier is the set's source (mirror or reference). The set is named as a fill of the
 same site would name it, by the address of its outline
 (https://example.org/.well-known/toc.opml), or by the manifest's address when
 add is given one, so a site cannot be both filled and mirrored: add of a name
@@ -91,7 +89,7 @@ exact; a query for a phrase through one reads the pages it shows, and the pages
 above them that fail the check, and a limit keeps that small. The word is marked
 in a snippet from the page's text. build
 prints these words with their page and position counts, list prints the words, and a
-fill, forget or exclude that rebuilds warns on standard error when the set of
+fill or forget that rebuilds warns on standard error when the set of
 words has changed. A word of more than 128 bytes (a hash, a pasted blob) is not
 indexed at all. A build that still cannot fit a file names the word and exits
 73; the index already in place is left as it was and keeps answering searches.
@@ -109,7 +107,7 @@ corpus and is not searchable. stats lists such pages as "not indexed".
 
 The indexes are kept in the folder named by the CMARKFIND_INDEX variable, else
 a folder named index beside the corpus file (so -db moves both), one folder
-under it for each set. A fill, forget or exclude that changed pages builds the
+under it for each set. A fill or forget that changed pages builds the
 indexes of the sets it touched, and plain search reads them; a search that finds
 one missing, or built by something else, builds it first. forget removes the
 set's index with its pages. An older cmarkfind kept one index for the whole

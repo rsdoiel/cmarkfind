@@ -371,12 +371,12 @@ func source(src string) (remote bool, key string, err error) {
 func (o *out) report(r *corpus.FillReport, batched bool) {
 	if o.json {
 		b, _ := json.Marshal(map[string]any{"added": r.Added, "updated": r.Updated, "unchanged": r.Unchanged, "gone": r.Gone,
-			"missing": r.Missing, "failed": r.Failed, "forbidden": r.Forbidden, "skipped": r.Skipped, "excluded": r.Excluded, "listed": r.Listed, "remaining": r.Remaining, "complete": r.Complete})
+			"missing": r.Missing, "failed": r.Failed, "forbidden": r.Forbidden, "skipped": r.Skipped, "listed": r.Listed, "remaining": r.Remaining, "complete": r.Complete})
 		fmt.Fprintf(o.stdout, "%s\n", b)
 		return
 	}
-	fmt.Fprintf(o.stdout, "added %d, updated %d, unchanged %d, gone %d, missing %d, failed %d, forbidden %d, skipped %d, excluded %d\n",
-		r.Added, r.Updated, r.Unchanged, r.Gone, r.Missing, r.Failed, r.Forbidden, r.Skipped, r.Excluded)
+	fmt.Fprintf(o.stdout, "added %d, updated %d, unchanged %d, gone %d, missing %d, failed %d, forbidden %d, skipped %d\n",
+		r.Added, r.Updated, r.Unchanged, r.Gone, r.Missing, r.Failed, r.Forbidden, r.Skipped)
 	if batched {
 		fmt.Fprintf(o.stdout, "listed %d, remaining %d\n", r.Listed, r.Remaining)
 	}
@@ -497,11 +497,11 @@ func (o *out) stats(ctx context.Context, dbFile string, args []string) error {
 		for _, s := range st.Sites {
 			sites = append(sites, map[string]any{"site": s.Site, "tier": s.Tier, "pages": s.Pages, "gone": s.Gone, "listed": s.Listed, "pending": s.Pending})
 		}
-		b, _ := json.Marshal(map[string]any{"path": dbFile, "schema_version": st.SchemaVersion, "bytes": size, "pages": st.Pages, "gone": st.Gone, "excluded": st.Excluded, "pending": st.Pending, "sites": sites, "document_only": docOnly, "not_indexed": notIndexed})
+		b, _ := json.Marshal(map[string]any{"path": dbFile, "schema_version": st.SchemaVersion, "bytes": size, "pages": st.Pages, "gone": st.Gone, "pending": st.Pending, "sites": sites, "document_only": docOnly, "not_indexed": notIndexed})
 		fmt.Fprintf(o.stdout, "%s\n", b)
 		return nil
 	}
-	fmt.Fprintf(o.stdout, "path %s\nschema %d\nsize %d bytes\npages %d\ngone %d\nexcluded %d\npending %d\n", dbFile, st.SchemaVersion, size, st.Pages, st.Gone, st.Excluded, st.Pending)
+	fmt.Fprintf(o.stdout, "path %s\nschema %d\nsize %d bytes\npages %d\ngone %d\npending %d\n", dbFile, st.SchemaVersion, size, st.Pages, st.Gone, st.Pending)
 	if len(st.DocumentOnly) > 0 {
 		fmt.Fprintf(o.stdout, "document-only %d  %s\n", len(st.DocumentOnly), strings.Join(st.DocumentOnly, " "))
 	}
@@ -594,79 +594,3 @@ func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error
 	return nil
 }
 
-func (o *out) exclude(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("exclude", o)
-	list := fset.Bool("list", false, "")
-	if err := parse(fset, args, o, j); err != nil {
-		return err
-	}
-	if (*list && fset.NArg() != 0) || (!*list && fset.NArg() != 1) {
-		return fmt.Errorf("%w: exclude takes one PREFIX, or -list", ErrUsage)
-	}
-	db, err := openExisting(dbFile)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	if *list {
-		rules, err := db.Excluded(ctx)
-		if err != nil {
-			return err
-		}
-		if o.json {
-			out := make([]map[string]string, 0, len(rules))
-			for _, r := range rules {
-				out = append(out, map[string]string{"prefix": r.Prefix, "added_at": r.AddedAt})
-			}
-			b, _ := json.Marshal(map[string]any{"excluded": out})
-			fmt.Fprintf(o.stdout, "%s\n", b)
-			return nil
-		}
-		for _, r := range rules {
-			fmt.Fprintf(o.stdout, "%s  %s\n", r.Prefix, r.AddedAt)
-		}
-		return nil
-	}
-	n, err := db.Exclude(ctx, fset.Arg(0))
-	o.indexWarnings(db)
-	if err != nil {
-		return err
-	}
-	if o.json {
-		b, _ := json.Marshal(map[string]any{"prefix": fset.Arg(0), "removed": n})
-		fmt.Fprintf(o.stdout, "%s\n", b)
-	} else {
-		fmt.Fprintf(o.stdout, "excluded %s; removed %d stored %s\n", fset.Arg(0), n, plural(n, "page", "pages"))
-	}
-	return nil
-}
-
-func (o *out) unexclude(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("unexclude", o)
-	if err := parse(fset, args, o, j); err != nil {
-		return err
-	}
-	if fset.NArg() != 1 {
-		return fmt.Errorf("%w: unexclude takes one PREFIX", ErrUsage)
-	}
-	db, err := openExisting(dbFile)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	ok, err := db.Unexclude(ctx, fset.Arg(0))
-	if err != nil {
-		return err
-	}
-	if o.json {
-		b, _ := json.Marshal(map[string]any{"prefix": fset.Arg(0), "removed": ok})
-		fmt.Fprintf(o.stdout, "%s\n", b)
-	} else if ok {
-		fmt.Fprintf(o.stdout, "no longer excluded: %s\n", fset.Arg(0))
-	}
-	if !ok {
-		o.note("%s is not excluded", fset.Arg(0))
-		return ErrNoMatch
-	}
-	return nil
-}

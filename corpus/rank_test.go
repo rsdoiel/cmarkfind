@@ -73,9 +73,7 @@ func TestSearchStaysAndMatchesSearchWith(t *testing.T) {
 
 func TestAVersion3FileUpgradesInPlaceAndKeepsEverything(t *testing.T) {
 	db, path := open(t)
-	ctx := context.Background()
 	fill(t, db, rankSite(t))
-	db.Exclude(ctx, "https://example.org/zzz/")
 	db.Close()
 	raw, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -94,9 +92,6 @@ func TestAVersion3FileUpgradesInPlaceAndKeepsEverything(t *testing.T) {
 	defer db2.Close()
 	if len(search(t, db2, "otter").Hits) != 2 {
 		t.Error("pages lost")
-	}
-	if ex, _ := db2.Excluded(ctx); len(ex) != 1 {
-		t.Errorf("exclusions %v", ex)
 	}
 	var v string
 	db2.sql.QueryRow(`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&v)

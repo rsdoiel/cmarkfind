@@ -106,10 +106,6 @@ func (d *DB) fillRemoteWith(ctx context.Context, f *fetch.Fetcher, tocURL string
 	}
 	rep := &FillReport{Complete: l.Complete}
 	now := time.Now().UTC().Format(time.RFC3339)
-	excluded, err := d.excludedBy(ctx)
-	if err != nil {
-		return nil, err
-	}
 
 	type item struct {
 		p                             toc.Page
@@ -118,10 +114,6 @@ func (d *DB) fillRemoteWith(ctx context.Context, f *fetch.Fetcher, tocURL string
 	}
 	var items []*item
 	for _, p := range l.Pages {
-		if excluded(p.URL) {
-			rep.Excluded++
-			continue
-		}
 		it := &item{p: p}
 		var goneAt string
 		err := d.sql.QueryRowContext(ctx, `SELECT hash, gone_at, etag, last_modified, checked_at, meta FROM pages WHERE address = ?`, p.URL).

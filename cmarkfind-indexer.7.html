@@ -38,13 +38,13 @@ set (cmarkfind-set(7)), that a program can search without the corpus
 there is no index of the whole corpus. build writes the index of every
 set that needs one, or of SET: a set needs one when it has none, when
 the one there is not the one this corpus last built, or when what it is
-made from has changed (its pages after exclusions, its field mapping). A
-set that needs nothing is left alone, and build says how many it built
-and how many it left. Building again replaces an index: the generation
-number grows by one and files the new manifest no longer names are
-removed once they are ten minutes old, so a search that began before the
-rebuild can finish. The same pages always give the same files, so a
-set’s folder is a complete index that can be published as it is.</p>
+made from has changed (its pages, its field mapping). A set that needs
+nothing is left alone, and build says how many it built and how many it
+left. Building again replaces an index: the generation number grows by
+one and files the new manifest no longer names are removed once they are
+ten minutes old, so a search that began before the rebuild can finish.
+The same pages always give the same files, so a set’s folder is a
+complete index that can be published as it is.</p>
 <p>validate reads every file of an index and checks it against the
 digest in manifest.json. list says what an index holds: pages, chunks,
 generation and when it was built, and the words it holds without
@@ -58,10 +58,8 @@ searches offline. reference makes a reference: only the manifest is kept
 each one against the manifest, so it needs the site to be reachable and
 always reads the stored generation. Either way no page of the site is in
 the corpus: a hit shows the title and snippet the index holds, its tier
-is the set’s source (mirror or reference), and pins, tags and exclusions
-apply to it by address as to any hit. An exclusion drops the hit at
-search time and leaves the published index as it is. The set is named as
-a fill of the same site would name it, by the address of its outline
+is the set’s source (mirror or reference). The set is named as a fill of
+the same site would name it, by the address of its outline
 (https://example.org/.well-known/toc.opml), or by the manifest’s address
 when add is given one, so a site cannot be both filled and mirrored: add
 of a name that is already a set exits 73, and fill of a mirror or
@@ -93,9 +91,9 @@ text of each hit, so the answer is exact; a query for a phrase through
 one reads the pages it shows, and the pages above them that fail the
 check, and a limit keeps that small. The word is marked in a snippet
 from the page’s text. build prints these words with their page and
-position counts, list prints the words, and a fill, forget or exclude
-that rebuilds warns on standard error when the set of words has changed.
-A word of more than 128 bytes (a hash, a pasted blob) is not indexed at
+position counts, list prints the words, and a fill or forget that
+rebuilds warns on standard error when the set of words has changed. A
+word of more than 128 bytes (a hash, a pasted blob) is not indexed at
 all. A build that still cannot fit a file names the word and exits 73;
 the index already in place is left as it was and keeps answering
 searches.</p>
@@ -112,12 +110,12 @@ on; the page stays in the corpus and is not searchable. stats lists such
 pages as “not indexed”.</p>
 <p>The indexes are kept in the folder named by the CMARKFIND_INDEX
 variable, else a folder named index beside the corpus file (so -db moves
-both), one folder under it for each set. A fill, forget or exclude that
-changed pages builds the indexes of the sets it touched, and plain
-search reads them; a search that finds one missing, or built by
-something else, builds it first. forget removes the set’s index with its
-pages. An older cmarkfind kept one index for the whole corpus at the top
-of that folder; the first build removes it.</p>
+both), one folder under it for each set. A fill or forget that changed
+pages builds the indexes of the sets it touched, and plain search reads
+them; a search that finds one missing, or built by something else,
+builds it first. forget removes the set’s index with its pages. An older
+cmarkfind kept one index for the whole corpus at the top of that folder;
+the first build removes it.</p>
 <p>The folder is the corpus’s own: the first corpus to build into it
 writes a small file, .cmarkfind-owner, naming itself, and a second
 corpus pointed at the same folder is refused (exit 78) instead of

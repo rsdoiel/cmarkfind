@@ -220,17 +220,16 @@ func TestIndexRebuildRaisesGenerationAndPrunes(t *testing.T) {
 	}
 }
 
-func TestIndexBuildAppliesExclusionsAndGone(t *testing.T) {
+func TestIndexBuildAppliesGone(t *testing.T) {
 	db := filled(t)
 	raw, _ := openRaw(db)
-	// excluded by a rule written behind exclude's back, and one page gone
-	raw.Exec(`INSERT INTO excluded(prefix, added_at) VALUES ('https://example.org/b', 'x')`)
+	// one page gone
 	raw.Exec(`UPDATE pages SET gone_at = 'x' WHERE address LIKE '%c.md'`)
 	raw.Close()
 	if r := rebuild(t, db); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	for _, w := range []string{"badgers", "crane"} {
+	for _, w := range []string{"crane"} {
 		if r := do(t, "-db", db, "search", w); r.code != 1 {
 			t.Errorf("%s still indexed: %+v", w, r)
 		}

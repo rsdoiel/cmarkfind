@@ -42,9 +42,24 @@ downloaded and referenced; JSON keeps <code>local</code>,
 <code>mirror</code> and <code>reference</code>. <code>delete</code> says
 <code>deleted N pages</code>.</li>
 <li><code>indexer discover SITE</code> is the top-level
-<code>discover SITE</code>, with its own help topic; it still reads
-<code>/.well-known/cmarkfind.json</code> and
-<code>/cmarkfind/manifest.json</code> only, and changes nothing.</li>
+<code>discover SITE</code>, with its own help topic.</li>
+<li><strong><code>discover SITE</code> says what a site offers</strong>,
+one fact to a line: the <code>/.well-known/</code> files it looked for
+(<code>toc.opml</code>, <code>cmarkfind.json</code>,
+<code>bonbon.json</code>), the published index, sitemaps (from
+<code>robots.txt</code>, else <code>/sitemap.xml</code>; a sitemap index
+is read up to 10 sitemaps), an OpenSearch description (Link header, home
+page link, else <code>/opensearch.xml</code>), feeds (home page links,
+else the usual paths) and a document-count guess with its source
+(<code>toc.opml</code>, else the sitemaps, else the feeds as a lower
+bound). It exits 1 only when the site offers nothing to build from, so a
+site with an outline and no index is now exit 0 with
+<code>index none</code>. <code>-json</code> keeps the index keys and
+adds <code>well_known</code>, <code>sitemaps</code>,
+<code>opensearch</code>, <code>feeds</code> and <code>documents</code>.
+A manifest address reports the index alone, as before. Only the site’s
+own origin is asked. <code>remote.Inspect</code> is the library
+call.</li>
 <li><strong>Pins and user tags are removed:</strong> the verbs
 <code>pin</code>, <code>unpin</code>, <code>tag</code>,
 <code>untag</code>, <code>search -pinned</code> and

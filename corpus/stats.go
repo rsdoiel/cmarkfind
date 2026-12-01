@@ -32,7 +32,6 @@ type SiteStat struct {
  *   Pages (int)         — pages that are searchable
  *   Gone (int)          — pages marked gone
  *   SchemaVersion (int) — the schema the file carries
- *   Excluded (int)      — exclusion rules
  *   Pending (int)       — pages the sites list that are not fetched yet
  *   Sites ([]SiteStat)  — counts by site and tier, ordered by site then tier
  *   DocumentOnly ([]string) — very common words the index holds without positions
@@ -46,7 +45,6 @@ type SiteStat struct {
 type Stats struct {
 	Pages, Gone   int
 	SchemaVersion int
-	Excluded      int
 	Pending       int
 	Sites         []SiteStat
 	DocumentOnly  []string // words the index holds without positions
@@ -101,9 +99,6 @@ func (d *DB) Stats(ctx context.Context) (*Stats, error) {
 		st.NotIndexed = append(st.NotIndexed, a)
 	}
 	sort.Strings(st.NotIndexed)
-	if err := d.sql.QueryRowContext(ctx, `SELECT count(*) FROM excluded`).Scan(&st.Excluded); err != nil {
-		return nil, classify(err)
-	}
 	rows, err := d.sql.QueryContext(ctx, `
 SELECT site, tier, coalesce(sum(gone_at = ''), 0), coalesce(sum(gone_at <> ''), 0)
 FROM pages GROUP BY site, tier ORDER BY site, tier`)

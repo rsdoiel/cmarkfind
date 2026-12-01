@@ -25,8 +25,7 @@ http:// or https:// address, either the site's address or its toc.opml.
 
 Pages already stored are asked for again only if they changed: the web fill
 sends If-None-Match and takes a 304 as unchanged. A page the table of contents
-no longer lists is marked gone and is not searched. A page that is excluded (see
-cmarkfind-exclude(7)) is neither stored nor requested.
+no longer lists is marked gone and is not searched.
 
 A folder of Markdown files that is not a web site and has no outline (your notes,
 a project's documents) is read with -name: every .md and .markdown file under
@@ -101,4 +100,4 @@ its counts, and exits with the class of the first failure.
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-exclude(7), cmarkfind-forget(7), cmarkfind-corpus(7)
+cmarkfind(1), cmarkfind-forget(7), cmarkfind-corpus(7)

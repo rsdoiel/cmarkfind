@@ -27,8 +27,7 @@ import (
  *   Failed (int)   — pages that could not be read, fetched or parsed (skipped; a stored copy stays)
  *   Forbidden (int) — pages robots.txt keeps out (FillRemote)
  *   Skipped (int)  — pages that answered but are not Markdown (FillRemote)
- *   Excluded (int) — pages an exclusion rule keeps out (not requested, not stored)
- *   Listed (int)   — pages the outline lists, not counting excluded ones
+ *   Listed (int)   — pages the outline lists
  *   Remaining (int) — listed pages never asked about (FillRemoteWith with a batch)
  *   Placeholder (int) — pages stored under the placeholder host a relative
  *                     outline link resolves to (FillLocal without a SiteURL)
@@ -39,7 +38,7 @@ import (
  *   fmt.Printf("%d added, %d updated\n", r.Added, r.Updated)
  */
 type FillReport struct {
-	Added, Updated, Unchanged, Gone, Missing, Failed, Forbidden, Skipped, Excluded, Listed, Remaining, Placeholder int
+	Added, Updated, Unchanged, Gone, Missing, Failed, Forbidden, Skipped, Listed, Remaining, Placeholder int
 	Complete                                                                                                       bool
 }
 
@@ -71,8 +70,7 @@ func (d *DB) FillLocal(ctx context.Context, root string, lim toc.Limits) (*FillR
  * SiteURL, every page the outline lists is stored under that address (scheme,
  * host and path prefix) whatever address the outline gave it, which is how a
  * folder whose outline lists relative links or the wrong host is stored under
- * the address it is published at. Exclusion rules are tried against the stored
- * address.
+ * the address it is published at.
  *
  * Parameters:
  *   ctx (context.Context) — cancels the fill
@@ -171,17 +169,9 @@ func (d *DB) storeLocal(ctx context.Context, abs string, l *toc.Listing, base *u
 	now := time.Now().UTC().Format(time.RFC3339)
 	present := map[string]bool{}
 	var firstErr error
-	excluded, err := d.excludedBy(ctx)
-	if err != nil {
-		return nil, err
-	}
 	for _, p := range l.Pages {
 		if base != nil {
 			p.URL = rebase(p.URL, base)
-		}
-		if excluded(p.URL) {
-			rep.Excluded++
-			continue
 		}
 		if u, err := url.Parse(p.URL); base == nil && err == nil && u.Host == placeholderHost {
 			rep.Placeholder++

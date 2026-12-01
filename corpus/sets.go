@@ -391,8 +391,8 @@ type SetBuild struct {
 
 type setPage struct{ address, title, description, body, hash, meta string }
 
-// setPages are a set's live pages that are not excluded, in address order.
-func (d *DB) setPages(ctx context.Context, site string, skip func(string) bool) ([]setPage, error) {
+// setPages are a set's live pages, in address order.
+func (d *DB) setPages(ctx context.Context, site string) ([]setPage, error) {
 	rows, err := d.sql.QueryContext(ctx, `SELECT address, title, description, body, hash, meta FROM pages WHERE site = ? AND gone_at = '' ORDER BY address`, site)
 	if err != nil {
 		return nil, classify(err)
@@ -404,9 +404,7 @@ func (d *DB) setPages(ctx context.Context, site string, skip func(string) bool) 
 		if err := rows.Scan(&p.address, &p.title, &p.description, &p.body, &p.hash, &p.meta); err != nil {
 			return nil, classify(err)
 		}
-		if !skip(p.address) {
-			out = append(out, p)
-		}
+		out = append(out, p)
 	}
 	return out, classify(rows.Err())
 }
@@ -430,7 +428,7 @@ func inputDigest(fieldsVersion int, fields string, pages []setPage) string {
 /** BuildSets builds the index of a set, or of every set when site is empty, but
  * only the ones that need it: a set is built when its folder holds no index, the
  * index is not the one the corpus last built, or its inputs (the analyzer, the
- * field mapping, the pages it holds after exclusions) differ from the last
+ * field mapping, the pages it holds) differ from the last
  * build's. The generation goes up by one from the index already there, and the
  * files the old manifest named are pruned.
  *
@@ -493,11 +491,7 @@ func (d *DB) buildSet(ctx context.Context, site string, chunk int, force bool) (
 	if source != "local" {
 		return nil, false, fmt.Errorf("%w: %s", ErrRemoteSet, site) // its index is the publisher's, not built here
 	}
-	skip, err := d.excludedBy(ctx)
-	if err != nil {
-		return nil, false, err
-	}
-	pages, err := d.setPages(ctx, site, skip)
+	pages, err := d.setPages(ctx, site)
 	if err != nil {
 		return nil, false, err
 	}

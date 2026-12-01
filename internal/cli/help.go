@@ -103,19 +103,8 @@ stats [OPTIONS]
 indexer delete [OPTIONS] INDEX-SET
 indexer delete -all
 : Delete the pages stored from one site (named as for fill), or every page.
-  Exclusions are kept. -dry-run says how many pages would go and deletes
+  -dry-run says how many pages would go and deletes
   nothing. Exit 1 when SITE stored nothing.
-
-exclude [OPTIONS] PREFIX
-exclude -list
-: Keep every page whose address starts with PREFIX out of the corpus: stored
-  pages under it are deleted and later fills skip (and do not request) them.
-  PREFIX is an http:// or https:// address, matched as plain text; end a folder
-  with a slash. -list shows the rules.
-
-unexclude PREFIX
-: Remove an exclusion. Pages come back with the next fill. Exit 1 if there was
-  no such rule.
 
 verbs [-json]
 : List the verbs with a line each; with -json also their options. See
@@ -149,7 +138,7 @@ help [TOPIC]
 : Success.
 
 1
-: search or search-set found nothing, or every set is ignored; forget's SITE or unexclude's PREFIX had nothing to
+: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET had nothing to
   act on; robots.txt forbids the table of contents; completion -uninstall found
   nothing, or -check found a problem.
 
@@ -196,13 +185,12 @@ help [TOPIC]
     {app_name} search oberon compiler
     {app_name} search -json '"shallow water"' | jq .
     {app_name} stats
-    {app_name} exclude https://example.org/drafts/
     {app_name} indexer delete ~/Sites/example.org
 
 # SEE ALSO
 
 cmarkfind-indexer-build(7), cmarkfind-indexer-delete(7), cmarkfind-list(7), cmarkfind-discover(7), cmarkfind-search(7), cmarkfind-search-set(7), cmarkfind-set(7), cmarkfind-indexer(7), cmarkfind-server(7), cmarkfind-stats(7),
-cmarkfind-exclude(7), cmarkfind-unexclude(7), cmarkfind-verbs(7),
+cmarkfind-verbs(7),
 cmarkfind-completion(7), cmarkfind-query(7),
 cmarkfind-corpus(7), cmarkfind-exit-status(7)
 

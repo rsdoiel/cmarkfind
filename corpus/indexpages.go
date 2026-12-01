@@ -18,8 +18,7 @@ type IndexPage struct {
 }
 
 /** IndexPages returns the pages an index is built from: every page not marked
- * gone and not under an excluded prefix (the exclusions are applied here, so an
- * excluded page never reaches an index even when its row is still stored).
+ * gone.
  * Pages come in address order.
  *
  * Parameters:
@@ -33,10 +32,6 @@ type IndexPage struct {
  *   pages, err := db.IndexPages(ctx)
  */
 func (d *DB) IndexPages(ctx context.Context) ([]IndexPage, error) {
-	skip, err := d.excludedBy(ctx)
-	if err != nil {
-		return nil, err
-	}
 	rows, err := d.sql.QueryContext(ctx, `SELECT address, title, description, body FROM pages WHERE gone_at = '' ORDER BY address`)
 	if err != nil {
 		return nil, classify(err)
@@ -48,9 +43,7 @@ func (d *DB) IndexPages(ctx context.Context) ([]IndexPage, error) {
 		if err := rows.Scan(&p.Address, &p.Title, &p.Description, &p.Body); err != nil {
 			return nil, classify(err)
 		}
-		if !skip(p.Address) {
-			out = append(out, p)
-		}
+		out = append(out, p)
 	}
 	return out, classify(rows.Err())
 }

@@ -283,24 +283,6 @@ func TestAnExtraSetThatCannotBeReadIsLeftOutWithAWarningAndTheRestIsSearched(t *
 	}
 }
 
-func TestCurationAppliesToAnExtraSetsHits(t *testing.T) {
-	ctx := context.Background()
-	_, ix := builtIndex(t, 1)
-	db := filledDB(t)
-	if _, err := db.Exclude(ctx, "https://pub.example/river"); err != nil {
-		t.Fatal(err)
-	}
-	r, err := db.SearchWith(ctx, "river", SearchOptions{Limit: 20, Extra: []ExtraSet{{Name: extraName, Index: ix}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, h := range r.Hits {
-		if strings.Contains(h.Address, "pub.example/river") {
-			t.Errorf("an excluded address came back: %s", h.Address)
-		}
-	}
-}
-
 func TestSetNamingAStoredSetSearchesOnlyThatSetNotTheExtras(t *testing.T) {
 	ctx := context.Background()
 	_, ix := builtIndex(t, 1)

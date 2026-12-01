@@ -24,7 +24,7 @@ positions (see cmarkfind-indexer(7)); JSON has them as "document_only". A page
 whose text is too big for one index file (about two million Chinese or Japanese
 characters) is stored but left out of the index: a "not indexed" line names it
 (JSON: "not_indexed", a list, empty when nothing is missing) until the page is
-excluded, forgotten or replaced by a smaller one.
+forgotten or replaced by a smaller one.
 
 # OPTIONS
 

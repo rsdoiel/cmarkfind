@@ -27,7 +27,7 @@ Lucene-style query language. Nothing is sent anywhere by a search.
 
 # VERBS
 
-fill [OPTIONS] SOURCE
+indexer build [OPTIONS] SOURCE
 : Read the pages a site's table of contents lists and store them. SOURCE is a
   folder (a site on disk, nothing fetched) or an http:// or https:// address
   (the site's address, or its toc.opml). Pages already stored are asked for
@@ -50,37 +50,34 @@ search [OPTIONS] QUERY...
 : Search every index set that is not ignored and merge the answers. QUERY is words, "phrases", AND, OR, NOT and word*; text
   that is not valid query syntax is searched as plain words. Prints each hit's
   title, address and tier, and the matching text; the count and how many pages
-  were searched go to standard error. Options: -limit N (default 10), -tag TAG
-  (repeatable; a page must carry every tag), -pinned (only pinned pages), -json.
-  With -tag or -pinned the query may be left out: the pages that qualify are
-  listed by title. Pinned matches are listed first.
+  were searched go to standard error. Options: -limit N (default 10), -json.
   Use -- before a query that starts with a dash.
 
 search-set [OPTIONS] SET QUERY...
 : Search one index set, ignored or not; options as search. See
   cmarkfind-search-set(7).
 
-set list | show SET | ignore SET | unignore SET | fields [-reset] SET [FIELD=ROLE...]
+list [INDEX-SET]
+: Name the index sets, or say what one holds. See cmarkfind-list(7).
+
+set ignore SET | unignore SET | fields [-reset] SET [FIELD=ROLE...]
 : An index set is one instance of a site (an outline on the web, or a folder),
-  made by fill and removed by forget, with an index of its own. list names the
-  sets, show says what one holds, ignore leaves one out of search (search-set
-  still reaches it), fields shows or sets how it reads front matter. See
-  cmarkfind-set(7).
+  made by indexer build and removed by indexer delete, with an index of its
+  own. ignore leaves one out of search (search-set still reaches it), fields
+  shows or sets how it reads front matter. See cmarkfind-set(7).
 
-pin ADDRESS... | pin -list, unpin ADDRESS...
-: Pin pages so they are listed first among the matches of a search, or take the
-  pin off. See cmarkfind-pin(7).
+indexer build SOURCE | delete INDEX-SET | download SITE | reference SITE | replace INDEX-SET
+indexer refresh [SET] | validate [SET] | list [SET]
+: Make, remove and keep index sets: build reads a site or folder, delete removes
+  an index set, download keeps a copy of the index a site publishes, reference
+  keeps only its manifest, replace makes one again from what it recorded, and
+  refresh reads a manifest again. The indexes are kept in CMARKFIND_INDEX, else
+  an index folder beside the corpus. See cmarkfind-indexer(7).
 
-tag ADDRESS TAG... | tag -list [ADDRESS], untag ADDRESS TAG...
-: Give a page your own tags, or take them off. See cmarkfind-tag(7).
-
-indexer build [SET] | indexer validate [SET] | indexer [list] [SET]
-indexer discover SITE | indexer add [-reference] SITE | indexer refresh [SET]
-: Write the search index of each set that needs one (or of SET), check one, or
-  say what one holds. The indexes are kept in CMARKFIND_INDEX, else an index
-  folder beside the corpus. discover finds the index a site publishes, add keeps
-  a copy of it (or, with -reference, only its manifest) as a set, and refresh
-  reads its manifest again. See cmarkfind-indexer(7).
+discover SITE
+: Say what a site offers (its /.well-known/ files, published index, sitemaps,
+  OpenSearch description and feeds) and how many documents it has; nothing is
+  changed. See cmarkfind-discover(7).
 
 server | server port N | server set NAME VALUE | server show
 : Run a search service for this machine only (127.0.0.1): Markdown, HTML and
@@ -94,22 +91,11 @@ stats [OPTIONS]
 : Say what the corpus holds: pages, pages gone, counts by site and tier, the
   file's size and schema version. Option: -json.
 
-forget [OPTIONS] SITE
-forget -all
+indexer delete [OPTIONS] INDEX-SET
+indexer delete -all
 : Delete the pages stored from one site (named as for fill), or every page.
-  Exclusions are kept. -dry-run says how many pages would go and deletes
+  -dry-run says how many pages would go and deletes
   nothing. Exit 1 when SITE stored nothing.
-
-exclude [OPTIONS] PREFIX
-exclude -list
-: Keep every page whose address starts with PREFIX out of the corpus: stored
-  pages under it are deleted and later fills skip (and do not request) them.
-  PREFIX is an http:// or https:// address, matched as plain text; end a folder
-  with a slash. -list shows the rules.
-
-unexclude PREFIX
-: Remove an exclusion. Pages come back with the next fill. Exit 1 if there was
-  no such rule.
 
 verbs [-json]
 : List the verbs with a line each; with -json also their options. See
@@ -143,7 +129,7 @@ help [TOPIC]
 : Success.
 
 1
-: search or search-set found nothing, or every set is ignored; forget's SITE or unexclude's PREFIX had nothing to
+: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET had nothing to
   act on; robots.txt forbids the table of contents; completion -uninstall found
   nothing, or -check found a problem.
 
@@ -185,19 +171,17 @@ help [TOPIC]
 
 # EXAMPLES
 
-    cmarkfind fill ~/Sites/example.org
-    cmarkfind fill https://rsdoiel.github.io
+    cmarkfind indexer build ~/Sites/example.org
+    cmarkfind indexer build https://rsdoiel.github.io
     cmarkfind search oberon compiler
     cmarkfind search -json '"shallow water"' | jq .
     cmarkfind stats
-    cmarkfind exclude https://example.org/drafts/
-    cmarkfind forget ~/Sites/example.org
+    cmarkfind indexer delete ~/Sites/example.org
 
 # SEE ALSO
 
-cmarkfind-fill(7), cmarkfind-search(7), cmarkfind-search-set(7), cmarkfind-set(7), cmarkfind-indexer(7), cmarkfind-server(7), cmarkfind-stats(7), cmarkfind-forget(7),
-cmarkfind-exclude(7), cmarkfind-unexclude(7), cmarkfind-pin(7),
-cmarkfind-unpin(7), cmarkfind-tag(7), cmarkfind-untag(7), cmarkfind-verbs(7),
+cmarkfind-indexer-build(7), cmarkfind-indexer-delete(7), cmarkfind-list(7), cmarkfind-discover(7), cmarkfind-search(7), cmarkfind-search-set(7), cmarkfind-set(7), cmarkfind-indexer(7), cmarkfind-server(7), cmarkfind-stats(7),
+cmarkfind-verbs(7),
 cmarkfind-completion(7), cmarkfind-query(7),
 cmarkfind-corpus(7), cmarkfind-exit-status(7)
 

@@ -17,7 +17,7 @@ func specNames() []string {
 }
 
 func TestTheRegistryNamesEveryVerb(t *testing.T) {
-	want := "completion discover exclude help indexer list search search-set server set stats unexclude verbs"
+	want := "completion discover help indexer list search search-set server set stats verbs"
 	got := specNames()
 	sort.Strings(got)
 	if strings.Join(got, " ") != want {
@@ -51,7 +51,7 @@ func TestEveryRegisteredVerbIsDispatched(t *testing.T) {
 		}
 	}
 	r = do(t)
-	if r.code != 2 || !strings.Contains(r.errOut, "no verb") || !strings.Contains(r.errOut, "unexclude") {
+	if r.code != 2 || !strings.Contains(r.errOut, "no verb") {
 		t.Errorf("no verb: %+v", r)
 	}
 }

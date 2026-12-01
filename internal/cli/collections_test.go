@@ -254,21 +254,11 @@ func TestAnOutlineInTheFolderIsIgnoredWithNameAndReadWithout(t *testing.T) {
 	}
 }
 
-func TestACollectionIsExcludedByItsPrefixAndLimitedByMaxPages(t *testing.T) {
+func TestACollectionIsLimitedByMaxPages(t *testing.T) {
 	db, root := collDB(t)
 	do(t, "-db", db, "indexer", "build", "-name", "w", root)
-	if r := do(t, "-db", db, "exclude", "collection://w/essays/"); r.code != 0 {
-		t.Fatalf("exclude: %+v", r)
-	}
-	r := do(t, "-db", db, "indexer", "build", "-name", "w", root)
-	if r.code != 0 || !strings.Contains(r.out, "unchanged 2") || !strings.Contains(r.out, "excluded 3") {
-		t.Errorf("fill with an exclusion: %+v", r)
-	}
-	if r := do(t, "-db", db, "search", "quokkas"); r.code != 1 {
-		t.Errorf("excluded: %+v", r)
-	}
 	db2 := dbPath(t)
-	r = do(t, "-db", db2, "indexer", "build", "-name", "w", "-max-pages", "2", root)
+	r := do(t, "-db", db2, "indexer", "build", "-name", "w", "-max-pages", "2", root)
 	if r.code != 0 || !strings.Contains(r.out, "added 2") {
 		t.Errorf("-max-pages: %+v", r)
 	}

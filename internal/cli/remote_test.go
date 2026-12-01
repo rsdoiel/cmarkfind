@@ -455,42 +455,6 @@ func TestSetIgnoreLeavesAMirrorOutOfSearchAndSearchSetStillReachesIt(t *testing.
 
 // ---- curation by address --------------------------------------------------
 
-func TestExclusionsApplyToMirrorHitsByAddress(t *testing.T) {
-	s := publish(t, buildPublished(t, 1))
-	db := newDB(t)
-	do(t, "-db", db, "indexer", "download", s.root())
-	first := func(args ...string) []map[string]any {
-		r := do(t, append([]string{"-db", db, "search", "-json"}, args...)...)
-		if r.code != 0 {
-			t.Fatalf("search %v: %+v", args, r)
-		}
-		return hitsOf(t, r.out)
-	}
-	plain := first("tomatoes")
-	if len(plain) != 2 {
-		t.Fatalf("%d hits", len(plain))
-	}
-	last := plain[1]["address"].(string)
-	// an exclusion drops the hit at search time and leaves the index as published
-	dir := setIndexDir(t, db, s.setName())
-	before, _ := os.ReadFile(filepath.Join(dir, "manifest.json"))
-	if r := do(t, "-db", db, "exclude", last); r.code != 0 {
-		t.Fatalf("exclude: %+v", r)
-	}
-	if got := first("tomatoes"); len(got) != 1 || got[0]["address"] == last {
-		t.Errorf("an excluded page is still a hit: %v", got)
-	}
-	if after, _ := os.ReadFile(filepath.Join(dir, "manifest.json")); string(after) != string(before) {
-		t.Error("an exclusion changed the mirrored index")
-	}
-	if r := do(t, "-db", db, "unexclude", last); r.code != 0 {
-		t.Fatalf("unexclude: %+v", r)
-	}
-	if got := first("tomatoes"); len(got) != 2 {
-		t.Errorf("after unexclude: %v", got)
-	}
-}
-
 // ---- refresh --------------------------------------------------------------
 
 func TestRefreshHigherReplacesEqualChangesNothingAndLowerIsARollback(t *testing.T) {

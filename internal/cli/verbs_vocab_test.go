@@ -12,7 +12,7 @@ import (
 // spelling is not an alias: it is an unknown verb or subverb (exit 2).
 
 func TestTheVerbsAreThoseOfDR0021(t *testing.T) {
-	want := "search search-set set list discover indexer server stats exclude unexclude verbs completion help"
+	want := "search search-set set list discover indexer server stats verbs completion help"
 	if got := strings.Join(verbNames(), " "); got != want {
 		t.Errorf("verbs\n got %s\nwant %s", got, want)
 	}

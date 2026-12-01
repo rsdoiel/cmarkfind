@@ -1,21 +1,18 @@
 package corpus
 
 import (
-	"context"
 	"database/sql"
 	"strconv"
 	"testing"
 )
 
 // A schema 5 file has no sets table (and no meta column). Opening it brings it to schema 7 in place:
-// every page, pin, tag, exclusion and site row is kept, and the sets table is
+// every page, pin, tag and site row is kept, and the sets table is
 // there for the next fill to use.
 func TestAVersion5FileUpgradesInPlaceToSchema6KeepingEveryRow(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db, path := open(t)
-	ctx := context.Background()
 	fill(t, db, site(t, threePages))
-	db.Exclude(ctx, "https://example.org/zzz/")
 	db.Close()
 
 	raw, err := sql.Open("sqlite", path)
@@ -48,11 +45,6 @@ func TestAVersion5FileUpgradesInPlaceToSchema6KeepingEveryRow(t *testing.T) {
 	}
 	if n := search(t, db2, "badgers"); len(n.Hits) != 1 {
 		t.Errorf("hits %v", addresses(n))
-	}
-	var ex int
-	db2.sql.QueryRow(`SELECT count(*) FROM excluded`).Scan(&ex)
-	if ex != 1 {
-		t.Errorf("exclusions %d", ex)
 	}
 }
 

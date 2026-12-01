@@ -22,7 +22,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 : Success.
 
 1
-: The answer is no: search or search-set found nothing, or every set is ignored; forget's SITE or unexclude's PREFIX
+: The answer is no: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET
   had nothing to act on; robots.txt forbids the table of contents; completion
   -uninstall found nothing, or -check found a problem; discover found
   no published index; fill of a site whose set is a mirror or reference.

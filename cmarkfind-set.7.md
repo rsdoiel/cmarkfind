@@ -79,8 +79,6 @@ read again on the next fill. A date that cannot be read (not YYYY, YYYY-MM,
 YYYY-MM-DD, or a day with a time) is warned about, once for the page and field,
 and the page is left without it. show lists a set's facets.
 
-Pins, tags and exclusions belong to the corpus and apply in every set.
-
 # OPTIONS
 
 -reset

@@ -1,7 +1,6 @@
 package corpus
 
 import (
-	"context"
 	"database/sql"
 	"strconv"
 	"testing"
@@ -13,9 +12,7 @@ import (
 func TestSchema8DropsThePinsAndTagsTablesAndKeepsEverythingElse(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db, path := open(t)
-	ctx := context.Background()
 	fill(t, db, site(t, threePages))
-	db.Exclude(ctx, "https://example.org/zzz/")
 	db.Close()
 
 	raw, err := sql.Open("sqlite", path)
@@ -49,7 +46,7 @@ UPDATE meta SET value = '7' WHERE key = 'schema_version'`); err != nil {
 			t.Errorf("the %s table is still there", gone)
 		}
 	}
-	for _, kept := range []string{"pages", "excluded", "sets", "collections", "sites"} {
+	for _, kept := range []string{"pages", "sets", "collections", "sites"} {
 		if !tb[kept] {
 			t.Errorf("the %s table was lost", kept)
 		}

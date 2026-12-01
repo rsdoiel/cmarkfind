@@ -138,11 +138,11 @@ func bashReplies(t *testing.T, scriptText, typed string) []string {
 }
 
 var completionCases = []struct{ typed, want string }{
-	{"", "completion discover exclude help indexer list search search-set server set stats unexclude verbs"},
+	{"", "completion discover help indexer list search search-set server set stats verbs"},
 	{"in", "indexer"},
 	{"-", "-db -help -license -version"},
 	{"-db x.db se", "search search-set server set"},
-	{"-db x.db ", "completion discover exclude help indexer list search search-set server set stats unexclude verbs"},
+	{"-db x.db ", "completion discover help indexer list search search-set server set stats verbs"},
 	{"indexer build -s", "-site-url"},
 	{"indexer build -b", "-batch"},
 	{"indexer build -pause 5s -u", "-until-done -user-agent"},
@@ -158,7 +158,7 @@ var completionCases = []struct{ typed, want string }{
 	{"completion ", "bash powershell"},
 	{"completion bash -", "-check -install -json -uninstall"},
 	{"help v", "verbs"},
-	{"help ", "completion corpus discover exclude exit-status index indexer indexer-build indexer-delete list query search search-set server set stats unexclude verbs"},
+	{"help ", "completion corpus discover exit-status index indexer indexer-build indexer-delete list query search search-set server set stats verbs"},
 	{"help indexer-build ", ""},
 	{"stats -j", "-json"},
 }
