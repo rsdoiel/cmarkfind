@@ -21,7 +21,7 @@
 <section id="main-content">
 <h1 id="name">NAME</h1>
 <p>cmarkfind-indexer — build, delete, download, reference, replace,
-refresh and check index sets</p>
+refresh, check and set up index sets</p>
 <h1 id="synopsis">SYNOPSIS</h1>
 <p>cmarkfind indexer build <a href="#options">OPTIONS</a> SOURCE</p>
 <p>cmarkfind indexer delete <a href="#options">OPTIONS</a> INDEX-SET</p>
@@ -30,10 +30,12 @@ refresh and check index sets</p>
 <p>cmarkfind indexer replace INDEX-SET</p>
 <p>cmarkfind indexer refresh [SET]</p>
 <p>cmarkfind indexer validate [SET]</p>
-<p>cmarkfind indexer [list] [SET]</p>
+<p>cmarkfind indexer ignore SET</p>
+<p>cmarkfind indexer unignore SET</p>
+<p>cmarkfind indexer fields [-reset] SET [FIELD=ROLE[,ROLE]…]…</p>
 <h1 id="description">DESCRIPTION</h1>
 <p>An index is a folder of compressed files, made from the pages of one
-set (cmarkfind-set(7)), that a program can search without the corpus
+set (cmarkfind-list(7)), that a program can search without the corpus
 (and, later, over HTTP). Each set has an index folder of its own and
 there is no index of the whole corpus. build writes the index of every
 set that needs one, or of SET: a set needs one when it has none, when
@@ -64,8 +66,8 @@ the same site would name it, by the address of its outline
 when add is given one, so a site cannot be both filled and mirrored: add
 of a name that is already a set exits 73, and fill of a mirror or
 reference exits 1. forget removes a mirror or reference with its folder,
-set ignore leaves it out of search, and set fields is refused (its field
-mapping is the publisher’s).</p>
+indexer ignore leaves it out of search, and indexer fields is refused
+(its field mapping is the publisher’s).</p>
 <p>refresh reads the manifest of a mirror or reference again (of every
 one, without SET) and acts by its generation. A higher generation
 replaces what is held: a mirror fetches every file again, checks them
@@ -121,6 +123,49 @@ writes a small file, .cmarkfind-owner, naming itself, and a second
 corpus pointed at the same folder is refused (exit 78) instead of
 rebuilding over the first on every search. A folder with no owner file
 goes to the first corpus that builds in it.</p>
+<h1 id="settings-of-a-set">SETTINGS OF A SET</h1>
+<p>SET is the site as list shows it, or its address with or without the
+scheme, the trailing slash and /.well-known/toc.opml, so
+rsdoiel.github.io names http://rsdoiel.github.io/.well-known/toc.opml; a
+folder is named by its path. A name that fits more than one set (the
+http and https of one host) is refused and the candidates are
+listed.</p>
+<p>ignore leaves a set out of search, so a near copy of a site you are
+not interested in does not fill a lookup with duplicates; search-set
+still reaches it. unignore puts it back. Nothing is ignored until you
+say so. A set’s pages and ignored state are shown by list.</p>
+<p>fields shows how a set reads the front matter of its pages (the YAML
+header of a Markdown file): one line for each field with its roles and,
+for a facet, its label. title, description (with abstract as its alias)
+and body are built in. FIELD=ROLE,ROLE sets a field’s roles, FIELD=none
+(or FIELD=) turns a field off, even a default one, and -reset returns
+the set to the default. Field names are lower case in the mapping and in
+queries; a page’s keys are matched without regard to case. The
+roles:</p>
+<pre><code>fielded   field:word finds pages by the words of the field (author:doiel)
+date      the field is a date: field:2026-06 and field:[2026-01 TO 2026-06}
+text      the field&#39;s words are searched with the description
+facet     a facet of the field: its values (a date&#39;s years) are counted in
+          a result and followed as links</code></pre>
+<p>The default maps keywords and author as fielded and date,
+datepublished, datecreated, datemodified, pubdate and created as date.
+Nothing is a facet until the set says so: a blog that is always written
+by one person has no use for an author facet, a newspaper has. A set
+defines its facets with one call; the last item after the roles is the
+facet’s label, quoted when it is more than one word (single quotes round
+the argument in a shell), and with none the label is the field’s name as
+typed:</p>
+<pre><code>cmarkfind indexer fields rsdoiel.github.io \
+    &#39;datePublished=date,facet,&quot;Pub Date&quot;&#39; keywords=facet,fielded,Topics
+
+cmarkfind indexer fields my-novel dateCreated=date,facet dateModified=date,facet</code></pre>
+<p>A date field with the facet role is a facet of years, so a writing
+tool can facet on the date a piece was created and the date it was last
+changed independently. There is no date a page is “dated” by: each date
+field is queried under its own name. A set’s new mapping is used by its
+next build. A date that cannot be read (not YYYY, YYYY-MM, YYYY-MM-DD,
+or a day with a time) is warned about, once for the page and field, and
+the page is left without it. list SET shows a set’s facets.</p>
 <h1 id="options">OPTIONS</h1>
 <dl>
 <dt>-chunk N</dt>
@@ -130,6 +175,10 @@ Entries per word file when building. Default 10000.
 <dt>-reference</dt>
 <dd>
 With add: keep only the manifest and fetch the files at each search.
+</dd>
+<dt>-reset</dt>
+<dd>
+With fields, return the set’s field mapping to the default.
 </dd>
 <dt>-json</dt>
 <dd>
@@ -157,8 +206,8 @@ cmarkfind indexer download https://example.org/
 cmarkfind indexer reference https://example.org/
 cmarkfind indexer refresh</code></pre>
 <h1 id="see-also">SEE ALSO</h1>
-<p>cmarkfind(1), cmarkfind-set(7), cmarkfind-search(7),
-cmarkfind-query(7), cmarkfind-corpus(7)</p>
+<p>cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7),
+cmarkfind-corpus(7)</p>
 </section>
 <footer>
 <p>cmarkfind. This page is also published as <a href="cmarkfind-indexer.7.md">Markdown</a>.</p>

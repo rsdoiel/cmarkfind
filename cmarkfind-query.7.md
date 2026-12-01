@@ -31,13 +31,13 @@ and body.
     created:[2025 TO *]      * is no bound
 
 A field of a page's front matter can be searched when the page's set maps it as
-fielded (cmarkfind-set(7); keywords and author are by default). The clause finds
+fielded (cmarkfind-indexer(7); keywords and author are by default). The clause finds
 the pages whose field has every word you wrote, in any of its values; a phrase
 asks for all of its words and a trailing * makes the last a prefix. A clause on a
 field no set maps is read as words: note:text is the words note and text. A clause
 on a field one searched set maps and another does not matches nothing in the
 other, and is not an error. A clause on a field selects pages and does not rank
-them; the words of the text do. A date field (cmarkfind-set(7)) is queried with a
+them; the words of the text do. A date field (cmarkfind-list(7)) is queried with a
 date or a range of dates, in the forms YYYY, YYYY-MM and YYYY-MM-DD: a year or a
 month is the whole period, [ and ] include a bound, { and } exclude it, and
 an excluded year or month drops all of it ({2026-01 TO 2026-06} is February to

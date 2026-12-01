@@ -135,4 +135,4 @@ status. See cmarkfind-exit-status(7).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7), cmarkfind-set(7), cmarkfind-indexer(7), cmarkfind-exit-status(7)
+cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7), cmarkfind-indexer(7), cmarkfind-exit-status(7)

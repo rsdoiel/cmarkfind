@@ -84,7 +84,7 @@ func TestACollectionIsASetNamedByItsName(t *testing.T) {
 	if got := setHits(t, db, "search-set", "sandbox-writing", "wombats"); len(got) != 1 {
 		t.Errorf("search-set: %v", got)
 	}
-	if r := do(t, "-db", db, "set", "ignore", "sandbox-writing"); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "ignore", "sandbox-writing"); r.code != 0 {
 		t.Errorf("ignore: %+v", r)
 	}
 	if r := do(t, "-db", db, "search", "wombats"); r.code != 1 {

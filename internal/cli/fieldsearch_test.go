@@ -153,7 +153,7 @@ func TestVerifyAndValidateCoverFilterFiles(t *testing.T) {
 // index again). The set is the first argument, or the last after -reset.
 func setFields(t *testing.T, db string, args ...string) run {
 	t.Helper()
-	r := do(t, append([]string{"-db", db, "set", "fields"}, args...)...)
+	r := do(t, append([]string{"-db", db, "indexer", "fields"}, args...)...)
 	if r.code != 0 {
 		return r
 	}

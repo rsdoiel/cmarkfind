@@ -17,7 +17,7 @@ func specNames() []string {
 }
 
 func TestTheRegistryNamesEveryVerb(t *testing.T) {
-	want := "completion discover help indexer list search search-set server set"
+	want := "completion discover help indexer list search search-set server"
 	got := specNames()
 	sort.Strings(got)
 	if strings.Join(got, " ") != want {
@@ -82,7 +82,7 @@ func TestVerbFlagsAreReadFromTheVerbs(t *testing.T) {
 		"search":            "json limit",
 		"search-set":        "json limit",
 		"list":              "json",
-		"set fields":        "json reset",
+		"indexer fields":    "json reset",
 		"indexer delete":    "all dry-run json",
 		"indexer download":  "json",
 		"indexer reference": "json",
@@ -154,7 +154,7 @@ func TestAFlagHasTheSameKindInEveryVerb(t *testing.T) {
 func TestIndexerHasItsSubverbs(t *testing.T) {
 	for _, v := range verbSpecs() {
 		if v.Name == "indexer" {
-			if strings.Join(v.Subverbs, " ") != "build delete download reference replace refresh validate" {
+			if strings.Join(v.Subverbs, " ") != "build delete download reference replace refresh validate ignore unignore fields" {
 				t.Errorf("subverbs %v", v.Subverbs)
 			}
 			return

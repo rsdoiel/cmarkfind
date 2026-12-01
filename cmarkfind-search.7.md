@@ -26,13 +26,13 @@ has the same facts for programs. The count and how many pages were searched go t
 QUERY is words, "phrases", AND, OR, NOT, -word, word* and title:word; see
 cmarkfind-query(7). Text that is not valid query syntax is searched as plain
 words. The search reads the index of every set that is not ignored
-(cmarkfind-set(7)), each set alone, and merges the answers by reciprocal rank
+(cmarkfind-list(7)), each set alone, and merges the answers by reciprocal rank
 fusion, so a small site's best page is not buried by a large site's several
 matches. A set's index is built after the fill that changed it
 (cmarkfind-indexer(7)); one that is missing is built first, which takes a few
 seconds on a large set. To search one set only, see cmarkfind-search-set(7).
 
-A set can define facets (cmarkfind-set(7)). When the sets searched define some and
+A set can define facets (cmarkfind-list(7)). When the sets searched define some and
 the result has values for them, the Markdown has two lists: Facets first, each
 facet under its label with its values as links labelled with the value and its
 count, then Results, the hits as before. A facet link runs the query again

@@ -70,10 +70,9 @@ func verbSpecs() []verbSpec {
 	specs := []verbSpec{
 		{Name: "search", run: (*out).search},
 		{Name: "search-set", run: (*out).searchSet},
-		{Name: "set", Subverbs: []string{"ignore", "unignore", "fields"}, run: (*out).set},
 		{Name: "list", run: (*out).list},
 		{Name: "discover", run: (*out).indexDiscover},
-		{Name: "indexer", Subverbs: []string{"build", "delete", "download", "reference", "replace", "refresh", "validate"}, run: (*out).indexer},
+		{Name: "indexer", Subverbs: []string{"build", "delete", "download", "reference", "replace", "refresh", "validate", "ignore", "unignore", "fields"}, run: (*out).indexer},
 		{Name: "server", Subverbs: []string{"port", "set", "show"}, run: (*out).serverVerb},
 		{Name: "completion", run: (*out).completion},
 		{Name: "help", Summary: "show this page or one topic's page", static: []flagInfo{{"json", true}}},

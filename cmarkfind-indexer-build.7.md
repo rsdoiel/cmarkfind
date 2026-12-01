@@ -32,7 +32,7 @@ the folder becomes a page of the collection NAME, stored under
 collection://NAME/path/to/file.md (the path is relative to the folder, with /
 on every system, each part percent-encoded, so there is no drive letter and the
 address does not change when the folder moves). A collection is an index set like
-any other (cmarkfind-set(7)): search it with search-set NAME, or with the rest
+any other (cmarkfind-list(7)): search it with search-set NAME, or with the rest
 with search. Files and folders whose names start with a dot, symbolic links and
 files over 8 MiB are not read. The folder is remembered: fill -name NAME again
 rereads it, and another folder under the same name is refused until forget NAME.

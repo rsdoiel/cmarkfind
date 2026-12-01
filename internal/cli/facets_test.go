@@ -185,7 +185,7 @@ func TestDateQueriesNameTheDateField(t *testing.T) {
 
 func TestSetFieldsShowsTheLabelsAndSetShowListsTheFacets(t *testing.T) {
 	db, set := facetedSet(t)
-	r := do(t, "-db", db, "set", "fields", set)
+	r := do(t, "-db", db, "indexer", "fields", set)
 	out := strings.Join(strings.Fields(r.out), " ")
 	for _, want := range []string{`datepublished facet,date "Pub Date"`, `keywords facet,fielded "Topics"`, `author facet,fielded "author"`, `datecreated facet,date "dateCreated"`} {
 		if !strings.Contains(out, want) {
@@ -216,7 +216,7 @@ func TestSetFieldsShowsTheLabelsAndSetShowListsTheFacets(t *testing.T) {
 	if !found {
 		t.Errorf("facets %v", fs)
 	}
-	jf := parseJSON(t, do(t, "-db", db, "set", "fields", "-json", set).out)
+	jf := parseJSON(t, do(t, "-db", db, "indexer", "fields", "-json", set).out)
 	if fl, _ := jf["facets"].([]any); len(fl) != 4 {
 		t.Errorf("set fields -json facets %v", jf["facets"])
 	}
@@ -228,7 +228,7 @@ func TestSetFieldsShowsTheLabelsAndSetShowListsTheFacets(t *testing.T) {
 func TestABadLabelIsExit2(t *testing.T) {
 	db, set := datedSet(t)
 	for _, bad := range []string{`author=fielded,Writers`, `author=facet,"Writers`, `author=facet,""`, `author=facet,A,B`} {
-		if r := do(t, "-db", db, "set", "fields", set, bad); r.code != 2 {
+		if r := do(t, "-db", db, "indexer", "fields", set, bad); r.code != 2 {
 			t.Errorf("%s: %+v", bad, r)
 		}
 	}

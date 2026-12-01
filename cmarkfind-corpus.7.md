@@ -15,7 +15,7 @@ cmarkfind-corpus — the file cmarkfind keeps
 
 The corpus is one SQLite3 file. It holds no page: for each index set it holds
 the name, where it came from, its field mapping, whether it is ignored and the
-state of its last build. The index of each set (cmarkfind-set(7)) is built when
+state of its last build. The index of each set (cmarkfind-list(7)) is built when
 the set is built and kept in a folder beside the file (cmarkfind-indexer(7));
 that index holds the text that searches and snippets use. Nothing leaves the machine when you search.
 

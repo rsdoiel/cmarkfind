@@ -69,6 +69,21 @@ keys of search results and <code>stats</code>. Schema 8 drops the
 schema 7; an older cmarkfind or cmarkbrowser exits 65 on that file.
 Front matter <code>tags</code> and <code>keywords</code> are searched as
 fields.</li>
+<li><strong><code>stats</code>, <code>indexer list</code> and
+<code>verbs</code> are removed</strong>: <code>list</code> ends with a
+line for the corpus file (path, size, schema) and
+<code>list -json</code> has a <code>file</code> object and, for each
+set, its generation, chunks, build time, document-only words and
+not-indexed pages; <code>list INDEX-SET</code> shows the same facts. A
+bare <code>indexer</code> is a usage error. <code>help</code> lists the
+verbs.</li>
+<li><strong><code>set</code> is gone</strong>:
+<code>indexer ignore SET</code>, <code>indexer unignore SET</code> and
+<code>indexer fields [-reset] SET [FIELD=ROLE...]</code> do what
+<code>set ignore</code>, <code>set unignore</code> and
+<code>set fields</code> did; the <code>set</code> help topic and page
+are removed and its text is in the <code>indexer</code> topic. The next
+indexer build uses a mapping <code>indexer fields</code> stores.</li>
 <li><strong>Schema 9</strong> drops the <code>pages</code>,
 <code>excluded</code>, <code>attempts</code> and <code>sites</code>
 tables from a file at schema 8 when it is opened (and vacuums the file);

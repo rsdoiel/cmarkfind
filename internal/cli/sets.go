@@ -12,24 +12,6 @@ import (
 	"github.com/rsdoiel/cmarkfind/index"
 )
 
-// set is the verb for the settings of an index set: ignore, unignore, fields. An
-// index set is one site instance, made by indexer build and removed by indexer delete.
-func (o *out) set(ctx context.Context, dbFile string, args []string) error {
-	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
-		return fmt.Errorf("%w: set takes ignore, unignore or fields", ErrUsage)
-	}
-	sub, args := args[0], args[1:]
-	switch sub {
-	case "ignore":
-		return o.setIgnore(ctx, dbFile, args, true)
-	case "unignore":
-		return o.setIgnore(ctx, dbFile, args, false)
-	case "fields":
-		return o.setFields(ctx, dbFile, args)
-	}
-	return fmt.Errorf("%w: unknown set verb %q (ignore, unignore, fields)", ErrUsage, sub)
-}
-
 func (o *out) setList(ctx context.Context, dbFile string, args []string) error {
 	fset, j := flags("list", o)
 	if err := parse(fset, args, o, j); err != nil {
@@ -184,9 +166,9 @@ func (o *out) setShow(ctx context.Context, dbFile string, args []string) error {
 }
 
 func (o *out) setIgnore(ctx context.Context, dbFile string, args []string, ignore bool) error {
-	verb := "set ignore"
+	verb := "indexer ignore"
 	if !ignore {
-		verb = "set unignore"
+		verb = "indexer unignore"
 	}
 	fset, j := flags(verb, o)
 	if err := parse(fset, args, o, j); err != nil {
@@ -218,13 +200,13 @@ func (o *out) setIgnore(ctx context.Context, dbFile string, args []string, ignor
 // setFields shows how a set reads front matter, assigns roles to fields, or
 // with -reset returns the set to the default mapping.
 func (o *out) setFields(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("set fields", o)
+	fset, j := flags("indexer fields", o)
 	reset := fset.Bool("reset", false, "")
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
 	if fset.NArg() == 0 {
-		return fmt.Errorf("%w: set fields takes a SET", ErrUsage)
+		return fmt.Errorf("%w: indexer fields takes a SET", ErrUsage)
 	}
 	if *reset && fset.NArg() > 1 {
 		return fmt.Errorf("%w: -reset takes only a SET", ErrUsage)

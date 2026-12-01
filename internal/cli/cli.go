@@ -386,7 +386,7 @@ func (o *out) runSearch(ctx context.Context, dbFile string, args []string, verb 
 	res, err := db.SearchWith(ctx, strings.Join(rest, " "), opts)
 	o.indexWarnings(db)
 	if errors.Is(err, corpus.ErrAllIgnored) {
-		return negative("every index set is ignored; set unignore NAME brings one back, or search-set NAME searches one anyway")
+		return negative("every index set is ignored; indexer unignore NAME brings one back, or search-set NAME searches one anyway")
 	}
 	if err != nil {
 		return err

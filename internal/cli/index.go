@@ -27,7 +27,7 @@ func DefaultIndexDir(dbFile string) string { return corpus.DefaultIndexDir(dbFil
 
 func (o *out) indexer(ctx context.Context, dbFile string, args []string) error {
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
-		return fmt.Errorf("%w: indexer takes a verb (build, delete, download, reference, replace, refresh, validate)", ErrUsage)
+		return fmt.Errorf("%w: indexer takes a verb (build, delete, download, reference, replace, refresh, validate, ignore, unignore, fields)", ErrUsage)
 	}
 	verb, args := args[0], args[1:]
 	switch verb {
@@ -45,8 +45,14 @@ func (o *out) indexer(ctx context.Context, dbFile string, args []string) error {
 		return o.indexValidate(ctx, dbFile, args)
 	case "refresh":
 		return o.indexRefresh(ctx, dbFile, args)
+	case "ignore":
+		return o.setIgnore(ctx, dbFile, args, true)
+	case "unignore":
+		return o.setIgnore(ctx, dbFile, args, false)
+	case "fields":
+		return o.setFields(ctx, dbFile, args)
 	}
-	return fmt.Errorf("%w: unknown indexer verb %q (build, delete, download, reference, replace, refresh, validate)", ErrUsage, verb)
+	return fmt.Errorf("%w: unknown indexer verb %q (build, delete, download, reference, replace, refresh, validate, ignore, unignore, fields)", ErrUsage, verb)
 }
 
 // indexSets resolves the optional SET argument of an indexer verb: the one set,

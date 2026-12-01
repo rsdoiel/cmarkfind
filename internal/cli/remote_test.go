@@ -425,7 +425,7 @@ func TestSetFieldsOnAMirrorIsAUsageErrorAndForgetRemovesItWithItsFolder(t *testi
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
 	do(t, "-db", db, "indexer", "download", s.root())
-	if r := do(t, "-db", db, "set", "fields", s.setName(), "keywords=facet"); r.code != 2 {
+	if r := do(t, "-db", db, "indexer", "fields", s.setName(), "keywords=facet"); r.code != 2 {
 		t.Errorf("set fields: %+v", r)
 	}
 	dir := setIndexDir(t, db, s.setName())
@@ -444,7 +444,7 @@ func TestSetIgnoreLeavesAMirrorOutOfSearchAndSearchSetStillReachesIt(t *testing.
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
 	do(t, "-db", db, "indexer", "download", s.root())
-	do(t, "-db", db, "set", "ignore", s.setName())
+	do(t, "-db", db, "indexer", "ignore", s.setName())
 	if r := do(t, "-db", db, "search", "tomatoes"); r.code != 1 {
 		t.Errorf("search of an ignored mirror: %+v", r)
 	}

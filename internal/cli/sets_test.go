@@ -236,9 +236,9 @@ func TestAnUnknownSetIsExit66InPlainAndJSON(t *testing.T) {
 	db, _, _ := twoSets(t)
 	for _, args := range [][]string{
 		{"list", "nowhere.example"},
-		{"set", "ignore", "nowhere.example"},
-		{"set", "unignore", "nowhere.example"},
-		{"set", "fields", "nowhere.example"},
+		{"indexer", "ignore", "nowhere.example"},
+		{"indexer", "unignore", "nowhere.example"},
+		{"indexer", "fields", "nowhere.example"},
 		{"search-set", "nowhere.example", "otter"},
 		{"indexer", "replace", "nowhere.example"},
 		{"indexer", "validate", "nowhere.example"},
@@ -285,15 +285,13 @@ func TestAnAmbiguousSetNameIsExit2AndListsTheCandidates(t *testing.T) {
 func TestSetVerbsUsageErrorsAreExit2(t *testing.T) {
 	db, a, _ := twoSets(t)
 	for _, args := range [][]string{
-		{"set"},
-		{"set", "frobnicate"},
-		{"set", "show"},
-		{"set", "show", a, a},
-		{"set", "ignore"},
-		{"set", "unignore"},
-		{"set", "fields"},
-		{"set", "list", "extra"},
-		{"set", "list", "-nonesuch"},
+		{"indexer"},
+		{"indexer", "frobnicate"},
+		{"indexer", "ignore"},
+		{"indexer", "unignore"},
+		{"indexer", "fields"},
+		{"list", "extra", "more"},
+		{"list", "-nonesuch"},
 		{"search-set"},
 		{"search-set", a},
 		{"search", "-index", "somewhere", "otter"}, // the form is gone with the corpus-wide index
@@ -366,7 +364,7 @@ func TestOneSetKeepsItsOwnOrder(t *testing.T) {
 		t.Fatalf("set B alone = %v", one)
 	}
 	// ignore the small set: search over the one set that is left is that set's order
-	if r := do(t, "-db", db, "set", "ignore", twoSetsA(t, db, b)); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "ignore", twoSetsA(t, db, b)); r.code != 0 {
 		t.Fatalf("ignore: %+v", r)
 	}
 	if all := setHits(t, db, "search", "-limit", "20", "otter"); strings.Join(all, " ") != strings.Join(one, " ") {
@@ -390,7 +388,7 @@ func twoSetsA(t *testing.T, db, b string) string {
 
 func TestAnIgnoredSetIsLeftOutOfSearchAndKeptBySearchSetAndShownByList(t *testing.T) {
 	db, a, b := twoSets(t)
-	if r := do(t, "-db", db, "set", "ignore", b); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "ignore", b); r.code != 0 {
 		t.Fatalf("ignore: %+v", r)
 	}
 	got := setHits(t, db, "search", "-limit", "20", "otter")
@@ -410,7 +408,7 @@ func TestAnIgnoredSetIsLeftOutOfSearchAndKeptBySearchSetAndShownByList(t *testin
 	if r := do(t, "-db", db, "list"); !strings.Contains(r.out, "ignored") {
 		t.Errorf("plain set list does not say which is ignored: %q", r.out)
 	}
-	if r := do(t, "-db", db, "set", "unignore", b); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "unignore", b); r.code != 0 {
 		t.Fatalf("unignore: %+v", r)
 	}
 	if got := setHits(t, db, "search", "-limit", "20", "otter"); len(got) != 4 {
@@ -421,8 +419,8 @@ func TestAnIgnoredSetIsLeftOutOfSearchAndKeptBySearchSetAndShownByList(t *testin
 
 func TestWhenEverySetIsIgnoredSearchSaysSoAndExits1(t *testing.T) {
 	db, a, b := twoSets(t)
-	do(t, "-db", db, "set", "ignore", a)
-	do(t, "-db", db, "set", "ignore", b)
+	do(t, "-db", db, "indexer", "ignore", a)
+	do(t, "-db", db, "indexer", "ignore", b)
 	r := do(t, "-db", db, "search", "otter")
 	if r.code != 1 || !strings.Contains(r.errOut, "ignored") {
 		t.Errorf("%+v", r)
@@ -435,15 +433,15 @@ func TestWhenEverySetIsIgnoredSearchSaysSoAndExits1(t *testing.T) {
 func TestIgnoringTwiceAndUnignoringASetThatIsNotIgnoredAreFine(t *testing.T) {
 	db, a, _ := twoSets(t)
 	for _, v := range []string{"ignore", "ignore", "unignore", "unignore"} {
-		if r := do(t, "-db", db, "set", v, a); r.code != 0 {
-			t.Errorf("set %s: %+v", v, r)
+		if r := do(t, "-db", db, "indexer", v, a); r.code != 0 {
+			t.Errorf("indexer %s: %+v", v, r)
 		}
 	}
 }
 
 func TestAnIgnoredSetSurvivesAFillOfItsSite(t *testing.T) {
 	db, a, _ := twoSets(t)
-	do(t, "-db", db, "set", "ignore", a)
+	do(t, "-db", db, "indexer", "ignore", a)
 	if r := do(t, "-db", db, "indexer", "build", a); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
@@ -458,7 +456,7 @@ func TestAnIgnoredSetSurvivesAFillOfItsSite(t *testing.T) {
 
 func TestSetFieldsShowsTheEffectiveMappingOneFieldPerLine(t *testing.T) {
 	db, a, _ := twoSets(t)
-	r := do(t, "-db", db, "set", "fields", a)
+	r := do(t, "-db", db, "indexer", "fields", a)
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -480,7 +478,7 @@ func TestSetFieldsShowsTheEffectiveMappingOneFieldPerLine(t *testing.T) {
 	if _, ok := got["tags"]; ok {
 		t.Error("tags is not mapped by default")
 	}
-	j := parseJSON(t, do(t, "-db", db, "set", "fields", "-json", a).out)
+	j := parseJSON(t, do(t, "-db", db, "indexer", "fields", "-json", a).out)
 	fields, _ := j["fields"].(map[string]any)
 	if roles, _ := fields["author"].([]any); len(roles) != 1 || roles[0] != "fielded" {
 		t.Errorf("json fields %v", j["fields"])
@@ -492,11 +490,11 @@ func TestSetFieldsShowsTheEffectiveMappingOneFieldPerLine(t *testing.T) {
 
 func TestSetFieldsAssignsRolesRemovesAFieldAndResets(t *testing.T) {
 	db, a, _ := twoSets(t)
-	r := do(t, "-db", db, "set", "fields", a, "tags=facet,fielded", "keywords=none", "author=text")
+	r := do(t, "-db", db, "indexer", "fields", a, "tags=facet,fielded", "keywords=none", "author=text")
 	if r.code != 0 {
 		t.Fatalf("assign: %+v", r)
 	}
-	out := do(t, "-db", db, "set", "fields", a).out
+	out := do(t, "-db", db, "indexer", "fields", a).out
 	for _, want := range []string{"tags facet,fielded", "author text"} {
 		if !strings.Contains(strings.Join(strings.Fields(out), " "), want) {
 			t.Errorf("the mapping lacks %q:\n%s", want, out)
@@ -508,7 +506,7 @@ func TestSetFieldsAssignsRolesRemovesAFieldAndResets(t *testing.T) {
 	if j := parseJSON(t, do(t, "-db", db, "list", "-json", a).out); j["fields"] != "custom" {
 		t.Errorf("set show fields = %v", j["fields"])
 	}
-	if r := do(t, "-db", db, "set", "fields", "-reset", a); r.code != 0 || !strings.Contains(r.out, "keywords") {
+	if r := do(t, "-db", db, "indexer", "fields", "-reset", a); r.code != 0 || !strings.Contains(r.out, "keywords") {
 		t.Errorf("reset: %+v", r)
 	}
 	if j := parseJSON(t, do(t, "-db", db, "list", "-json", a).out); j["fields"] != "default" {
@@ -519,20 +517,20 @@ func TestSetFieldsAssignsRolesRemovesAFieldAndResets(t *testing.T) {
 func TestABadAssignmentIsExit2AndAnUnknownSetIs66(t *testing.T) {
 	db, a, _ := twoSets(t)
 	for _, args := range [][]string{
-		{"set", "fields", a, "author=facets"},
-		{"set", "fields", a, "title=facet"},
-		{"set", "fields", a, "author"},
-		{"set", "fields", a, "bad name=facet"},
-		{"set", "fields", "-reset", a, "author=facet"},
+		{"indexer", "fields", a, "author=facets"},
+		{"indexer", "fields", a, "title=facet"},
+		{"indexer", "fields", a, "author"},
+		{"indexer", "fields", a, "bad name=facet"},
+		{"indexer", "fields", "-reset", a, "author=facet"},
 	} {
 		if r := do(t, append([]string{"-db", db}, args...)...); r.code != 2 {
 			t.Errorf("%v: %+v", args, r)
 		}
 	}
-	if r := do(t, "-db", db, "set", "fields", "nowhere.example", "author=facet"); r.code != 66 {
+	if r := do(t, "-db", db, "indexer", "fields", "nowhere.example", "author=facet"); r.code != 66 {
 		t.Errorf("unknown set: %+v", r)
 	}
-	r := do(t, "-db", db, "set", "fields", "-json", a, "author=facets")
+	r := do(t, "-db", db, "indexer", "fields", "-json", a, "author=facets")
 	if j := parseJSON(t, r.out); r.code != 2 || j["class"] != "usage" {
 		t.Errorf("json error: %+v", r)
 	}
@@ -543,7 +541,7 @@ func TestABadAssignmentIsExit2AndAnUnknownSetIs66(t *testing.T) {
 func TestSetFieldsThenABuildReplacesThatSetAndNoOther(t *testing.T) {
 	db, a, b := twoSets(t)
 	ma, mb := manifest(t, setIndexDir(t, db, a)), manifest(t, setIndexDir(t, db, b))
-	if r := do(t, "-db", db, "set", "fields", a, "tags=facet"); r.code != 0 || !strings.Contains(r.errOut, "next indexer build") {
+	if r := do(t, "-db", db, "indexer", "fields", a, "tags=facet"); r.code != 0 || !strings.Contains(r.errOut, "next indexer build") {
 		t.Fatalf("%+v", r)
 	}
 	if manifest(t, setIndexDir(t, db, a)) != ma {
@@ -695,7 +693,7 @@ func TestTheSetVerbsAreInTheRegistryAndCompletion(t *testing.T) {
 	if r.code != 0 {
 		t.Fatalf("help: %+v", r)
 	}
-	for _, want := range []string{"set", "search-set"} {
+	for _, want := range []string{"indexer", "search-set"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("help does not list %s", want)
 		}
@@ -707,7 +705,7 @@ func TestTheSetVerbsAreInTheRegistryAndCompletion(t *testing.T) {
 }
 
 func TestTheSetVerbsHaveHelpTopicsAndExitStatusText(t *testing.T) {
-	for _, topic := range []string{"set", "search-set"} {
+	for _, topic := range []string{"indexer", "search-set"} {
 		if r := do(t, "help", topic); r.code != 0 || r.out == "" {
 			t.Errorf("help %s: %+v", topic, r)
 		}

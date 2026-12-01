@@ -68,24 +68,17 @@ cmarkfind-search-set(7).
 <dd>
 Name the index sets, or say what one holds. See cmarkfind-list(7).
 </dd>
-<dt>set ignore SET | unignore SET | fields [-reset] SET
-[FIELD=ROLE…]</dt>
-<dd>
-An index set is one instance of a site (an outline on the web, or a
-folder), made by indexer build and removed by indexer delete, with an
-index of its own. ignore leaves one out of search (search-set still
-reaches it), fields shows or sets how it reads front matter. See
-cmarkfind-set(7).
-</dd>
 </dl>
 <p>indexer build SOURCE | delete INDEX-SET | download SITE | reference
-SITE | replace INDEX-SET indexer refresh [SET] | validate [SET] : Make,
+SITE | replace INDEX-SET indexer refresh [SET] | validate [SET] indexer
+ignore SET | unignore SET | fields [-reset] SET [FIELD=ROLE…] : Make,
 remove and keep index sets: build reads a site or folder, delete removes
 an index set, download keeps a copy of the index a site publishes,
 reference keeps only its manifest, replace makes one again from what it
-recorded, and refresh reads a manifest again. The indexes are kept in
-CMARKFIND_INDEX, else an index folder beside the corpus. See
-cmarkfind-indexer(7).</p>
+recorded, and refresh reads a manifest again, ignore leaves one out of
+search (search-set still reaches it) and fields shows or sets how it
+reads front matter. The indexes are kept in CMARKFIND_INDEX, else an
+index folder beside the corpus. See cmarkfind-indexer(7).</p>
 <dl>
 <dt>discover SITE</dt>
 <dd>
@@ -209,9 +202,9 @@ cmarkfind indexer delete ~/Sites/example.org</code></pre>
 <h1 id="see-also">SEE ALSO</h1>
 <p>cmarkfind-indexer-build(7), cmarkfind-indexer-delete(7),
 cmarkfind-list(7), cmarkfind-discover(7), cmarkfind-search(7),
-cmarkfind-search-set(7), cmarkfind-set(7), cmarkfind-indexer(7),
-cmarkfind-server(7), cmarkfind-completion(7), cmarkfind-query(7),
-cmarkfind-corpus(7), cmarkfind-exit-status(7)</p>
+cmarkfind-search-set(7), cmarkfind-indexer(7), cmarkfind-server(7),
+cmarkfind-completion(7), cmarkfind-query(7), cmarkfind-corpus(7),
+cmarkfind-exit-status(7)</p>
 <p>markdownweb, cmarkbrowser, BonBon (Dave Winer)</p>
 </section>
 <footer>

@@ -17,7 +17,7 @@ func TestAMissingFileSaysNoIndexSets(t *testing.T) {
 
 func TestSearchWithEveryIndexSetIgnoredSaysSo(t *testing.T) {
 	db := filled(t)
-	if r := do(t, "-db", db, "set", "ignore", setNames(t, db)[0]); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "ignore", setNames(t, db)[0]); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	r := do(t, "-db", db, "search", "otter")

@@ -20,7 +20,7 @@ cmarkfind indexer delete -all
 # DESCRIPTION
 
 Delete the pages stored from one site (a folder or an address, named as for
-cmarkfind-indexer-build(7); a collection by its name), or every page. The site's set (cmarkfind-set(7)) and its
+cmarkfind-indexer-build(7); a collection by its name), or every page. The site's set (cmarkfind-list(7)) and its
 index go with its pages. 
 # OPTIONS
 

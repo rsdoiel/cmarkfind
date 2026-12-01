@@ -28,7 +28,7 @@ and, when it is built, the index's generation, chunks and build time, the words
 it holds without positions ("document-only"), the pages left out because they
 are too big for an index file ("not indexed") and, for a downloaded or
 referenced set, where it came from and when it was last checked. INDEX-SET is
-named as for set (cmarkfind-set(7)).
+named as for set (cmarkfind-list(7)).
 
 # OPTIONS
 

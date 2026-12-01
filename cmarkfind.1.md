@@ -53,18 +53,14 @@ search-set [OPTIONS] SET QUERY...
 list [INDEX-SET]
 : Name the index sets, or say what one holds. See cmarkfind-list(7).
 
-set ignore SET | unignore SET | fields [-reset] SET [FIELD=ROLE...]
-: An index set is one instance of a site (an outline on the web, or a folder),
-  made by indexer build and removed by indexer delete, with an index of its
-  own. ignore leaves one out of search (search-set still reaches it), fields
-  shows or sets how it reads front matter. See cmarkfind-set(7).
-
 indexer build SOURCE | delete INDEX-SET | download SITE | reference SITE | replace INDEX-SET
 indexer refresh [SET] | validate [SET]
+indexer ignore SET | unignore SET | fields [-reset] SET [FIELD=ROLE...]
 : Make, remove and keep index sets: build reads a site or folder, delete removes
   an index set, download keeps a copy of the index a site publishes, reference
   keeps only its manifest, replace makes one again from what it recorded, and
-  refresh reads a manifest again. The indexes are kept in CMARKFIND_INDEX, else
+  refresh reads a manifest again, ignore leaves one out of search (search-set
+  still reaches it) and fields shows or sets how it reads front matter. The indexes are kept in CMARKFIND_INDEX, else
   an index folder beside the corpus. See cmarkfind-indexer(7).
 
 discover SITE
@@ -165,7 +161,7 @@ help [TOPIC]
 
 # SEE ALSO
 
-cmarkfind-indexer-build(7), cmarkfind-indexer-delete(7), cmarkfind-list(7), cmarkfind-discover(7), cmarkfind-search(7), cmarkfind-search-set(7), cmarkfind-set(7), cmarkfind-indexer(7), cmarkfind-server(7),
+cmarkfind-indexer-build(7), cmarkfind-indexer-delete(7), cmarkfind-list(7), cmarkfind-discover(7), cmarkfind-search(7), cmarkfind-search-set(7), cmarkfind-indexer(7), cmarkfind-server(7),
 cmarkfind-completion(7), cmarkfind-query(7),
 cmarkfind-corpus(7), cmarkfind-exit-status(7)
 

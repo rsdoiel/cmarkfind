@@ -52,7 +52,7 @@ the folder becomes a page of the collection NAME, stored under
 collection://NAME/path/to/file.md (the path is relative to the folder, with /
 on every system, each part percent-encoded, so there is no drive letter and the
 address does not change when the folder moves). A collection is an index set like
-any other (cmarkfind-set(7)): search it with search-set NAME, or with the rest
+any other (cmarkfind-list(7)): search it with search-set NAME, or with the rest
 with search. Files and folders whose names start with a dot, symbolic links and
 files over 8 MiB are not read. The folder is remembered: fill -name NAME again
 rereads it, and another folder under the same name is refused until forget NAME.
@@ -126,13 +126,13 @@ has the same facts for programs. The count and how many pages were searched go t
 QUERY is words, "phrases", AND, OR, NOT, -word, word* and title:word; see
 cmarkfind-query(7). Text that is not valid query syntax is searched as plain
 words. The search reads the index of every set that is not ignored
-(cmarkfind-set(7)), each set alone, and merges the answers by reciprocal rank
+(cmarkfind-list(7)), each set alone, and merges the answers by reciprocal rank
 fusion, so a small site's best page is not buried by a large site's several
 matches. A set's index is built after the fill that changed it
 (cmarkfind-indexer(7)); one that is missing is built first, which takes a few
 seconds on a large set. To search one set only, see cmarkfind-search-set(7).
 
-A set can define facets (cmarkfind-set(7)). When the sets searched define some and
+A set can define facets (cmarkfind-list(7)). When the sets searched define some and
 the result has values for them, the Markdown has two lists: Facets first, each
 facet under its label with its values as links labelled with the value and its
 count, then Results, the hits as before. A facet link runs the query again
@@ -168,7 +168,7 @@ See cmarkfind-exit-status(7).
 
 cmarkfind(1), cmarkfind-query(7), cmarkfind-corpus(7)
 `},
-	{"indexer", "build, delete, download, reference, replace, refresh and check index sets", `# SYNOPSIS
+	{"indexer", "build, delete, download, reference, replace, refresh, check and set up index sets", `# SYNOPSIS
 
 cmarkfind indexer build [OPTIONS] SOURCE
 
@@ -184,12 +184,16 @@ cmarkfind indexer refresh [SET]
 
 cmarkfind indexer validate [SET]
 
-cmarkfind indexer [list] [SET]
+cmarkfind indexer ignore SET
+
+cmarkfind indexer unignore SET
+
+cmarkfind indexer fields [-reset] SET [FIELD=ROLE[,ROLE]...]...
 
 # DESCRIPTION
 
 An index is a folder of compressed files, made from the pages of one set
-(cmarkfind-set(7)), that a program can search without the corpus (and, later,
+(cmarkfind-list(7)), that a program can search without the corpus (and, later,
 over HTTP). Each set has an index folder of its own and there is no index of
 the whole corpus. build writes the index of every set that needs one, or of
 SET: a set needs one when it has none, when the one there is not the one this
@@ -218,8 +222,8 @@ same site would name it, by the address of its outline
 (https://example.org/.well-known/toc.opml), or by the manifest's address when
 add is given one, so a site cannot be both filled and mirrored: add of a name
 that is already a set exits 73, and fill of a mirror or reference exits 1. forget
-removes a mirror or reference with its folder, set ignore leaves it out of
-search, and set fields is refused (its field mapping is the publisher's).
+removes a mirror or reference with its folder, indexer ignore leaves it out of
+search, and indexer fields is refused (its field mapping is the publisher's).
 
 refresh reads the manifest of a mirror or reference again (of every one, without
 SET) and acts by its generation. A higher generation replaces what is held: a
@@ -275,6 +279,53 @@ file, .cmarkfind-owner, naming itself, and a second corpus pointed at the same
 folder is refused (exit 78) instead of rebuilding over the first on every
 search. A folder with no owner file goes to the first corpus that builds in it.
 
+# SETTINGS OF A SET
+
+SET is the site as list shows it, or its address with or without the scheme,
+the trailing slash and /.well-known/toc.opml, so rsdoiel.github.io names
+http://rsdoiel.github.io/.well-known/toc.opml; a folder is named by its path.
+A name that fits more than one set (the http and https of one host) is
+refused and the candidates are listed.
+
+ignore leaves a set out of search, so a near copy of a site you are not interested
+in does not fill a lookup with duplicates; search-set still reaches it. unignore
+puts it back. Nothing is ignored until you say so. A set's pages and ignored state
+are shown by list.
+
+fields shows how a set reads the front matter of its pages (the YAML header of
+a Markdown file): one line for each field with its roles and, for a facet, its
+label. title, description (with abstract as its alias) and body are built in.
+FIELD=ROLE,ROLE sets a field's roles, FIELD=none (or FIELD=) turns a field off,
+even a default one, and -reset returns the set to the default. Field names are
+lower case in the mapping and in queries; a page's keys are matched without
+regard to case. The roles:
+
+    fielded   field:word finds pages by the words of the field (author:doiel)
+    date      the field is a date: field:2026-06 and field:[2026-01 TO 2026-06}
+    text      the field's words are searched with the description
+    facet     a facet of the field: its values (a date's years) are counted in
+              a result and followed as links
+
+The default maps keywords and author as fielded and date, datepublished,
+datecreated, datemodified, pubdate and created as date. Nothing is a facet until
+the set says so: a blog that is always written by one person has no use for an
+author facet, a newspaper has. A set defines its facets with one call; the last
+item after the roles is the facet's label, quoted when it is more than one word
+(single quotes round the argument in a shell), and with none the label is the
+field's name as typed:
+
+    cmarkfind indexer fields rsdoiel.github.io \
+        'datePublished=date,facet,"Pub Date"' keywords=facet,fielded,Topics
+
+    cmarkfind indexer fields my-novel dateCreated=date,facet dateModified=date,facet
+
+A date field with the facet role is a facet of years, so a writing tool can
+facet on the date a piece was created and the date it was last changed
+independently. There is no date a page is "dated" by: each date field is queried
+under its own name. A set's new mapping is used by its next build. A date that cannot be read (not YYYY, YYYY-MM,
+YYYY-MM-DD, or a day with a time) is warned about, once for the page and field,
+and the page is left without it. list SET shows a set's facets.
+
 # OPTIONS
 
 -chunk N
@@ -282,6 +333,9 @@ search. A folder with no owner file goes to the first corpus that builds in it.
 
 -reference
 : With add: keep only the manifest and fetch the files at each search.
+
+-reset
+: With fields, return the set's field mapping to the default.
 
 -json
 : Write the result as JSON.
@@ -312,7 +366,7 @@ cmarkfind-exit-status(7).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-set(7), cmarkfind-search(7), cmarkfind-query(7), cmarkfind-corpus(7)
+cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7), cmarkfind-corpus(7)
 `},
 	{"server", "run a search service for this machine only", `# SYNOPSIS
 
@@ -438,7 +492,7 @@ status. See cmarkfind-exit-status(7).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7), cmarkfind-set(7), cmarkfind-indexer(7), cmarkfind-exit-status(7)
+cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7), cmarkfind-indexer(7), cmarkfind-exit-status(7)
 `},
 	{"discover", "say what a site offers and how many documents it has", `# SYNOPSIS
 
@@ -509,7 +563,7 @@ and, when it is built, the index's generation, chunks and build time, the words
 it holds without positions ("document-only"), the pages left out because they
 are too big for an index file ("not indexed") and, for a downloaded or
 referenced set, where it came from and when it was last checked. INDEX-SET is
-named as for set (cmarkfind-set(7)).
+named as for set (cmarkfind-list(7)).
 
 # OPTIONS
 
@@ -522,105 +576,13 @@ named as for set (cmarkfind-set(7)).
     {app_name} list
     {app_name} list rsdoiel.github.io
 `},
-	{"set", "list and manage index sets", `# SYNOPSIS
-
-cmarkfind set ignore SET
-
-cmarkfind set unignore SET
-
-cmarkfind set fields [-reset] SET [FIELD=ROLE[,ROLE]...]...
-
-# DESCRIPTION
-
-An index set is one instance of a site: a table of contents on the web, or a
-folder on this machine. The same site can be several sets (a copy you are
-editing, the one on the local network, the public mirror), each searched on its
-own. fill makes a set for each site it reads, and forget removes it with its
-index. Each set has an index of its own (cmarkfind-indexer(7)).
-
-search reads every set that is not ignored and merges them
-(cmarkfind-search(7)); search-set reads one (cmarkfind-search-set(7)).
-
-SET is the site as list shows it, or its address with or without the scheme,
-the trailing slash and /.well-known/toc.opml, so rsdoiel.github.io names
-http://rsdoiel.github.io/.well-known/toc.opml; a folder is named by its path.
-A name that fits more than one set (the http and https of one host) is
-refused and the candidates are listed.
-
-list names every set with its source, its pages and whether it is ignored.
-show says what one holds, where its index is, its field mapping and, for a
-collection (cmarkfind-indexer-build(7)), the folder it reads. ignore
-leaves a set out of search, so a near copy of a site you are not interested in
-does not fill a lookup with duplicates; search-set still reaches it. unignore
-puts it back. Nothing is ignored until you say so.
-
-fields shows how a set reads the front matter of its pages (the YAML header of
-a Markdown file): one line for each field with its roles and, for a facet, its
-label. title, description (with abstract as its alias) and body are built in.
-FIELD=ROLE,ROLE sets a field's roles, FIELD=none (or FIELD=) turns a field off,
-even a default one, and -reset returns the set to the default. Field names are
-lower case in the mapping and in queries; a page's keys are matched without
-regard to case. The roles:
-
-    fielded   field:word finds pages by the words of the field (author:doiel)
-    date      the field is a date: field:2026-06 and field:[2026-01 TO 2026-06}
-    text      the field's words are searched with the description
-    facet     a facet of the field: its values (a date's years) are counted in
-              a result and followed as links
-
-The default maps keywords and author as fielded and date, datepublished,
-datecreated, datemodified, pubdate and created as date. Nothing is a facet until
-the set says so: a blog that is always written by one person has no use for an
-author facet, a newspaper has. A set defines its facets with one call; the last
-item after the roles is the facet's label, quoted when it is more than one word
-(single quotes round the argument in a shell), and with none the label is the
-field's name as typed:
-
-    cmarkfind set fields rsdoiel.github.io \
-        'datePublished=date,facet,"Pub Date"' keywords=facet,fielded,Topics
-
-    cmarkfind set fields my-novel dateCreated=date,facet dateModified=date,facet
-
-A date field with the facet role is a facet of years, so a writing tool can
-facet on the date a piece was created and the date it was last changed
-independently. There is no date a page is "dated" by: each date field is queried
-under its own name. A set's new mapping is used by its next build. A date that cannot be read (not YYYY, YYYY-MM,
-YYYY-MM-DD, or a day with a time) is warned about, once for the page and field,
-and the page is left without it. show lists a set's facets.
-
-# OPTIONS
-
--reset
-: With fields, return the set's field mapping to the default.
-
--json
-: Write the result as JSON (list: {"sets": [...]}).
-
-# EXIT STATUS
-
-66 when SET is not a set, 2 when it fits more than one, an argument is missing, or
-a role, a field name or an assignment is not usable (a built-in field cannot be
-mapped).
-list of a corpus with no sets is 0 and prints nothing. See
-cmarkfind-exit-status(7).
-
-# EXAMPLES
-
-    cmarkfind list
-    cmarkfind set ignore tortuga.local
-    cmarkfind list rsdoiel.github.io
-
-# SEE ALSO
-
-cmarkfind(1), cmarkfind-search(7), cmarkfind-search-set(7), cmarkfind-indexer(7)
-`},
 	{"search-set", "search one set", `# SYNOPSIS
 
 cmarkfind search-set [OPTIONS] SET QUERY...
 
 # DESCRIPTION
 
-Search one index set (cmarkfind-set(7)) and print the hits as search does
+Search one index set (cmarkfind-list(7)) and print the hits as search does
 (cmarkfind-search(7)). The set is searched whether or not it is ignored, and
 nothing from any other set is shown. SET is named as for set show.
 
@@ -649,7 +611,7 @@ See cmarkfind-exit-status(7).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-search(7), cmarkfind-set(7), cmarkfind-query(7)
+cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7)
 `},
 	{"indexer-delete", "delete an index set and its pages, or all of them", `# SYNOPSIS
 
@@ -660,7 +622,7 @@ cmarkfind indexer delete -all
 # DESCRIPTION
 
 Delete the pages stored from one site (a folder or an address, named as for
-cmarkfind-indexer-build(7); a collection by its name), or every page. The site's set (cmarkfind-set(7)) and its
+cmarkfind-indexer-build(7); a collection by its name), or every page. The site's set (cmarkfind-list(7)) and its
 index go with its pages. 
 # OPTIONS
 
@@ -785,13 +747,13 @@ and body.
     created:[2025 TO *]      * is no bound
 
 A field of a page's front matter can be searched when the page's set maps it as
-fielded (cmarkfind-set(7); keywords and author are by default). The clause finds
+fielded (cmarkfind-indexer(7); keywords and author are by default). The clause finds
 the pages whose field has every word you wrote, in any of its values; a phrase
 asks for all of its words and a trailing * makes the last a prefix. A clause on a
 field no set maps is read as words: note:text is the words note and text. A clause
 on a field one searched set maps and another does not matches nothing in the
 other, and is not an error. A clause on a field selects pages and does not rank
-them; the words of the text do. A date field (cmarkfind-set(7)) is queried with a
+them; the words of the text do. A date field (cmarkfind-list(7)) is queried with a
 date or a range of dates, in the forms YYYY, YYYY-MM and YYYY-MM-DD: a year or a
 month is the whole period, [ and ] include a bound, { and } exclude it, and
 an excluded year or month drops all of it ({2026-01 TO 2026-06} is February to
@@ -842,7 +804,7 @@ cmarkfind-search(7), cmarkfind-corpus(7)
 
 The corpus is one SQLite3 file. It holds no page: for each index set it holds
 the name, where it came from, its field mapping, whether it is ignored and the
-state of its last build. The index of each set (cmarkfind-set(7)) is built when
+state of its last build. The index of each set (cmarkfind-list(7)) is built when
 the set is built and kept in a folder beside the file (cmarkfind-indexer(7));
 that index holds the text that searches and snippets use. Nothing leaves the machine when you search.
 

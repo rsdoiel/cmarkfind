@@ -17,7 +17,7 @@ cmarkfind search-set [OPTIONS] SET QUERY...
 
 # DESCRIPTION
 
-Search one index set (cmarkfind-set(7)) and print the hits as search does
+Search one index set (cmarkfind-list(7)) and print the hits as search does
 (cmarkfind-search(7)). The set is searched whether or not it is ignored, and
 nothing from any other set is shown. SET is named as for set show.
 
@@ -46,4 +46,4 @@ See cmarkfind-exit-status(7).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-search(7), cmarkfind-set(7), cmarkfind-query(7)
+cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7)

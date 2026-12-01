@@ -12,13 +12,12 @@ import (
 // spelling is not an alias: it is an unknown verb or subverb (exit 2).
 
 func TestTheVerbsAreThoseOfDR0021(t *testing.T) {
-	want := "search search-set set list discover indexer server completion help"
+	want := "search search-set list discover indexer server completion help"
 	if got := strings.Join(verbNames(), " "); got != want {
 		t.Errorf("verbs\n got %s\nwant %s", got, want)
 	}
 	for name, subs := range map[string]string{
-		"indexer": "build delete download reference replace refresh validate",
-		"set":     "ignore unignore fields",
+		"indexer": "build delete download reference replace refresh validate ignore unignore fields",
 	} {
 		v, _ := findVerb(name)
 		if got := strings.Join(v.Subverbs, " "); got != subs {
@@ -31,7 +30,7 @@ func TestAnOldSpellingIsAnUnknownVerbNotAnAlias(t *testing.T) {
 	db := filled(t)
 	for _, args := range [][]string{
 		{"fill", "x"}, {"forget", "x"}, {"pin", "x"}, {"unpin", "x"}, {"tag", "x", "y"}, {"untag", "x", "y"},
-		{"set", "list"}, {"set", "show", "x"}, {"indexer", "add", "x"}, {"indexer", "discover", "x"},
+		{"set", "list"}, {"set", "show", "x"}, {"set", "ignore", "x"}, {"set", "unignore", "x"}, {"set", "fields", "x"}, {"indexer", "add", "x"}, {"indexer", "discover", "x"},
 		{"search", "-tag", "a", "otter"}, {"search", "-pinned", "otter"},
 	} {
 		if r := do(t, append([]string{"-db", db}, args...)...); r.code != 2 {
@@ -244,5 +243,13 @@ func TestDiscoverIsATopLevelVerbThatChangesNothing(t *testing.T) {
 	}
 	if r := do(t, "-db", db, "discover"); r.code != 2 || !strings.Contains(r.errOut, "discover takes one") {
 		t.Errorf("no argument: %+v", r)
+	}
+}
+
+// The set verb is gone with its help topic: indexer ignore, unignore and fields
+// replace it.
+func TestTheSetTopicIsGone(t *testing.T) {
+	if r := do(t, "help", "set"); r.code != 2 {
+		t.Errorf("help set: %+v, want exit 2", r)
 	}
 }
