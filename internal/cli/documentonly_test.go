@@ -47,7 +47,7 @@ func TestAFillWarnsOnceThatAWordIsNowIndexedWithoutPositions(t *testing.T) {
 	}
 }
 
-func TestStatsListsTheDocumentOnlyWords(t *testing.T) {
+func TestListNamesTheDocumentOnlyWordsOfASet(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a 2.4 MB entry")
 	}
@@ -55,18 +55,19 @@ func TestStatsListsTheDocumentOnlyWords(t *testing.T) {
 	if r := do(t, "-db", db, "indexer", "build", bigSite(t)); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
-	r := do(t, "-db", db, "stats")
+	set := setNames(t, db)[0]
+	r := do(t, "-db", db, "list", set)
 	if r.code != 0 || !strings.Contains(r.out, "document-only 1") || !strings.Contains(r.out, "the") {
-		t.Errorf("stats: %+v", r)
+		t.Errorf("list: %+v", r)
 	}
-	j := parseJSON(t, do(t, "-db", db, "stats", "-json").out)
+	j := parseJSON(t, do(t, "-db", db, "list", "-json", set).out)
 	words, _ := j["document_only"].([]any)
 	if len(words) != 1 || words[0] != "the" {
 		t.Errorf("json document_only %v", j["document_only"])
 	}
 }
 
-func TestIndexerBuildAndListNameTheDocumentOnlyWords(t *testing.T) {
+func TestListOfASetNamesItsDocumentOnlyWords(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a 2.4 MB entry")
 	}
@@ -74,7 +75,7 @@ func TestIndexerBuildAndListNameTheDocumentOnlyWords(t *testing.T) {
 	if r := do(t, "-db", db, "indexer", "build", bigSite(t)); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
-	r := do(t, "-db", db, "indexer", "list")
+	r := do(t, "-db", db, "list", setNames(t, db)[0])
 	if r.code != 0 || !strings.Contains(r.out, "document-only") || !strings.Contains(r.out, "the") {
 		t.Errorf("list: %+v", r)
 	}
@@ -87,7 +88,7 @@ func TestIndexerBuildAndListNameTheDocumentOnlyWords(t *testing.T) {
 
 func TestAnIndexWithNoDocumentOnlyWordPrintsNoSuchLine(t *testing.T) {
 	db, set, _ := built(t)
-	if r := do(t, "-db", db, "indexer", "list", set); strings.Contains(r.out, "document-only") {
+	if r := do(t, "-db", db, "list", set); strings.Contains(r.out, "document-only") {
 		t.Errorf("list: %q", r.out)
 	}
 }

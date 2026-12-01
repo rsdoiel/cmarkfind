@@ -89,7 +89,7 @@ func TestIndexMissingIsSixtySix(t *testing.T) {
 		t.Errorf("validate a set with no index: exit %d, %q", r.code, r.errOut)
 	}
 	// list says so and is not an error: a set with no index yet is a state
-	if r := do(t, "-db", db, "indexer", "list", set); r.code != 0 || !strings.Contains(r.out, "not built") {
+	if r := do(t, "-db", db, "list", set); r.code != 0 || !strings.Contains(r.out, "built false") {
 		t.Errorf("list: %+v", r)
 	}
 	// build needs the corpus
@@ -116,7 +116,7 @@ func TestIndexDamagedIsSixtyFive(t *testing.T) {
 	}
 	// a manifest that is not JSON
 	os.WriteFile(filepath.Join(dir, "manifest.json"), []byte("{nope"), 0o644)
-	for _, args := range [][]string{{"indexer", "validate", set}, {"indexer", "list", set}} {
+	for _, args := range [][]string{{"indexer", "validate", set}, {"list", set}} {
 		if r := do(t, append([]string{"-db", db}, args...)...); r.code != 65 {
 			t.Errorf("%v: exit %d, %q", args, r.code, r.errOut)
 		}
@@ -132,17 +132,15 @@ func TestIndexValidateOK(t *testing.T) {
 	}
 }
 
-func TestIndexListSaysWhatIsThere(t *testing.T) {
+func TestListSaysWhatIsThere(t *testing.T) {
 	db, set, _ := built(t)
-	for _, args := range [][]string{{"indexer", "list", set}, {"indexer"}} { // a bare indexer lists every set
-		r := do(t, append([]string{"-db", db}, args...)...)
-		if r.code != 0 || !strings.Contains(r.out, "pages 3") || !strings.Contains(r.out, "generation 1") {
-			t.Errorf("%v: %+v", args, r)
-		}
+	r := do(t, "-db", db, "list", set)
+	if r.code != 0 || !strings.Contains(r.out, "pages 3") || !strings.Contains(r.out, "generation 1") {
+		t.Errorf("%+v", r)
 	}
-	r := do(t, "-db", db, "indexer", "list", "-json")
+	r = do(t, "-db", db, "list", "-json")
 	var v struct {
-		Indexes []map[string]any
+		Indexes []map[string]any `json:"sets"`
 	}
 	if json.Unmarshal([]byte(r.out), &v) != nil || len(v.Indexes) != 1 || v.Indexes[0]["pages"] != float64(3) || v.Indexes[0]["generation"] != float64(1) {
 		t.Errorf("json: %q", r.out)
@@ -189,7 +187,7 @@ func TestIndexRebuildRaisesGenerationAndPrunes(t *testing.T) {
 	if r := rebuild(t, db); r.code != 0 || !strings.Contains(r.out, "built 1") {
 		t.Fatalf("%+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "list", set); !strings.Contains(r.out, "generation 2") {
+	if r := do(t, "-db", db, "list", set); !strings.Contains(r.out, "generation 2") {
 		t.Errorf("%+v", r)
 	}
 	if r := do(t, "-db", db, "indexer", "validate", set); r.code != 0 {

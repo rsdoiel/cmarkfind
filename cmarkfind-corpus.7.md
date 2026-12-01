@@ -21,7 +21,7 @@ that index holds the text that searches and snippets use. Nothing leaves the mac
 
 The file is named, in this order, by -db FILE, by the CMARKFIND_DB variable, or
 it is cmarkfind/corpus.db in your user data directory. fill creates it; search
-and stats need it to exist. Several programs may open it at once (WAL mode), and
+and list need it to exist. Several programs may open it at once (WAL mode), and
 cmarkbrowser searches and fills the same file.
 
 The tier says how a page came in: own (a site on disk), toc (a table of contents
@@ -37,4 +37,4 @@ only: no link, image, HTML or terminal hyperlink in it is made live.
 
 # SEE ALSO
 
-cmarkfind-indexer-build(7), cmarkfind-search(7), cmarkfind-stats(7), cmarkfind-forget(7)
+cmarkfind-indexer-build(7), cmarkfind-search(7), cmarkfind-list(7), cmarkfind-forget(7)

@@ -12,12 +12,12 @@ import (
 // spelling is not an alias: it is an unknown verb or subverb (exit 2).
 
 func TestTheVerbsAreThoseOfDR0021(t *testing.T) {
-	want := "search search-set set list discover indexer server stats verbs completion help"
+	want := "search search-set set list discover indexer server completion help"
 	if got := strings.Join(verbNames(), " "); got != want {
 		t.Errorf("verbs\n got %s\nwant %s", got, want)
 	}
 	for name, subs := range map[string]string{
-		"indexer": "build delete download reference replace refresh validate list",
+		"indexer": "build delete download reference replace refresh validate",
 		"set":     "ignore unignore fields",
 	} {
 		v, _ := findVerb(name)
@@ -175,10 +175,10 @@ func rebuild(t *testing.T, db string, args ...string) run {
 	}
 	gens := func() map[string]float64 {
 		out := map[string]float64{}
-		r := do(t, "-db", db, "indexer", "list", "-json")
-		var v struct{ Indexes []map[string]any }
+		r := do(t, "-db", db, "list", "-json")
+		var v struct{ Sets []map[string]any }
 		json.Unmarshal([]byte(r.out), &v)
-		for _, x := range v.Indexes {
+		for _, x := range v.Sets {
 			g, _ := x["generation"].(float64)
 			out[x["name"].(string)] = g
 		}

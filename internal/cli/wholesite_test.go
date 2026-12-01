@@ -27,10 +27,10 @@ func TestABuildReportsNoRemainingAndNothingIsPending(t *testing.T) {
 	if _, ok := j["remaining"]; ok {
 		t.Errorf("json has remaining: %v", j)
 	}
-	if st := do(t, "-db", db, "stats"); strings.Contains(st.out, "pending") {
+	if st := do(t, "-db", db, "list"); strings.Contains(st.out, "pending") {
 		t.Errorf("stats: %q", st.out)
 	}
-	if j := parseJSON(t, do(t, "-db", db, "stats", "-json").out); j["pending"] != nil {
+	if j := parseJSON(t, do(t, "-db", db, "list", "-json").out); j["pending"] != nil {
 		t.Errorf("stats json: %v", j)
 	}
 	if j := parseJSON(t, do(t, "-db", db, "search", "-json", "badgers").out); j["pending"] != nil {

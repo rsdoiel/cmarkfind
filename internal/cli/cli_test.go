@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/cmarkfind/corpus"
 )
 
 type run struct {
@@ -172,23 +171,6 @@ func TestSearchWithNoMatchExitsOneAndStaysValidJSON(t *testing.T) {
 	}
 }
 
-// The schema version is the library's (3 since cmarkfind DR-0004); this test
-// pinned 1, then 2.
-func TestStats(t *testing.T) {
-	db := filled(t)
-	r := do(t, "-db", db, "stats")
-	if r.code != 0 || !strings.Contains(r.out, "pages 3") || !strings.Contains(r.out, "own") {
-		t.Fatalf("%+v", r)
-	}
-	j := parseJSON(t, do(t, "-db", db, "stats", "-json").out)
-	if j["pages"] != float64(3) || j["schema_version"] != float64(corpus.SchemaVersion) || j["path"] != db {
-		t.Errorf("json %v", j)
-	}
-	if sites, _ := j["sites"].([]any); len(sites) != 1 {
-		t.Errorf("sites %v", j["sites"])
-	}
-}
-
 func TestExitCodes(t *testing.T) {
 	good := filled(t)
 	notDB := filepath.Join(t.TempDir(), "x.db")
@@ -211,9 +193,9 @@ func TestExitCodes(t *testing.T) {
 		{"bad limit", []string{"-db", good, "search", "-limit", "x", "word"}, 2},
 		{"zero limit", []string{"-db", good, "search", "-limit", "0", "word"}, 2},
 		{"bad address", []string{"-db", good, "indexer", "build", "http://"}, 2},
-		{"stats takes no arguments", []string{"-db", good, "stats", "extra"}, 2},
+		{"list takes one set", []string{"-db", good, "list", "a", "b"}, 2},
 		{"search missing database", []string{"-db", filepath.Join(t.TempDir(), "none.db"), "search", "x"}, 66},
-		{"stats missing database", []string{"-db", filepath.Join(t.TempDir(), "none.db"), "stats"}, 66},
+		{"list missing database", []string{"-db", filepath.Join(t.TempDir(), "none.db"), "list"}, 66},
 		{"fill missing folder", []string{"-db", dbPath(t), "indexer", "build", filepath.Join(t.TempDir(), "nope")}, 66},
 		{"fill folder without outline", []string{"-db", dbPath(t), "indexer", "build", noOutline}, 66},
 		{"fill site with no outline", []string{"-db", dbPath(t), "indexer", "build", "-pause", "0s", webSite(t).URL + "/nowhere/toc.opml"}, 66},
@@ -239,7 +221,7 @@ func TestANewerSchemaIsExit65(t *testing.T) {
 	if err := setSchema(db, "999"); err != nil {
 		t.Fatal(err)
 	}
-	if r := do(t, "-db", db, "stats"); r.code != 65 {
+	if r := do(t, "-db", db, "list"); r.code != 65 {
 		t.Errorf("%+v", r)
 	}
 }
@@ -269,8 +251,8 @@ func TestTheDatabaseIsFoundFromTheEnvironmentAndDashDBWins(t *testing.T) {
 	}
 	other := dbPath(t)
 	do(t, "-db", other, "indexer", "build", localSite(t))
-	if j := parseJSON(t, do(t, "-db", other, "stats", "-json").out); j["path"] != other {
-		t.Errorf("-db did not win: %v", j["path"])
+	if j := parseJSON(t, do(t, "-db", other, "list", "-json").out); j["file"].(map[string]any)["path"] != other {
+		t.Errorf("-db did not win: %v", j["file"])
 	}
 }
 
@@ -306,7 +288,7 @@ func TestTheBinaryExitsWithTheCodes(t *testing.T) {
 		"frobnicate":                    2,
 		"-db " + db + " search zebra":   1,
 		"-db " + db + " search badgers": 0,
-		"-db /nonexistent/x.db stats":   66,
+		"-db /nonexistent/x.db list":    66,
 	} {
 		if got := code(strings.Fields(args)...); got != want {
 			t.Errorf("%s: exit %d, want %d", args, got, want)

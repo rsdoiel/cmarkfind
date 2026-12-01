@@ -260,7 +260,7 @@ kept. A corpus of that size is far beyond what a rebuild after every fill suits.
 A page whose own text is over one index file (about two million Chinese or
 Japanese characters in a page) cannot be written. The build leaves that page out,
 warns on standard error with its address, and goes on; the page stays in the
-corpus and is not searchable. stats lists such pages as "not indexed".
+corpus and is not searchable. list INDEX-SET lists such pages as "not indexed".
 
 The indexes are kept in the folder named by the CMARKFIND_INDEX variable, else
 a folder named index beside the corpus file (so -db moves both), one folder
@@ -501,15 +501,21 @@ cmarkfind list [OPTIONS] INDEX-SET
 # DESCRIPTION
 
 Without an argument, list prints one line for each index set: its name, how it
-was made (built, downloaded or referenced), its pages, and whether it is ignored. With
+was made (built, downloaded or referenced), its pages, and whether it is ignored,
+then a last line for the corpus file: its path, size and schema version. With
 INDEX-SET it shows that one: its name, source, pages, whether it is ignored, its
-field mapping, the folder of its index, whether the index is built and its
-facets. INDEX-SET is named as for set (cmarkfind-set(7)).
+field mapping, the folder of its index, whether the index is built, its facets
+and, when it is built, the index's generation, chunks and build time, the words
+it holds without positions ("document-only"), the pages left out because they
+are too big for an index file ("not indexed") and, for a downloaded or
+referenced set, where it came from and when it was last checked. INDEX-SET is
+named as for set (cmarkfind-set(7)).
 
 # OPTIONS
 
 -json
-: Write the result as JSON (list: {"sets": [...]}).
+: Write the result as JSON (list: {"sets": [...], "file": {...}}; each set
+  carries the facts above as keys).
 
 # EXAMPLES
 
@@ -535,7 +541,7 @@ index. Each set has an index of its own (cmarkfind-indexer(7)).
 search reads every set that is not ignored and merges them
 (cmarkfind-search(7)); search-set reads one (cmarkfind-search-set(7)).
 
-SET is the site as stats shows it, or its address with or without the scheme,
+SET is the site as list shows it, or its address with or without the scheme,
 the trailing slash and /.well-known/toc.opml, so rsdoiel.github.io names
 http://rsdoiel.github.io/.well-known/toc.opml; a folder is named by its path.
 A name that fits more than one set (the http and https of one host) is
@@ -645,33 +651,6 @@ See cmarkfind-exit-status(7).
 
 cmarkfind(1), cmarkfind-search(7), cmarkfind-set(7), cmarkfind-query(7)
 `},
-	{"stats", "say what the corpus holds", `# SYNOPSIS
-
-cmarkfind stats [OPTIONS]
-
-# DESCRIPTION
-
-Say what the corpus holds: pages and counts by site and tier, the file's size and its schema version,
-and, when there are any, the very common words the index holds without
-positions (see cmarkfind-indexer(7)); JSON has them as "document_only". A page
-whose text is too big for one index file (about two million Chinese or Japanese
-characters) is stored but left out of the index: a "not indexed" line names it
-(JSON: "not_indexed", a list, empty when nothing is missing) until the page is
-forgotten or replaced by a smaller one.
-
-# OPTIONS
-
--json
-: Write the result as JSON.
-
-# EXIT STATUS
-
-66 when there is no corpus yet. See cmarkfind-exit-status(7).
-
-# SEE ALSO
-
-cmarkfind(1), cmarkfind-corpus(7)
-`},
 	{"indexer-delete", "delete an index set and its pages, or all of them", `# SYNOPSIS
 
 cmarkfind indexer delete [OPTIONS] INDEX-SET
@@ -707,38 +686,6 @@ index go with its pages.
 
 cmarkfind(1), cmarkfind-indexer-build(7)
 `},
-	{"verbs", "list the verbs and their options", `# SYNOPSIS
-
-cmarkfind verbs [-json]
-
-# DESCRIPTION
-
-List every verb with a one-line summary. With -json the output is
-{"verbs": [{"name", "summary", "subverbs", "flags"}]}: the flags of each verb,
-each with its name and whether it is a switch ("bool": true) or takes a value.
-A verb with subverbs (indexer) lists the flags of each under "sub". The lists
-are read from the verbs themselves, the ones shell completion uses. It opens no
-corpus.
-
-# OPTIONS
-
--json
-: Write the list as JSON.
-
-# EXIT STATUS
-
-0
-: Success.
-
-2
-: An argument or an unknown option.
-
-See cmarkfind-exit-status(7).
-
-# SEE ALSO
-
-cmarkfind(1), cmarkfind-completion(7)
-`},
 	{"completion", "set up tab completion in bash or PowerShell", `# SYNOPSIS
 
 cmarkfind completion bash|powershell
@@ -750,7 +697,7 @@ cmarkfind completion bash|powershell -install | -uninstall | -check
 Write a completion script for a shell. It completes the verbs, indexer's
 subverbs, each verb's options, the help topics, and file names where a file is
 wanted (-db and the arguments of fill). The lists come from
-the verbs themselves (see cmarkfind-verbs(7)), so a new verb or option is
+the verbs themselves , so a new verb or option is
 completed with no change to the script generator.
 
 With no option the script goes to standard output. Load it for one session:
@@ -816,7 +763,7 @@ See cmarkfind-exit-status(7).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-verbs(7)
+cmarkfind(1)
 `},
 	{"query", "the search syntax", `# DESCRIPTION
 
@@ -901,7 +848,7 @@ that index holds the text that searches and snippets use. Nothing leaves the mac
 
 The file is named, in this order, by -db FILE, by the CMARKFIND_DB variable, or
 it is cmarkfind/corpus.db in your user data directory. fill creates it; search
-and stats need it to exist. Several programs may open it at once (WAL mode), and
+and list need it to exist. Several programs may open it at once (WAL mode), and
 cmarkbrowser searches and fills the same file.
 
 The tier says how a page came in: own (a site on disk), toc (a table of contents
@@ -917,7 +864,7 @@ only: no link, image, HTML or terminal hyperlink in it is made live.
 
 # SEE ALSO
 
-cmarkfind-indexer-build(7), cmarkfind-search(7), cmarkfind-stats(7), cmarkfind-forget(7)
+cmarkfind-indexer-build(7), cmarkfind-search(7), cmarkfind-list(7), cmarkfind-forget(7)
 `},
 	{"exit-status", "what the exit codes mean", `# DESCRIPTION
 
@@ -947,7 +894,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
   a published index has a lower generation than the one held (a rollback).
 
 66
-: A folder, the corpus (for search and stats) or a table of contents is missing;
+: A folder, the corpus (for search and list) or a table of contents is missing;
   a set is not known; an index is missing (no manifest.json in its folder), or
   a site publishes none (indexer download).
 

@@ -47,25 +47,27 @@ func TestAPageTooBigForTheIndexIsWarnedAboutAndTheCorpusStaysSearchable(t *testi
 	if r.code != 0 || !strings.Contains(r.out, "https://example.org/small.md") {
 		t.Fatalf("search: %+v", r)
 	}
-	r = do(t, "-db", db, "stats")
+	set := setNames(t, db)[0]
+	r = do(t, "-db", db, "list", set)
 	if r.code != 0 || !strings.Contains(r.out, "not indexed 1  https://example.org/huge.md") {
-		t.Errorf("stats text: %+v", r)
+		t.Errorf("list text: %+v", r)
 	}
-	j := parseJSON(t, do(t, "-db", db, "stats", "-json").out)
+	j := parseJSON(t, do(t, "-db", db, "list", "-json", set).out)
 	ni, ok := j["not_indexed"].([]any)
 	if !ok || len(ni) != 1 || ni[0] != "https://example.org/huge.md" {
-		t.Errorf("stats json not_indexed = %v", j["not_indexed"])
+		t.Errorf("list json not_indexed = %v", j["not_indexed"])
 	}
 }
 
 // A corpus with nothing missing says nothing about it.
-func TestStatsOfACorpusWithNothingMissingHasNoNotIndexedLine(t *testing.T) {
+func TestListOfASetWithNothingMissingHasNoNotIndexedLine(t *testing.T) {
 	db := filled(t)
-	r := do(t, "-db", db, "stats")
+	set := setNames(t, db)[0]
+	r := do(t, "-db", db, "list", set)
 	if strings.Contains(r.out, "not indexed") || r.errOut != "" {
 		t.Errorf("%+v", r)
 	}
-	if j := parseJSON(t, do(t, "-db", db, "stats", "-json").out); fmt.Sprint(j["not_indexed"]) != "[]" {
+	if j := parseJSON(t, do(t, "-db", db, "list", "-json", set).out); fmt.Sprint(j["not_indexed"]) != "[]" {
 		t.Errorf("not_indexed = %v", j["not_indexed"])
 	}
 }

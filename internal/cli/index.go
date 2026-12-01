@@ -26,10 +26,10 @@ import (
 func DefaultIndexDir(dbFile string) string { return corpus.DefaultIndexDir(dbFile) }
 
 func (o *out) indexer(ctx context.Context, dbFile string, args []string) error {
-	verb := "list" // a bare indexer lists
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		verb, args = args[0], args[1:]
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return fmt.Errorf("%w: indexer takes a verb (build, delete, download, reference, replace, refresh, validate)", ErrUsage)
 	}
+	verb, args := args[0], args[1:]
 	switch verb {
 	case "build":
 		return o.build(ctx, dbFile, args)
@@ -43,12 +43,10 @@ func (o *out) indexer(ctx context.Context, dbFile string, args []string) error {
 		return o.indexReplace(ctx, dbFile, args)
 	case "validate":
 		return o.indexValidate(ctx, dbFile, args)
-	case "list":
-		return o.indexList(ctx, dbFile, args)
 	case "refresh":
 		return o.indexRefresh(ctx, dbFile, args)
 	}
-	return fmt.Errorf("%w: unknown indexer verb %q (build, delete, download, reference, replace, refresh, validate, list)", ErrUsage, verb)
+	return fmt.Errorf("%w: unknown indexer verb %q (build, delete, download, reference, replace, refresh, validate)", ErrUsage, verb)
 }
 
 // indexSets resolves the optional SET argument of an indexer verb: the one set,
@@ -104,63 +102,6 @@ func (o *out) indexValidate(ctx context.Context, dbFile string, args []string) e
 		fmt.Fprintf(o.stdout, "%s\n", out)
 	}
 	return first
-}
-
-func (o *out) indexList(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("indexer list", o)
-	if err := parse(fset, args, o, j); err != nil {
-		return err
-	}
-	db, err := openExisting(dbFile)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	sets, err := indexSets(ctx, db, "list", fset.Args())
-	if err != nil {
-		return err
-	}
-	rows := []map[string]any{}
-	for _, s := range sets {
-		ix, ierr := index.Open(s.IndexDir)
-		if ierr != nil && !index.IsMissing(ierr) {
-			return fmt.Errorf("%s: %w", s.Name, ierr)
-		}
-		if ierr != nil {
-			rows = append(rows, map[string]any{"name": s.Name, "path": s.IndexDir, "built": false})
-			if !o.json {
-				fmt.Fprintf(o.stdout, "%s\nnot built\n", s.Name)
-			}
-			continue
-		}
-		docOnly := ix.DocumentOnly()
-		if docOnly == nil {
-			docOnly = []string{}
-		}
-		row := map[string]any{"name": s.Name, "source": s.Source, "path": s.IndexDir, "built": true, "pages": ix.Count(), "chunks": ix.Chunks(), "generation": ix.Generation(), "built_at": ix.Built(), "document_only": docOnly}
-		var ri *corpus.RemoteInfo
-		if s.Source != "local" { // a published index also says where it came from and how old the check is
-			if ri, err = db.RemoteInfoOf(ctx, s.Name); err != nil {
-				return err
-			}
-			row["manifest"], row["checked_at"] = ri.Manifest, ri.CheckedAt
-		}
-		rows = append(rows, row)
-		if !o.json {
-			fmt.Fprintf(o.stdout, "%s\nsource %s\npath %s\npages %d\nchunks %d\ngeneration %d\nbuilt %s\n", s.Name, s.Source, s.IndexDir, ix.Count(), ix.Chunks(), ix.Generation(), ix.Built())
-			if ri != nil {
-				fmt.Fprintf(o.stdout, "manifest %s\nchecked %s%s\n", ri.Manifest, ri.CheckedAt, ago(ri.CheckedAt))
-			}
-			if len(docOnly) > 0 {
-				fmt.Fprintf(o.stdout, "document-only %d  %s\n", len(docOnly), strings.Join(docOnly, " "))
-			}
-		}
-	}
-	if o.json {
-		out, _ := json.Marshal(map[string]any{"indexes": rows})
-		fmt.Fprintf(o.stdout, "%s\n", out)
-	}
-	return nil
 }
 
 // ago says how long ago an RFC 3339 time was, in the one largest unit, as

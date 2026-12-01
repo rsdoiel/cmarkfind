@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/rsdoiel/cmarkfind/corpus"
+	"github.com/rsdoiel/cmarkfind/index"
 )
 
 // set is the verb for the settings of an index set: ignore, unignore, fields. An
@@ -45,12 +47,20 @@ func (o *out) setList(ctx context.Context, dbFile string, args []string) error {
 	if err != nil {
 		return err
 	}
+	var size int64
+	if fi, err := os.Stat(dbFile); err == nil {
+		size = fi.Size()
+	}
 	if o.json {
 		rows := make([]map[string]any, 0, len(sets))
 		for _, s := range sets {
-			rows = append(rows, map[string]any{"name": s.Name, "source": s.Source, "pages": s.Pages, "ignored": s.Ignored, "built": s.Built})
+			row := map[string]any{"name": s.Name, "source": s.Source, "pages": s.Pages, "ignored": s.Ignored, "built": s.Built}
+			if _, err := o.indexFacts(ctx, db, s, row); err != nil { // one damaged index does not hide the others
+				row["index_error"] = err.Error()
+			}
+			rows = append(rows, row)
 		}
-		b, _ := json.Marshal(map[string]any{"sets": rows})
+		b, _ := json.Marshal(map[string]any{"sets": rows, "file": map[string]any{"path": dbFile, "bytes": size, "schema_version": corpus.SchemaVersion}})
 		fmt.Fprintf(o.stdout, "%s\n", b)
 		return nil
 	}
@@ -61,7 +71,38 @@ func (o *out) setList(ctx context.Context, dbFile string, args []string) error {
 		}
 		fmt.Fprintf(o.stdout, "%s  %s, %d %s%s\n", s.Name, kindWord(s.Source), s.Pages, plural(s.Pages, "page", "pages"), state)
 	}
+	fmt.Fprintf(o.stdout, "file %s, %d bytes, schema %d\n", dbFile, size, corpus.SchemaVersion)
 	return nil
+}
+
+// indexFacts adds to row what the set's index says about itself (generation,
+// chunks, when it was built, the words it holds without positions, the pages
+// left out for size and, for a downloaded or referenced set, where it came
+// from) and returns the same facts as lines of text.
+func (o *out) indexFacts(ctx context.Context, db *corpus.DB, s corpus.SetInfo, row map[string]any) ([]string, error) {
+	row["document_only"], row["not_indexed"] = s.DocumentOnly, s.NotIndexed
+	ix, err := index.Open(s.IndexDir)
+	if err != nil && !index.IsMissing(err) {
+		return nil, fmt.Errorf("%s: %w", s.Name, err)
+	}
+	var lines []string
+	if err == nil {
+		row["generation"], row["chunks"], row["built_at"] = ix.Generation(), ix.Chunks(), ix.Built()
+		lines = append(lines, fmt.Sprintf("generation %d\nchunks %d\nbuilt at %s", ix.Generation(), ix.Chunks(), ix.Built()))
+	}
+	if s.Source != "local" {
+		if ri, err := db.RemoteInfoOf(ctx, s.Name); err == nil {
+			row["manifest"], row["checked_at"] = ri.Manifest, ri.CheckedAt
+			lines = append(lines, fmt.Sprintf("manifest %s\nchecked %s%s", ri.Manifest, ri.CheckedAt, ago(ri.CheckedAt)))
+		}
+	}
+	if len(s.DocumentOnly) > 0 {
+		lines = append(lines, fmt.Sprintf("document-only %d  %s", len(s.DocumentOnly), strings.Join(s.DocumentOnly, " ")))
+	}
+	if len(s.NotIndexed) > 0 {
+		lines = append(lines, fmt.Sprintf("not indexed %d  %s", len(s.NotIndexed), strings.Join(s.NotIndexed, " ")))
+	}
+	return lines, nil
 }
 
 // oneSet resolves the single SET argument of a set verb.
@@ -111,6 +152,9 @@ func (o *out) setShow(ctx context.Context, dbFile string, args []string) error {
 			if s.Root != "" {
 				m["root"] = s.Root
 			}
+			if _, err := o.indexFacts(ctx, db, s, m); err != nil {
+				return err
+			}
 			b, _ := json.Marshal(m)
 			fmt.Fprintf(o.stdout, "%s\n", b)
 			return nil
@@ -127,6 +171,13 @@ func (o *out) setShow(ctx context.Context, dbFile string, args []string) error {
 			fl = []string{"none"}
 		}
 		fmt.Fprintf(o.stdout, "facets %s\n", strings.Join(fl, ", "))
+		lines, err := o.indexFacts(ctx, db, s, map[string]any{})
+		if err != nil {
+			return err
+		}
+		for _, l := range lines {
+			fmt.Fprintf(o.stdout, "%s\n", l)
+		}
 		return nil
 	}
 	return fmt.Errorf("%w: %s", corpus.ErrNoSet, fset.Arg(0))

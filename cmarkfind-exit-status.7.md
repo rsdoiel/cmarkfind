@@ -39,7 +39,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
   a published index has a lower generation than the one held (a rollback).
 
 66
-: A folder, the corpus (for search and stats) or a table of contents is missing;
+: A folder, the corpus (for search and list) or a table of contents is missing;
   a set is not known; an index is missing (no manifest.json in its folder), or
   a site publishes none (indexer download).
 

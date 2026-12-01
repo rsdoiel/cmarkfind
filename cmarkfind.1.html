@@ -79,12 +79,12 @@ cmarkfind-set(7).
 </dd>
 </dl>
 <p>indexer build SOURCE | delete INDEX-SET | download SITE | reference
-SITE | replace INDEX-SET indexer refresh [SET] | validate [SET] | list
-[SET] : Make, remove and keep index sets: build reads a site or folder,
-delete removes an index set, download keeps a copy of the index a site
-publishes, reference keeps only its manifest, replace makes one again
-from what it recorded, and refresh reads a manifest again. The indexes
-are kept in CMARKFIND_INDEX, else an index folder beside the corpus. See
+SITE | replace INDEX-SET indexer refresh [SET] | validate [SET] : Make,
+remove and keep index sets: build reads a site or folder, delete removes
+an index set, download keeps a copy of the index a site publishes,
+reference keeps only its manifest, replace makes one again from what it
+recorded, and refresh reads a manifest again. The indexes are kept in
+CMARKFIND_INDEX, else an index folder beside the corpus. See
 cmarkfind-indexer(7).</p>
 <dl>
 <dt>discover SITE</dt>
@@ -98,15 +98,10 @@ has; nothing is changed. See cmarkfind-discover(7).
 Run a search service for this machine only (127.0.0.1): Markdown, HTML
 and JSON results with paging, an OpenSearch description for a browser’s
 search box (named by a Link header on every response, for clients that
-read Markdown), and, unless turned off, version, stats and the list of
-sets. port N runs it once on one port; set and show keep its settings
-(port, concurrency, results, css, info, title) in the corpus. See
+read Markdown), and, unless turned off, version and the list of sets.
+port N runs it once on one port; set and show keep its settings (port,
+concurrency, results, css, info, title) in the corpus. See
 cmarkfind-server(7).
-</dd>
-<dt>stats <a href="#options">OPTIONS</a></dt>
-<dd>
-Say what the corpus holds: pages and counts by site and tier, the file’s
-size and schema version. Option: -json.
 </dd>
 </dl>
 <p>indexer delete <a href="#options">OPTIONS</a> INDEX-SET indexer
@@ -114,11 +109,6 @@ delete -all : Delete the pages stored from one site (named as for fill),
 or every page. -dry-run says how many pages would go and deletes
 nothing. Exit 1 when SITE stored nothing.</p>
 <dl>
-<dt>verbs [-json]</dt>
-<dd>
-List the verbs with a line each; with -json also their options. See
-cmarkfind-verbs(7).
-</dd>
 <dt>completion bash|powershell [-install | -uninstall | -check]</dt>
 <dd>
 Write a tab-completion script for bash or PowerShell, or install it,
@@ -137,7 +127,7 @@ page of section 7, cmarkfind-TOPIC(7).
 <dd>
 The corpus file. Default: the CMARKFIND_DB variable, else
 cmarkfind/corpus.db in the user’s data directory. fill creates it;
-search and stats need it.
+search and list need it.
 </dd>
 <dt>-help, -version, -license</dt>
 <dd>
@@ -174,7 +164,7 @@ an index is damaged.
 </dd>
 <dt>66</dt>
 <dd>
-A folder, the corpus (for search and stats), a table of contents, an
+A folder, the corpus (for search and list), a table of contents, an
 index or a set is missing.
 </dd>
 <dt>69</dt>
@@ -214,15 +204,14 @@ A bug.
 cmarkfind indexer build https://rsdoiel.github.io
 cmarkfind search oberon compiler
 cmarkfind search -json &#39;&quot;shallow water&quot;&#39; | jq .
-cmarkfind stats
+cmarkfind list
 cmarkfind indexer delete ~/Sites/example.org</code></pre>
 <h1 id="see-also">SEE ALSO</h1>
 <p>cmarkfind-indexer-build(7), cmarkfind-indexer-delete(7),
 cmarkfind-list(7), cmarkfind-discover(7), cmarkfind-search(7),
 cmarkfind-search-set(7), cmarkfind-set(7), cmarkfind-indexer(7),
-cmarkfind-server(7), cmarkfind-stats(7), cmarkfind-verbs(7),
-cmarkfind-completion(7), cmarkfind-query(7), cmarkfind-corpus(7),
-cmarkfind-exit-status(7)</p>
+cmarkfind-server(7), cmarkfind-completion(7), cmarkfind-query(7),
+cmarkfind-corpus(7), cmarkfind-exit-status(7)</p>
 <p>markdownweb, cmarkbrowser, BonBon (Dave Winer)</p>
 </section>
 <footer>

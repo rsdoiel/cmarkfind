@@ -412,57 +412,6 @@ func plural(n int, one, many string) string {
 	return many
 }
 
-func (o *out) stats(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("stats", o)
-	if err := parse(fset, args, o, j); err != nil {
-		return err
-	}
-	if fset.NArg() != 0 {
-		return fmt.Errorf("%w: stats takes no arguments", ErrUsage)
-	}
-	db, err := openExisting(dbFile)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	st, err := db.Stats(ctx)
-	if err != nil {
-		return err
-	}
-	var size int64
-	if fi, err := os.Stat(dbFile); err == nil {
-		size = fi.Size()
-	}
-	docOnly := st.DocumentOnly
-	if docOnly == nil {
-		docOnly = []string{}
-	}
-	notIndexed := st.NotIndexed
-	if notIndexed == nil {
-		notIndexed = []string{}
-	}
-	if o.json {
-		sites := make([]map[string]any, 0, len(st.Sites))
-		for _, s := range st.Sites {
-			sites = append(sites, map[string]any{"site": s.Site, "tier": s.Tier, "pages": s.Pages})
-		}
-		b, _ := json.Marshal(map[string]any{"path": dbFile, "schema_version": st.SchemaVersion, "bytes": size, "pages": st.Pages, "sites": sites, "document_only": docOnly, "not_indexed": notIndexed})
-		fmt.Fprintf(o.stdout, "%s\n", b)
-		return nil
-	}
-	fmt.Fprintf(o.stdout, "path %s\nschema %d\nsize %d bytes\npages %d\n", dbFile, st.SchemaVersion, size, st.Pages)
-	if len(st.DocumentOnly) > 0 {
-		fmt.Fprintf(o.stdout, "document-only %d  %s\n", len(st.DocumentOnly), strings.Join(st.DocumentOnly, " "))
-	}
-	if len(st.NotIndexed) > 0 {
-		fmt.Fprintf(o.stdout, "not indexed %d  %s\n", len(st.NotIndexed), strings.Join(st.NotIndexed, " "))
-	}
-	for _, s := range st.Sites {
-		fmt.Fprintf(o.stdout, "%s  %d pages  %s\n", s.Tier, s.Pages, s.Site)
-	}
-	return nil
-}
-
 // indexWarnings prints what the corpus's index builds warned about, one line
 // each on standard error, after the command that caused the build.
 func (o *out) indexWarnings(db *corpus.DB) {

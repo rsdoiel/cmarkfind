@@ -44,8 +44,8 @@ func TestForgetDryRunDeletesNothingAndAllEmptiesTheCorpus(t *testing.T) {
 	if j := parseJSON(t, r.out); r.code != 0 || j["forgotten"] != float64(3) {
 		t.Errorf("%+v", r)
 	}
-	if st := parseJSON(t, do(t, "-db", db, "stats", "-json").out); st["pages"] != float64(0) {
-		t.Errorf("stats %v", st)
+	if st := parseJSON(t, do(t, "-db", db, "list", "-json").out); len(st["sets"].([]any)) != 0 {
+		t.Errorf("list %v", st)
 	}
 }
 

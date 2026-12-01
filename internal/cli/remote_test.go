@@ -638,15 +638,15 @@ func TestAMirrorWhoseFilesWereDamagedOnDiskIsLeftOutWithExit65WhenAlone(t *testi
 
 // ---- what list shows ------------------------------------------------------
 
-func TestIndexerListShowsTheSourceTheGenerationHeldAndWhenItWasChecked(t *testing.T) {
+func TestListShowsTheSourceTheGenerationHeldAndWhenItWasChecked(t *testing.T) {
 	s := publish(t, buildPublished(t, 6))
 	db := newDB(t)
 	do(t, "-db", db, "indexer", "download", s.root())
-	r := do(t, "-db", db, "indexer", "list", "-json")
+	r := do(t, "-db", db, "list", "-json")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	rows := parseJSON(t, r.out)["indexes"].([]any)
+	rows := parseJSON(t, r.out)["sets"].([]any)
 	if len(rows) != 1 {
 		t.Fatalf("rows %v", rows)
 	}
@@ -654,7 +654,7 @@ func TestIndexerListShowsTheSourceTheGenerationHeldAndWhenItWasChecked(t *testin
 	if m["source"] != "mirror" || m["generation"] != float64(6) || m["checked_at"] == nil || m["checked_at"] == "" || m["manifest"] != s.URL+"/cmarkfind/manifest.json" {
 		t.Errorf("row %v", m)
 	}
-	if txt := do(t, "-db", db, "indexer", "list"); !strings.Contains(txt.out, "mirror") || !strings.Contains(txt.out, "checked") {
+	if txt := do(t, "-db", db, "list", rows[0].(map[string]any)["name"].(string)); !strings.Contains(txt.out, "downloaded") || !strings.Contains(txt.out, "checked") {
 		t.Errorf("text: %q", txt.out)
 	}
 }

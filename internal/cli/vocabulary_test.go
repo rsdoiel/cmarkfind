@@ -9,7 +9,7 @@ import (
 // mean one. The verb and flag names they mention stay until phase 2.
 
 func TestAMissingFileSaysNoIndexSets(t *testing.T) {
-	r := do(t, "-db", t.TempDir()+"/none.db", "stats")
+	r := do(t, "-db", t.TempDir()+"/none.db", "list")
 	if r.code == 0 || !strings.Contains(r.errOut, "no index sets at ") {
 		t.Errorf("%+v", r)
 	}

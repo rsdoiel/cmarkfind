@@ -7,7 +7,7 @@ cmarkfind is a personal search engine for the Markdown web. It keeps the pages o
 cmarkfind fill https://rsdoiel.github.io
 cmarkfind fill ~/Sites/example.org
 cmarkfind search oberon compiler
-cmarkfind stats
+cmarkfind list
 ~~~
 
 A build reads the whole site every time. Each site is an index set with an index of its own: `search` reads every set, `search-set NAME` reads one, and `set ignore NAME` leaves a near-duplicate copy out of a lookup. A folder of notes with no outline is read with `fill -name NAME FOLDER` and searched like any site. `exclude` keeps an address prefix out of the corpus; `forget` deletes a site's pages. `pin` puts a page first among the matches and `tag` gives it your own words; `search -pinned` and `search -tag` find them again. A site can publish its own index (`indexer discover SITE` finds it, `indexer add SITE` keeps a mirror that searches offline, `indexer add -reference SITE` keeps only the manifest), and `cmarkfind server` offers the corpus as a search service on this machine. `cmarkfind -help` is the manual; `cmarkfind help index` lists the topics (one for each verb, and the query syntax, the corpus and the exit codes); `cmarkfind help TOPIC` shows one.
@@ -33,9 +33,7 @@ The corpus is `cmarkfind/corpus.db` in your user data directory, or the file nam
   - [cmarkfind-set(7)](cmarkfind-set.7.md)
   - [cmarkfind-indexer(7)](cmarkfind-indexer.7.md)
   - [cmarkfind-server(7)](cmarkfind-server.7.md)
-  - [cmarkfind-stats(7)](cmarkfind-stats.7.md)
   - [cmarkfind-indexer-delete(7)](cmarkfind-indexer-delete.7.md)
-  - [cmarkfind-verbs(7)](cmarkfind-verbs.7.md)
   - [cmarkfind-completion(7)](cmarkfind-completion.7.md)
   - [cmarkfind-query(7)](cmarkfind-query.7.md)
   - [cmarkfind-corpus(7)](cmarkfind-corpus.7.md)

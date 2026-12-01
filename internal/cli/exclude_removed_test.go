@@ -14,9 +14,9 @@ func TestExcludeAndUnexcludeAreUnknownVerbs(t *testing.T) {
 			t.Errorf("%s: exit %d, want 2 (unknown verb); out %q err %q", verb, r.code, r.out, r.errOut)
 		}
 	}
-	r := do(t, "verbs")
+	r := do(t, "help")
 	if strings.Contains(r.out, "exclude") {
-		t.Errorf("verbs still lists exclude: %q", r.out)
+		t.Errorf("help still lists exclude: %q", r.out)
 	}
 }
 
@@ -27,12 +27,12 @@ func TestNoHelpTopicOrReportMentionsExclusions(t *testing.T) {
 		}
 	}
 	db := filled(t)
-	r := do(t, "-db", db, "stats")
+	r := do(t, "-db", db, "list")
 	if strings.Contains(r.out, "excluded") {
-		t.Errorf("stats mentions exclusions: %q", r.out)
+		t.Errorf("list mentions exclusions: %q", r.out)
 	}
-	r = do(t, "-db", db, "-json", "stats")
+	r = do(t, "-db", db, "list", "-json")
 	if strings.Contains(r.out, "excluded") {
-		t.Errorf("stats JSON mentions exclusions: %q", r.out)
+		t.Errorf("list JSON mentions exclusions: %q", r.out)
 	}
 }

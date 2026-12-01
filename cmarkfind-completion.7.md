@@ -22,7 +22,7 @@ cmarkfind completion bash|powershell -install | -uninstall | -check
 Write a completion script for a shell. It completes the verbs, indexer's
 subverbs, each verb's options, the help topics, and file names where a file is
 wanted (-db and the arguments of fill). The lists come from
-the verbs themselves (see cmarkfind-verbs(7)), so a new verb or option is
+the verbs themselves , so a new verb or option is
 completed with no change to the script generator.
 
 With no option the script goes to standard output. Load it for one session:
@@ -88,4 +88,4 @@ See cmarkfind-exit-status(7).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-verbs(7)
+cmarkfind(1)

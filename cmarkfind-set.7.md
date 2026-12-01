@@ -30,7 +30,7 @@ index. Each set has an index of its own (cmarkfind-indexer(7)).
 search reads every set that is not ignored and merges them
 (cmarkfind-search(7)); search-set reads one (cmarkfind-search-set(7)).
 
-SET is the site as stats shows it, or its address with or without the scheme,
+SET is the site as list shows it, or its address with or without the scheme,
 the trailing slash and /.well-known/toc.opml, so rsdoiel.github.io names
 http://rsdoiel.github.io/.well-known/toc.opml; a folder is named by its path.
 A name that fits more than one set (the http and https of one host) is

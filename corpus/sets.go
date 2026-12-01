@@ -57,6 +57,8 @@ type SetInfo struct {
 	IndexDir      string
 	Built         bool
 	Root          string // the folder of a collection; empty for any other set
+	DocumentOnly  []string // words the set's index holds without positions
+	NotIndexed    []string // pages the last build left out: too big for an index file
 }
 
 // slug is a readable, folder-safe form of a site key.
@@ -138,7 +140,7 @@ func (d *DB) SetsReadOnly(ctx context.Context) ([]SetInfo, error) {
 func (d *DB) listSets(ctx context.Context) ([]SetInfo, error) {
 	rows, err := d.sql.QueryContext(ctx, `
 SELECT s.site, s.source, s.ignored, s.fields_version, s.fields,
-       coalesce((SELECT root FROM collections c WHERE c.name = s.site), '')
+       coalesce((SELECT root FROM collections c WHERE c.name = s.site), ''), s.document_only, s.not_indexed
 FROM sets s ORDER BY s.site`)
 	if err != nil {
 		return nil, classify(err)
@@ -148,9 +150,11 @@ FROM sets s ORDER BY s.site`)
 	for rows.Next() {
 		var s SetInfo
 		var ign int
-		if err := rows.Scan(&s.Name, &s.Source, &ign, &s.FieldsVersion, &s.Fields, &s.Root); err != nil {
+		var only, skipped string
+		if err := rows.Scan(&s.Name, &s.Source, &ign, &s.FieldsVersion, &s.Fields, &s.Root, &only, &skipped); err != nil {
 			return nil, classify(err)
 		}
+		s.DocumentOnly, s.NotIndexed = splitLines(only), splitLines(skipped)
 		s.Ignored = ign != 0
 		s.IndexDir = d.SetIndexDir(s.Name)
 		_, ferr := os.Stat(filepath.Join(s.IndexDir, "manifest.json"))
@@ -565,4 +569,15 @@ func hasSet(sets []SetInfo, name string) bool {
 		}
 	}
 	return false
+}
+
+// splitLines is the non-empty lines of s; never nil.
+func splitLines(s string) []string {
+	out := []string{}
+	for _, l := range strings.Split(s, "\n") {
+		if l != "" {
+			out = append(out, l)
+		}
+	}
+	return out
 }

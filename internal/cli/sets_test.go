@@ -586,7 +586,7 @@ func TestAnUnparsableDateIsAWarningOnFillAndTheExitIs0(t *testing.T) {
 	if r := do(t, "-db", db, "search", "zebra"); r.code != 0 {
 		t.Errorf("both pages are found by their text: %+v", r)
 	}
-	if r := do(t, "-db", db, "stats"); !strings.Contains(r.out, "schema 9") {
+	if r := do(t, "-db", db, "list"); !strings.Contains(r.out, "schema 9") {
 		t.Errorf("schema: %q", r.out)
 	}
 }
@@ -691,13 +691,13 @@ func TestADamagedSetIndexIsExit65AndTheOtherSetsStillValidate(t *testing.T) {
 // ---- documentation the registry tests enforce ---------------------------------------------
 
 func TestTheSetVerbsAreInTheRegistryAndCompletion(t *testing.T) {
-	r := do(t, "verbs", "-json")
+	r := do(t, "help")
 	if r.code != 0 {
-		t.Fatalf("verbs: %+v", r)
+		t.Fatalf("help: %+v", r)
 	}
-	for _, want := range []string{`"set"`, `"search-set"`, `"ignore"`, `"unignore"`} {
+	for _, want := range []string{"set", "search-set"} {
 		if !strings.Contains(r.out, want) {
-			t.Errorf("verbs -json does not list %s", want)
+			t.Errorf("help does not list %s", want)
 		}
 	}
 	r = do(t, "completion", "bash")
