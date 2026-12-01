@@ -89,11 +89,11 @@ func (s *Server) root(w http.ResponseWriter, r *http.Request, f format) {
 		return
 	}
 	var b strings.Builder
-	b.WriteString("# " + render.Text(s.set.Title) + "\n\nSearch the Markdown pages in this cmarkfind corpus.\n\n")
+	b.WriteString("# " + render.Text(s.set.Title) + "\n\nSearch the index sets of this cmarkfind.\n\n")
 	b.WriteString("- Search: `/search?q=QUERY`, for example [/search?q=example](/search?q=example). The page, `.html` and `.json` are the Markdown, HTML and JSON of one search; `set`, `count` and `startIndex` are the other parameters.\n")
 	b.WriteString("- The description for a browser's search box: [/opensearch.xml](/opensearch.xml)\n")
 	if s.set.Info {
-		b.WriteString("- The program's version: [/version](/version)\n- This server's settings and counts: [/stats](/stats)\n- The sets that can be searched: [/sets](/sets)\n")
+		b.WriteString("- The program's version: [/version](/version)\n- This server's settings and counts: [/stats](/stats)\n- The index sets that can be searched: [/sets](/sets)\n")
 	}
 	reply(w, f, b.String())
 }
@@ -143,12 +143,12 @@ var pageTemplate = template.Must(template.New("page").Parse(`<!doctype html>
 {{if .Set}}<input type="hidden" name="set" value="{{.Set}}">
 {{end}}<button type="submit">Search</button>
 </form>
-{{if .Root}}<p>Search the Markdown pages in this cmarkfind corpus. The same search is at <a href="/search?q=example">/search</a> as Markdown, <a href="/search.html?q=example">/search.html</a> and <a href="/search.json?q=example">/search.json</a>.</p>
+{{if .Root}}<p>Search the index sets of this cmarkfind. The same search is at <a href="/search?q=example">/search</a> as Markdown, <a href="/search.html?q=example">/search.html</a> and <a href="/search.json?q=example">/search.json</a>.</p>
 <p>The description for a browser's search box is at <a href="/opensearch.xml">/opensearch.xml</a>.</p>
 {{if .Info}}<ul>
 <li><a href="/version.html">version</a></li>
 <li><a href="/stats.html">stats</a></li>
-<li><a href="/sets.html">sets</a></li>
+<li><a href="/sets.html">index sets</a></li>
 </ul>
 {{end}}{{end}}{{if .Position}}<p>{{.Position}}</p>
 {{end}}{{if .Lines}}<dl>

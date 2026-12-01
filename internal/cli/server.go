@@ -198,9 +198,9 @@ func (o *out) serverRun(ctx context.Context, dbFile string, args []string, mode 
 	}
 	defer ln.Close()
 	if n, err := needBuild(ctx, db); err == nil && n > 0 {
-		verb := "sets have no current index and are"
+		verb := "index sets have no current index and are"
 		if n == 1 {
-			verb = "set has no current index and is"
+			verb = "index set has no current index and is"
 		}
 		fmt.Fprintf(o.stderr, "%s: warning: %d %s left out of searches; run cmarkfind indexer build\n", appName, n, verb)
 	}

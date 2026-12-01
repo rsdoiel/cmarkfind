@@ -187,7 +187,7 @@ func parse(fs *flag.FlagSet, args []string, o *out, j *bool) error {
 // openExisting opens a corpus that must already exist.
 func openExisting(path string) (*corpus.DB, error) {
 	if _, err := os.Stat(path); err != nil {
-		return nil, fmt.Errorf("no corpus at %s: %w", path, err)
+		return nil, fmt.Errorf("no index sets at %s: %w", path, err)
 	}
 	db, err := corpus.Open(path)
 	if err == nil {
@@ -442,7 +442,7 @@ func (o *out) runSearch(ctx context.Context, dbFile string, args []string, verb 
 	res, err := db.SearchWith(ctx, strings.Join(rest, " "), opts)
 	o.indexWarnings(db)
 	if errors.Is(err, corpus.ErrAllIgnored) {
-		return negative("every set is ignored; set unignore NAME brings one back, or search-set NAME searches one anyway")
+		return negative("every index set is ignored; set unignore NAME brings one back, or search-set NAME searches one anyway")
 	}
 	if err != nil {
 		return err

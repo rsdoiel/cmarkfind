@@ -266,7 +266,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, f format) {
 	if v := firstValue(q, "set"); v != "" {
 		key, err := s.db.ResolveSet(r.Context(), v)
 		if err != nil {
-			fail(w, http.StatusBadRequest, "set: no one set has that name")
+			fail(w, http.StatusBadRequest, "set: no index set has that name")
 			return
 		}
 		set = key
@@ -296,10 +296,10 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, f format) {
 	case errors.Is(err, corpus.ErrAllIgnored):
 		res, err = &corpus.Results{}, nil
 	case errors.Is(err, corpus.ErrNeedsBuild):
-		fail(w, http.StatusServiceUnavailable, "the index of that set needs building")
+		fail(w, http.StatusServiceUnavailable, "the index of that index set needs building")
 		return
 	case errors.Is(err, corpus.ErrNoSet), errors.Is(err, corpus.ErrAmbiguousSet):
-		fail(w, http.StatusBadRequest, "set: no one set has that name")
+		fail(w, http.StatusBadRequest, "set: no index set has that name")
 		return
 	case errors.Is(err, fetch.ErrUnavailable):
 		s.logf("a published index could not be reached: %v", err)

@@ -35,7 +35,7 @@ func (s *Server) description(w http.ResponseWriter, r *http.Request) {
 	params := "?q={searchTerms}&count={count?}&startIndex={startIndex?}"
 	doc := osdDoc{
 		ShortName:   s.set.Title,
-		Description: "Search the Markdown pages in this cmarkfind corpus",
+		Description: "Search the index sets of this cmarkfind",
 		Input:       "UTF-8",
 		Output:      "UTF-8",
 		Urls: []osdUrl{
@@ -89,14 +89,14 @@ func (s *Server) sets(w http.ResponseWriter, r *http.Request, f format) {
 		}
 		replyJSON(w, map[string]any{"sets": rows})
 	case formatHTML:
-		pg := htmlPage{Title: "Sets", CSS: s.set.CSS, Head: []string{"name", "source", "pages", "ignored", "built"}}
+		pg := htmlPage{Title: "Index sets", CSS: s.set.CSS, Head: []string{"name", "source", "pages", "ignored", "built"}}
 		for _, x := range list {
 			pg.Rows = append(pg.Rows, []string{render.Clean(x.Name), x.Source, strconv.Itoa(x.Pages), yesNo(x.Ignored), yesNo(x.Built)})
 		}
 		s.writeHTML(w, pg)
 	default:
 		var b strings.Builder
-		b.WriteString("# Sets\n\n")
+		b.WriteString("# Index sets\n\n")
 		for _, x := range list {
 			fmt.Fprintf(&b, "- %s: %s, %d %s, ignored %s, built %s\n", render.Text(x.Name), x.Source, x.Pages, plural(x.Pages), yesNo(x.Ignored), yesNo(x.Built))
 		}
@@ -203,7 +203,7 @@ func statRows(s *Server, m map[string]any) [][2]string {
 		[2]string{"uptime seconds", fmt.Sprint(m["uptime_seconds"])},
 		[2]string{"requests 2xx", fmt.Sprint(rq["2xx"])}, [2]string{"requests 4xx", fmt.Sprint(rq["4xx"])}, [2]string{"requests 5xx", fmt.Sprint(rq["5xx"])},
 		[2]string{"searches", fmt.Sprint(m["searches"])}, [2]string{"in flight", fmt.Sprint(m["in_flight"])}, [2]string{"turned away busy", fmt.Sprint(m["busy"])},
-		[2]string{"sets", fmt.Sprint(c["sets"])}, [2]string{"pages", fmt.Sprint(c["pages"])},
-		[2]string{"local sets", fmt.Sprint(c["local"])}, [2]string{"mirror sets", fmt.Sprint(c["mirror"])}, [2]string{"reference sets", fmt.Sprint(c["reference"])})
+		[2]string{"index sets", fmt.Sprint(c["sets"])}, [2]string{"pages", fmt.Sprint(c["pages"])},
+		[2]string{"built index sets", fmt.Sprint(c["local"])}, [2]string{"downloaded index sets", fmt.Sprint(c["mirror"])}, [2]string{"referenced index sets", fmt.Sprint(c["reference"])})
 	return rows
 }
