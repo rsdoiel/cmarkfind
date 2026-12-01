@@ -274,7 +274,7 @@ func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) er
 		}
 		rep, err := db.FillCollection(ctx, name, info.Root, toc.Limits{})
 		if rep != nil {
-			o.report(rep, false)
+			o.report(rep)
 		}
 		o.indexWarnings(db)
 		return err

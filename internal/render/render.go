@@ -216,8 +216,8 @@ func FacetsJSON(facets []corpus.FacetField) map[string]any {
 	return out
 }
 
-/** JSON is the object `search -json` prints for a result: hits, searched,
- * pending and facets.
+/** JSON is the object `search -json` prints for a result: hits, searched
+ * and facets.
  *
  * Parameters:
  *   res (*corpus.Results) — the result
@@ -233,6 +233,6 @@ func JSON(res *corpus.Results) map[string]any {
 	for _, h := range res.Hits {
 		hits = append(hits, map[string]any{"address": h.Address, "title": h.Title, "site": h.Site, "tier": h.Tier, "snippet": h.Snippet, "anchor": h.Anchor})
 	}
-	m := map[string]any{"hits": hits, "searched": res.Searched, "pending": res.Pending, "facets": FacetsJSON(res.Facets)}
+	m := map[string]any{"hits": hits, "searched": res.Searched, "facets": FacetsJSON(res.Facets)}
 	return m
 }

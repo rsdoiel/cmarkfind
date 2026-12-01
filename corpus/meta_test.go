@@ -141,8 +141,8 @@ func TestAVersion6FileGainsMetaAndTheNextFillRefreshesEveryPage(t *testing.T) {
 	}
 }
 
-// A web page whose meta is empty is asked for again without If-None-Match, once.
-func TestAWebPageWithNoMetaIsRefetchedOnceWithoutAValidator(t *testing.T) {
+// A web page whose meta is empty is read again and rewritten, once; no read sends If-None-Match.
+func TestAWebPageWithNoMetaIsRewrittenOnce(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	w := newWebSite(t, map[string]string{"/a.md": "---\nauthor: Ann\n---\nBody.\n", "/b.md": "# B\n\nBody.\n"})
@@ -161,7 +161,7 @@ func TestAWebPageWithNoMetaIsRefetchedOnceWithoutAValidator(t *testing.T) {
 		t.Errorf("meta %v", m)
 	}
 	r, _ = fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
-	if r.Unchanged != 2 || w.inm("/a.md") == "" {
+	if r.Unchanged != 2 || w.inm("/a.md") != "" {
 		t.Errorf("the fill after: %+v, If-None-Match %q", r, w.inm("/a.md"))
 	}
 }

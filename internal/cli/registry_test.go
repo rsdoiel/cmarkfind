@@ -78,7 +78,7 @@ func flagNames(fl []flagInfo) string {
 // The flags are read from the verbs' own FlagSets, so the table cannot drift.
 func TestVerbFlagsAreReadFromTheVerbs(t *testing.T) {
 	cases := map[string]string{
-		"indexer build":     "batch depth every json max-pages name pause robots site-url until-done user-agent",
+		"indexer build":     "depth json max-pages name pause robots site-url user-agent",
 		"search":            "json limit",
 		"search-set":        "json limit",
 		"list":              "json",

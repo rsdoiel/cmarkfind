@@ -65,7 +65,6 @@ type FacetField struct {
  * Fields:
  *   Hits ([]Hit)    — best first
  *   Searched (int)  — pages the corpus holds that could have matched
- *   Pending (int)   — pages the sites list that have not been fetched yet
  *
  * Example:
  *   fmt.Printf("%d hits, searched %d pages\n", len(r.Hits), r.Searched)
@@ -74,7 +73,6 @@ type Results struct {
 	Facets   []FacetField
 	Hits     []Hit
 	Searched int
-	Pending  int
 	Total    int // every match of the sets searched, after curation, whatever Offset and Limit cut (a query search; 0 for a filter listing)
 }
 
@@ -178,9 +176,6 @@ func (d *DB) SearchWith(ctx context.Context, query string, opts SearchOptions) (
 	}
 	for _, e := range extras {
 		res.Searched += e.Index.Count()
-	}
-	if res.Pending, err = d.pending(ctx); err != nil {
-		return nil, err
 	}
 	// the sets a search reads bound the pages that can match
 	frag, fargs := " AND p.site IN "+in, append([]any{}, inArgs...)
@@ -300,19 +295,4 @@ func (d *DB) setsAndExtras(ctx context.Context, opts SearchOptions) ([]string, [
 		extras = nil // a stored set named alone
 	}
 	return sites, extras, nil
-}
-
-// pendingSQL is, per site, what it lists less what is stored (and not gone) and
-// what was asked about and not stored, never below zero.
-const pendingSQL = `
-SELECT s.site AS site, max(0, s.listed
-	- (SELECT count(*) FROM pages p WHERE p.site = s.site AND p.gone_at = '')
-	- (SELECT count(*) FROM attempts a WHERE a.site = s.site)) AS pending
-FROM sites s`
-
-// pending is the number of listed pages not fetched yet, over every site.
-func (d *DB) pending(ctx context.Context) (int, error) {
-	var n int
-	err := d.sql.QueryRowContext(ctx, `SELECT coalesce(sum(pending), 0) FROM (`+pendingSQL+`)`).Scan(&n)
-	return n, classify(err)
 }

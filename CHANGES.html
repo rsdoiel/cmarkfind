@@ -69,6 +69,21 @@ keys of search results and <code>stats</code>. Schema 8 drops the
 schema 7; an older cmarkfind or cmarkbrowser exits 65 on that file.
 Front matter <code>tags</code> and <code>keywords</code> are searched as
 fields.</li>
+<li><strong>A web build reads the whole site every time.</strong>
+<code>-batch</code>, <code>-every</code> and <code>-until-done</code>
+are removed, with <code>remaining</code> in the report,
+<code>pending</code> in <code>search</code> and <code>stats</code>, and
+the stored etag comparison: every listed page is asked for in full, and
+a page whose text did not change is not rewritten. A failed run leaves
+the stored pages and the index as they were. The <code>attempts</code>
+and <code>sites</code> tables are no longer created; an old file keeps
+them until the schema change that follows.</li>
+<li><strong><code>exclude</code> and <code>unexclude</code> are
+removed</strong>, with the exclusion count in build reports and
+<code>stats</code> and their help topics. Leave a page out of a site’s
+<code>toc.opml</code> to keep it out of an index set. The
+<code>excluded</code> table is no longer created; an old file keeps it
+until the schema change that follows.</li>
 <li>Help topics: <code>fill</code> and <code>forget</code> are
 <code>indexer-build</code> and <code>indexer-delete</code>,
 <code>list</code> is new, and <code>pin</code>, <code>unpin</code>,

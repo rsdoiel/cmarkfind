@@ -33,9 +33,8 @@ the same file.</p>
 cmarkfind fill ~/Sites/example.org
 cmarkfind search oberon compiler
 cmarkfind stats</code></pre>
-<p>A big site can be read a few pages at a time with
-<code>fill -batch 25 -every 1h -until-done</code>. Each site is an index
-set with an index of its own: <code>search</code> reads every set,
+<p>A build reads the whole site every time. Each site is an index set
+with an index of its own: <code>search</code> reads every set,
 <code>search-set NAME</code> reads one, and <code>set ignore NAME</code>
 leaves a near-duplicate copy out of a lookup. A folder of notes with no
 outline is read with <code>fill -name NAME FOLDER</code> and searched

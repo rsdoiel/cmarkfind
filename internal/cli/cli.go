@@ -77,7 +77,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
  *   int — the exit code
  *
  * Example:
- *   code := cli.RunContext(ctx, []string{"fill", "-batch", "50", "-every", "10m", addr}, os.Stdout, os.Stderr)
+ *   code := cli.RunContext(ctx, []string{"indexer", "build", addr}, os.Stdout, os.Stderr)
  */
 func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	o := &out{stdout: stdout, stderr: stderr}
@@ -203,32 +203,21 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 	ua := fset.String("user-agent", "", "")
 	maxPages := fset.Int("max-pages", 0, "")
 	depth := fset.Int("depth", 0, "")
-	batch := fset.Int("batch", 0, "")
-	every := fset.Duration("every", 0, "")
-	untilDone := fset.Bool("until-done", false, "")
 	siteURL := fset.String("site-url", "", "")
 	name := fset.String("name", "", "")
-	every0 := false
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
 	named, depthSet := false, false
 	fset.Visit(func(f *flag.Flag) {
-		every0 = every0 || f.Name == "every"
 		named = named || f.Name == "name"
 		depthSet = depthSet || f.Name == "depth"
 	})
 	if fset.NArg() != 1 {
 		return fmt.Errorf("%w: indexer build takes one SOURCE, a folder or an http(s) address", ErrUsage)
 	}
-	if *maxPages < 0 || *depth < 0 || *pause < 0 || *batch < 0 {
-		return fmt.Errorf("%w: -max-pages, -depth, -pause and -batch must not be negative", ErrUsage)
-	}
-	if every0 && (*every <= 0 || *batch == 0) {
-		return fmt.Errorf("%w: -every needs a positive duration and -batch N", ErrUsage)
-	}
-	if *untilDone && !every0 {
-		return fmt.Errorf("%w: -until-done goes with -every", ErrUsage)
+	if *maxPages < 0 || *depth < 0 || *pause < 0 {
+		return fmt.Errorf("%w: -max-pages, -depth and -pause must not be negative", ErrUsage)
 	}
 	src := fset.Arg(0)
 	lim := toc.Limits{Pages: *maxPages, Depth: *depth}
@@ -256,9 +245,6 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 			return fmt.Errorf("%w: -name %q: 1 to 40 of a-z, 0-9, - and _, starting with a letter or digit", ErrUsage, *name)
 		}
 	}
-	if !remote && *batch > 0 {
-		return fmt.Errorf("%w: -batch and -every are for web sites; a folder is read whole", ErrUsage)
-	}
 	if !remote {
 		st, err := os.Stat(src)
 		if err != nil {
@@ -285,7 +271,7 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 	if named {
 		rep, err := db.FillCollection(ctx, *name, src, lim)
 		if rep != nil {
-			o.report(rep, false)
+			o.report(rep)
 		}
 		o.indexWarnings(db)
 		return err
@@ -293,7 +279,7 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 	if !remote {
 		rep, err := db.FillLocalWith(ctx, src, lim, corpus.FillOptions{SiteURL: *siteURL})
 		if rep != nil {
-			o.report(rep, false)
+			o.report(rep)
 			if rep.Placeholder > 0 {
 				fmt.Fprintf(o.stderr, "%s: warning: %d pages are stored under http://site.local/ because the outline lists relative links; give the published address with -site-url\n", appName, rep.Placeholder)
 			}
@@ -306,45 +292,15 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 		agent = appName + "/" + cmarkfind.Version
 	}
 	f := fetch.New(fetch.Options{UserAgent: agent, Pause: *pause, Robots: *robots})
-	once := func() (*corpus.FillReport, error) {
-		rep, err := db.FillRemoteWith(ctx, f, tocURL, lim, corpus.FillOptions{Batch: *batch})
-		if errors.Is(err, corpus.ErrRemoteSet) { // the set is made from a published index; a fill is not for it
-			return nil, negative("%v", err)
-		}
-		if rep != nil {
-			o.report(rep, *batch > 0)
-		}
-		o.indexWarnings(db)
-		return rep, err
+	rep, err := db.FillRemote(ctx, f, tocURL, lim)
+	if errors.Is(err, corpus.ErrRemoteSet) { // the set is made from a published index; a fill is not for it
+		return negative("%v", err)
 	}
-	if !every0 {
-		_, err := once()
-		return err
+	if rep != nil {
+		o.report(rep)
 	}
-	// -every: batch after batch until interrupted (or, with -until-done, until
-	// nothing remains). A failed batch is reported and the loop goes on; the
-	// end carries the first failure's class.
-	var first error
-	for {
-		rep, err := once()
-		if ctx.Err() != nil {
-			return first
-		}
-		if err != nil {
-			fmt.Fprintf(o.stderr, "%s: %s\n", appName, strings.ReplaceAll(err.Error(), "\n", " "))
-			if first == nil {
-				first = err
-			}
-		}
-		if *untilDone && rep != nil && err == nil && rep.Remaining == 0 {
-			return first
-		}
-		select {
-		case <-ctx.Done():
-			return first
-		case <-time.After(*every):
-		}
-	}
+	o.indexWarnings(db)
+	return err
 }
 
 // source says whether src names a site on the web, and gives the address of its
@@ -368,18 +324,15 @@ func source(src string) (remote bool, key string, err error) {
 	return false, abs, nil
 }
 
-func (o *out) report(r *corpus.FillReport, batched bool) {
+func (o *out) report(r *corpus.FillReport) {
 	if o.json {
 		b, _ := json.Marshal(map[string]any{"added": r.Added, "updated": r.Updated, "unchanged": r.Unchanged, "gone": r.Gone,
-			"missing": r.Missing, "failed": r.Failed, "forbidden": r.Forbidden, "skipped": r.Skipped, "listed": r.Listed, "remaining": r.Remaining, "complete": r.Complete})
+			"missing": r.Missing, "failed": r.Failed, "forbidden": r.Forbidden, "skipped": r.Skipped, "listed": r.Listed, "complete": r.Complete})
 		fmt.Fprintf(o.stdout, "%s\n", b)
 		return
 	}
 	fmt.Fprintf(o.stdout, "added %d, updated %d, unchanged %d, gone %d, missing %d, failed %d, forbidden %d, skipped %d\n",
 		r.Added, r.Updated, r.Unchanged, r.Gone, r.Missing, r.Failed, r.Forbidden, r.Skipped)
-	if batched {
-		fmt.Fprintf(o.stdout, "listed %d, remaining %d\n", r.Listed, r.Remaining)
-	}
 	if !r.Complete {
 		fmt.Fprintln(o.stdout, "the table of contents was cut short (a limit or a cancel): nothing was marked gone")
 	}
@@ -444,11 +397,7 @@ func (o *out) runSearch(ctx context.Context, dbFile string, args []string, verb 
 	} else {
 		render.Body(o.stdout, res, setName)
 		n := len(res.Hits)
-		more := ""
-		if res.Pending > 0 {
-			more += fmt.Sprintf("; %d listed pages not fetched yet", res.Pending)
-		}
-		fmt.Fprintf(o.stderr, "%s: %d %s, searched %d pages%s\n", appName, n, plural(n, "hit", "hits"), res.Searched, more)
+		fmt.Fprintf(o.stderr, "%s: %d %s, searched %d pages\n", appName, n, plural(n, "hit", "hits"), res.Searched)
 	}
 	if len(res.Hits) == 0 {
 		return ErrNoMatch
@@ -495,13 +444,13 @@ func (o *out) stats(ctx context.Context, dbFile string, args []string) error {
 	if o.json {
 		sites := make([]map[string]any, 0, len(st.Sites))
 		for _, s := range st.Sites {
-			sites = append(sites, map[string]any{"site": s.Site, "tier": s.Tier, "pages": s.Pages, "gone": s.Gone, "listed": s.Listed, "pending": s.Pending})
+			sites = append(sites, map[string]any{"site": s.Site, "tier": s.Tier, "pages": s.Pages, "gone": s.Gone})
 		}
-		b, _ := json.Marshal(map[string]any{"path": dbFile, "schema_version": st.SchemaVersion, "bytes": size, "pages": st.Pages, "gone": st.Gone, "pending": st.Pending, "sites": sites, "document_only": docOnly, "not_indexed": notIndexed})
+		b, _ := json.Marshal(map[string]any{"path": dbFile, "schema_version": st.SchemaVersion, "bytes": size, "pages": st.Pages, "gone": st.Gone, "sites": sites, "document_only": docOnly, "not_indexed": notIndexed})
 		fmt.Fprintf(o.stdout, "%s\n", b)
 		return nil
 	}
-	fmt.Fprintf(o.stdout, "path %s\nschema %d\nsize %d bytes\npages %d\ngone %d\npending %d\n", dbFile, st.SchemaVersion, size, st.Pages, st.Gone, st.Pending)
+	fmt.Fprintf(o.stdout, "path %s\nschema %d\nsize %d bytes\npages %d\ngone %d\n", dbFile, st.SchemaVersion, size, st.Pages, st.Gone)
 	if len(st.DocumentOnly) > 0 {
 		fmt.Fprintf(o.stdout, "document-only %d  %s\n", len(st.DocumentOnly), strings.Join(st.DocumentOnly, " "))
 	}
@@ -509,11 +458,7 @@ func (o *out) stats(ctx context.Context, dbFile string, args []string) error {
 		fmt.Fprintf(o.stdout, "not indexed %d  %s\n", len(st.NotIndexed), strings.Join(st.NotIndexed, " "))
 	}
 	for _, s := range st.Sites {
-		more := ""
-		if s.Pending > 0 {
-			more = fmt.Sprintf(", %d of %d listed not fetched yet", s.Pending, s.Listed)
-		}
-		fmt.Fprintf(o.stdout, "%s  %d pages, %d gone%s  %s\n", s.Tier, s.Pages, s.Gone, more, s.Site)
+		fmt.Fprintf(o.stdout, "%s  %d pages, %d gone  %s\n", s.Tier, s.Pages, s.Gone, s.Site)
 	}
 	return nil
 }
@@ -593,4 +538,3 @@ func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error
 	}
 	return nil
 }
-

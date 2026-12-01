@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
 )
 
 // two local sites in one corpus, so forgetting one can be seen to leave the other.

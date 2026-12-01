@@ -30,8 +30,7 @@ Lucene-style query language. Nothing is sent anywhere by a search.
 indexer build [OPTIONS] SOURCE
 : Read the pages a site's table of contents lists and store them. SOURCE is a
   folder (a site on disk, nothing fetched) or an http:// or https:// address
-  (the site's address, or its toc.opml). Pages already stored are asked for
-  again only if they changed. A page the table of contents no longer lists is
+  (the site's address, or its toc.opml). Every page is asked for each time; a page whose text did not change is not rewritten. A page the table of contents no longer lists is
   marked gone and is not searched. Options: -pause DURATION (between requests
   to one host, default 1s), -robots (obey robots.txt, default true), -user-agent
   TEXT, -max-pages N, -depth N (how many levels of included outlines), -json.
@@ -40,11 +39,6 @@ indexer build [OPTIONS] SOURCE
   is published at, such as https://example.org/ or https://example.org/blog/,
   whatever the outline lists; without it a relative link in the outline is
   stored under http://site.local/ and fill warns.
-  A big site can be read a few pages at a time: -batch N asks about at most N
-  pages (never asked ones first, then the ones checked longest ago) and says
-  how many remain; run it again to continue. -every DURATION (with -batch)
-  keeps going, a batch every DURATION, until interrupted, or with -until-done
-  until nothing remains. A search says how many listed pages are not fetched yet.
 
 search [OPTIONS] QUERY...
 : Search every index set that is not ignored and merge the answers. QUERY is words, "phrases", AND, OR, NOT and word*; text

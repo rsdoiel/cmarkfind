@@ -145,24 +145,6 @@ func TestFillRemoteStoresTheListedPagesAsTierTocAndTheyAreSearchable(t *testing.
 	}
 }
 
-// A refill asks with the ETag it kept; a 304 costs no body and writes nothing.
-func TestARefillSendsTheETagAndAnUnchangedPageWritesNothing(t *testing.T) {
-	db, path := open(t)
-	w := newWebSite(t, remote(t))
-	fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
-	before := fetchedAts(t, path)
-	r, err := fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
-	if err != nil || r.Unchanged != 3 || r.Added+r.Updated+r.Gone+r.Failed != 0 {
-		t.Fatalf("report %+v err %v", r, err)
-	}
-	if w.inm("/b.md") == "" {
-		t.Error("the second read sent no If-None-Match")
-	}
-	if after := fetchedAts(t, path); fmt.Sprint(before) != fmt.Sprint(after) {
-		t.Errorf("fetched_at changed:\n%v\n%v", before, after)
-	}
-}
-
 func TestAPageChangedOnTheServerIsUpdatedAndTheOldTextNoLongerMatches(t *testing.T) {
 	db, _ := open(t)
 	w := newWebSite(t, remote(t))

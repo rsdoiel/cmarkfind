@@ -23,8 +23,7 @@ Read the pages a site's table of contents (/.well-known/toc.opml) lists and
 store them. SOURCE is a folder (a site on disk, nothing is fetched) or an
 http:// or https:// address, either the site's address or its toc.opml.
 
-Pages already stored are asked for again only if they changed: the web fill
-sends If-None-Match and takes a 304 as unchanged. A page the table of contents
+A page the table of contents
 no longer lists is marked gone and is not searched.
 
 A folder of Markdown files that is not a web site and has no outline (your notes,
@@ -42,10 +41,10 @@ A relative link in a page resolves against its collection:// address.
 The web fill is polite. It waits between requests to one host, names itself in
 the User-Agent, and obeys robots.txt.
 
-A big site can be read a few pages at a time. With -batch N a fill asks about at
-most N pages, never-asked pages first, then the ones checked longest ago, and
-says how many remain. Run it again to continue; with -every it does so by
-itself.
+A build reads the whole site every time: every listed page is asked for in full
+(there is no If-None-Match), and a page whose text did not change is not
+rewritten. A big site is one long run; the index set already there is kept if
+the run fails.
 
 # OPTIONS
 
@@ -73,16 +72,7 @@ itself.
 -name NAME
 : Read FOLDER as the collection NAME (1 to 40 of a-z, 0-9, - and _, starting
   with a letter or digit), whatever outline it holds. Exit 2 with -site-url,
-  -depth, -batch or a web address.
-
--batch N
-: Ask about at most N pages, then stop (web sites only).
-
--every DURATION
-: With -batch, run another batch every DURATION until interrupted.
-
--until-done
-: With -every, stop when no listed page is unasked.
+  -depth or a web address.
 
 -json
 : Write the report as JSON.
@@ -91,7 +81,6 @@ itself.
 
     cmarkfind indexer build ~/Sites/example.org
     cmarkfind indexer build https://rsdoiel.github.io
-    cmarkfind indexer build -batch 25 -every 1h -until-done https://example.org
 
 # EXIT STATUS
 

@@ -46,7 +46,7 @@ UPDATE meta SET value = '7' WHERE key = 'schema_version'`); err != nil {
 			t.Errorf("the %s table is still there", gone)
 		}
 	}
-	for _, kept := range []string{"pages", "sets", "collections", "sites"} {
+	for _, kept := range []string{"pages", "sets", "collections"} {
 		if !tb[kept] {
 			t.Errorf("the %s table was lost", kept)
 		}

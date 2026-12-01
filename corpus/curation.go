@@ -40,7 +40,7 @@ func (d *DB) forget(ctx context.Context, site string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	for _, q := range []string{`DELETE FROM attempts WHERE site = ?`, `DELETE FROM sites WHERE site = ?`, `DELETE FROM collections WHERE name = ?`} {
+	for _, q := range []string{`DELETE FROM collections WHERE name = ?`} {
 		if _, err := tx.ExecContext(ctx, q, site); err != nil {
 			return 0, classify(err)
 		}
@@ -48,7 +48,7 @@ func (d *DB) forget(ctx context.Context, site string) (int, error) {
 	return n, classify(tx.Commit())
 }
 
-/** ForgetAll deletes every page. 
+/** ForgetAll deletes every page.
  *
  * Parameters:
  *   ctx (context.Context) — cancels the delete
@@ -79,7 +79,7 @@ func (d *DB) forgetAll(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	for _, q := range []string{`DELETE FROM attempts`, `DELETE FROM sites`, `DELETE FROM collections`} {
+	for _, q := range []string{`DELETE FROM collections`} {
 		if _, err := tx.ExecContext(ctx, q); err != nil {
 			return 0, classify(err)
 		}

@@ -31,10 +31,8 @@ FOLDER</p>
 lists and store them. SOURCE is a folder (a site on disk, nothing is
 fetched) or an http:// or https:// address, either the site’s address or
 its toc.opml.</p>
-<p>Pages already stored are asked for again only if they changed: the
-web fill sends If-None-Match and takes a 304 as unchanged. A page the
-table of contents no longer lists is marked gone and is not
-searched.</p>
+<p>A page the table of contents no longer lists is marked gone and is
+not searched.</p>
 <p>A folder of Markdown files that is not a web site and has no outline
 (your notes, a project’s documents) is read with -name: every .md and
 .markdown file under the folder becomes a page of the collection NAME,
@@ -50,10 +48,10 @@ forget NAME. A relative link in a page resolves against its
 collection:// address.</p>
 <p>The web fill is polite. It waits between requests to one host, names
 itself in the User-Agent, and obeys robots.txt.</p>
-<p>A big site can be read a few pages at a time. With -batch N a fill
-asks about at most N pages, never-asked pages first, then the ones
-checked longest ago, and says how many remain. Run it again to continue;
-with -every it does so by itself.</p>
+<p>A build reads the whole site every time: every listed page is asked
+for in full (there is no If-None-Match), and a page whose text did not
+change is not rewritten. A big site is one long run; the index set
+already there is kept if the run fails.</p>
 <h1 id="options">OPTIONS</h1>
 <dl>
 <dt>-pause DURATION</dt>
@@ -89,19 +87,7 @@ marks the old ones gone.
 <dd>
 Read FOLDER as the collection NAME (1 to 40 of a-z, 0-9, - and _,
 starting with a letter or digit), whatever outline it holds. Exit 2 with
--site-url, -depth, -batch or a web address.
-</dd>
-<dt>-batch N</dt>
-<dd>
-Ask about at most N pages, then stop (web sites only).
-</dd>
-<dt>-every DURATION</dt>
-<dd>
-With -batch, run another batch every DURATION until interrupted.
-</dd>
-<dt>-until-done</dt>
-<dd>
-With -every, stop when no listed page is unasked.
+-site-url, -depth or a web address.
 </dd>
 <dt>-json</dt>
 <dd>
@@ -110,8 +96,7 @@ Write the report as JSON.
 </dl>
 <h1 id="examples">EXAMPLES</h1>
 <pre><code>cmarkfind indexer build ~/Sites/example.org
-cmarkfind indexer build https://rsdoiel.github.io
-cmarkfind indexer build -batch 25 -every 1h -until-done https://example.org</code></pre>
+cmarkfind indexer build https://rsdoiel.github.io</code></pre>
 <h1 id="exit-status">EXIT STATUS</h1>
 <p>See cmarkfind-exit-status(7). A fill in which some pages failed
 finishes, prints its counts, and exits with the class of the first

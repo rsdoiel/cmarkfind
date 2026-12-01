@@ -18,6 +18,21 @@ import (
 	"github.com/rsdoiel/markdownweb/toc"
 )
 
+/** FillOptions are the choices of FillLocalWith.
+ *
+ * Fields:
+ *   SiteURL (string) — the address the site is published at, such as
+ *     "https://example.org" or "https://example.org/blog/"; every listed page
+ *     is stored under it, keeping its path, query and fragment. Empty stores
+ *     the addresses as the outline lists them. See ParseSiteURL.
+ *
+ * Example:
+ *   opts := corpus.FillOptions{SiteURL: "https://example.org/"}
+ */
+type FillOptions struct {
+	SiteURL string
+}
+
 /** FillReport says what a fill did.
  *
  * Fields:
@@ -28,7 +43,6 @@ import (
  *   Forbidden (int) — pages robots.txt keeps out (FillRemote)
  *   Skipped (int)  — pages that answered but are not Markdown (FillRemote)
  *   Listed (int)   — pages the outline lists
- *   Remaining (int) — listed pages never asked about (FillRemoteWith with a batch)
  *   Placeholder (int) — pages stored under the placeholder host a relative
  *                     outline link resolves to (FillLocal without a SiteURL)
  *   Complete (bool) — the outline was read in full; false when a limit cut it,
@@ -38,8 +52,8 @@ import (
  *   fmt.Printf("%d added, %d updated\n", r.Added, r.Updated)
  */
 type FillReport struct {
-	Added, Updated, Unchanged, Gone, Missing, Failed, Forbidden, Skipped, Listed, Remaining, Placeholder int
-	Complete                                                                                                       bool
+	Added, Updated, Unchanged, Gone, Missing, Failed, Forbidden, Skipped, Listed, Placeholder int
+	Complete                                                                                  bool
 }
 
 /** FillLocal reads the pages a site on disk lists in its table of contents
@@ -226,9 +240,6 @@ func (d *DB) storeLocal(ctx context.Context, abs string, l *toc.Listing, base *u
 		}
 		rep.Gone = n
 	}
-	if err := setListed(ctx, tx, abs, rep.Listed, now); err != nil {
-		return nil, classify(err)
-	}
 	if err := tx.Commit(); err != nil {
 		return nil, classify(err)
 	}
@@ -359,11 +370,4 @@ func markGone(ctx context.Context, q execer, site string, present map[string]boo
 		}
 	}
 	return len(gone), nil
-}
-
-// setListed records how many pages a site's outline listed at its last fill.
-func setListed(ctx context.Context, q execer, site string, listed int, now string) error {
-	_, err := q.ExecContext(ctx, `INSERT INTO sites(site, listed, updated_at) VALUES (?, ?, ?)
-ON CONFLICT(site) DO UPDATE SET listed = excluded.listed, updated_at = excluded.updated_at`, site, listed, now)
-	return err
 }
