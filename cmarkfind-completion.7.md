@@ -15,7 +15,11 @@ cmarkfind-completion — set up tab completion in bash or PowerShell
 
 cmarkfind completion bash|powershell
 
-cmarkfind completion bash|powershell -install | -uninstall | -check
+cmarkfind completion install bash|powershell
+
+cmarkfind completion uninstall bash|powershell
+
+cmarkfind completion check bash|powershell
 
 # DESCRIPTION
 
@@ -25,12 +29,12 @@ wanted (-db and the arguments of fill). The lists come from
 the verbs themselves , so a new verb or option is
 completed with no change to the script generator.
 
-With no option the script goes to standard output. Load it for one session:
+With bash or powershell the script goes to standard output. Load it for one session:
 
     eval "$(cmarkfind completion bash)"
     cmarkfind completion powershell | Out-String | Invoke-Expression
 
--install does that for every new session. For bash it writes
+install does that for every new session. For bash it writes
 $XDG_DATA_HOME/bash-completion/completions/cmarkfind (under ~/.local/share when
 XDG_DATA_HOME is not set) and adds one line to the file a new shell reads,
 ~/.bashrc, or on macOS the first of ~/.bash_profile, ~/.bash_login and
@@ -41,35 +45,37 @@ Documents\PowerShell on Windows) and adds one line to Microsoft.PowerShell_profi
 The line is added once. An existing file that cmarkfind did not write is never
 overwritten.
 
-# OPTIONS
+# SUBVERBS
 
--install
+install
 : Write the script and have the shell load it.
 
--uninstall
+uninstall
 : Remove the script if cmarkfind wrote it, and the line it added. Files
   cmarkfind did not write are left alone.
 
--check
+check
 : Say, one line each, whether the script is installed, current, and sourced by
   the startup file. It reads files only; for bash it ends with the command that
   asks the running shell.
 
+# OPTIONS
+
 -json
-: Write the result as JSON: {"shell", "path"} for -install, {"shell", "removed"}
-  for -uninstall and {"shell", "ok"} for -check.
+: Write the result as JSON: {"shell", "path"} for install, {"shell", "removed"}
+  for uninstall and {"shell", "ok"} for check.
 
 # EXIT STATUS
 
 0
-: Done, or -check found everything in order.
+: Done, or check found everything in order.
 
 1
-: -uninstall found nothing of cmarkfind's to remove; -check found a problem.
+: uninstall found nothing of cmarkfind's to remove; check found a problem.
 
 2
-: No shell, a shell other than bash or powershell (pwsh is accepted), or more
-  than one of -install, -uninstall and -check.
+: No shell, a shell other than bash or powershell (pwsh is accepted), or no
+  shell after install, uninstall or check.
 
 66
 : No home directory could be found.

@@ -26,7 +26,7 @@ func TestInstallBashWritesTheScriptAndOneLineInBashrcOnce(t *testing.T) {
 	rc := filepath.Join(home, ".bashrc")
 	os.WriteFile(rc, []byte("export A=1"), 0o644) // no trailing newline
 	for i := 0; i < 2; i++ {
-		r := do(t, "completion", "bash", "-install")
+		r := do(t, "completion", "install", "bash")
 		if r.code != 0 || !strings.Contains(r.out, "installed bash completion") {
 			t.Fatalf("install %d: %+v", i, r)
 		}
@@ -48,7 +48,7 @@ func TestInstallBashNeverOverwritesAFileItDidNotWrite(t *testing.T) {
 	script := filepath.Join(data, "bash-completion", "completions", "cmarkfind")
 	os.MkdirAll(filepath.Dir(script), 0o755)
 	os.WriteFile(script, []byte("# somebody else's\n"), 0o644)
-	r := do(t, "completion", "bash", "-install")
+	r := do(t, "completion", "install", "bash")
 	if r.code != 73 || !strings.Contains(r.errOut, "not overwriting") {
 		t.Errorf("%+v", r)
 	}
@@ -62,7 +62,7 @@ func TestInstallReplacesItsOwnOutOfDateScript(t *testing.T) {
 	script := filepath.Join(data, "bash-completion", "completions", "cmarkfind")
 	os.MkdirAll(filepath.Dir(script), 0o755)
 	os.WriteFile(script, []byte("# bash completion for cmarkfind\n# an old one\n"), 0o644)
-	if r := do(t, "completion", "bash", "-install"); r.code != 0 {
+	if r := do(t, "completion", "install", "bash"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if b, _ := os.ReadFile(script); strings.Contains(string(b), "an old one") {
@@ -72,7 +72,7 @@ func TestInstallReplacesItsOwnOutOfDateScript(t *testing.T) {
 
 func TestInstallPowerShellWritesBesideTheProfile(t *testing.T) {
 	home, _ := withHome(t)
-	r := do(t, "completion", "powershell", "-install")
+	r := do(t, "completion", "install", "powershell")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -94,8 +94,8 @@ func TestUninstallRemovesWhatInstallWroteAndKeepsTheRest(t *testing.T) {
 	home, data := withHome(t)
 	rc := filepath.Join(home, ".bashrc")
 	os.WriteFile(rc, []byte("export A=1\n"), 0o644)
-	do(t, "completion", "bash", "-install")
-	r := do(t, "completion", "bash", "-uninstall")
+	do(t, "completion", "install", "bash")
+	r := do(t, "completion", "uninstall", "bash")
 	if r.code != 0 || !strings.Contains(r.out, "removed script") || !strings.Contains(r.out, "removed line in") {
 		t.Fatalf("%+v", r)
 	}
@@ -105,7 +105,7 @@ func TestUninstallRemovesWhatInstallWroteAndKeepsTheRest(t *testing.T) {
 	if b, _ := os.ReadFile(rc); string(b) != "export A=1\n" {
 		t.Errorf(".bashrc is %q", b)
 	}
-	r = do(t, "completion", "bash", "-uninstall")
+	r = do(t, "completion", "uninstall", "bash")
 	if r.code != 1 || !strings.Contains(r.errOut, "nothing to uninstall") {
 		t.Errorf("a second uninstall: %+v", r)
 	}
@@ -116,7 +116,7 @@ func TestUninstallLeavesAForeignFileAlone(t *testing.T) {
 	script := filepath.Join(data, "bash-completion", "completions", "cmarkfind")
 	os.MkdirAll(filepath.Dir(script), 0o755)
 	os.WriteFile(script, []byte("# somebody else's\n"), 0o644)
-	if r := do(t, "completion", "bash", "-uninstall"); r.code != 1 {
+	if r := do(t, "completion", "uninstall", "bash"); r.code != 1 {
 		t.Errorf("%+v", r)
 	}
 	if _, err := os.Stat(script); err != nil {
@@ -129,12 +129,12 @@ func TestCheckReportsWhatIsMissingAndWhatIsFine(t *testing.T) {
 		t.Skip("startup file differs")
 	}
 	withHome(t)
-	r := do(t, "completion", "bash", "-check")
-	if r.code != 1 || !strings.Contains(r.out, "PROBLEM") || !strings.Contains(r.out, "not installed") || !strings.Contains(r.out, "cmarkfind completion bash -install") {
+	r := do(t, "completion", "check", "bash")
+	if r.code != 1 || !strings.Contains(r.out, "PROBLEM") || !strings.Contains(r.out, "not installed") || !strings.Contains(r.out, "cmarkfind completion install bash") {
 		t.Fatalf("before install: %+v", r)
 	}
-	do(t, "completion", "bash", "-install")
-	r = do(t, "completion", "bash", "-check")
+	do(t, "completion", "install", "bash")
+	r = do(t, "completion", "check", "bash")
 	if r.code != 0 || strings.Contains(r.out, "PROBLEM") || !strings.Contains(r.out, "installed and current") || !strings.Contains(r.out, "complete -p cmarkfind") {
 		t.Fatalf("after install: %+v", r)
 	}
@@ -145,11 +145,11 @@ func TestCheckNoticesAStaleScriptAndAMissingLine(t *testing.T) {
 		t.Skip("startup file differs")
 	}
 	home, data := withHome(t)
-	do(t, "completion", "bash", "-install")
+	do(t, "completion", "install", "bash")
 	script := filepath.Join(data, "bash-completion", "completions", "cmarkfind")
 	os.WriteFile(script, []byte("# bash completion for cmarkfind\n# stale\n"), 0o644)
 	os.WriteFile(filepath.Join(home, ".bashrc"), nil, 0o644)
-	r := do(t, "completion", "bash", "-check")
+	r := do(t, "completion", "check", "bash")
 	if r.code != 1 || !strings.Contains(r.out, "out of date") || !strings.Contains(r.out, "does not source") {
 		t.Errorf("%+v", r)
 	}
@@ -157,20 +157,20 @@ func TestCheckNoticesAStaleScriptAndAMissingLine(t *testing.T) {
 
 func TestCompletionJSONResults(t *testing.T) {
 	withHome(t)
-	j := parseJSON(t, do(t, "completion", "bash", "-install", "-json").out)
+	j := parseJSON(t, do(t, "completion", "install", "bash", "-json").out)
 	if j["shell"] != "bash" || !strings.HasSuffix(j["path"].(string), "cmarkfind") {
 		t.Errorf("install json %v", j)
 	}
-	r := do(t, "completion", "bash", "-check", "-json")
+	r := do(t, "completion", "check", "bash", "-json")
 	if j := parseJSON(t, r.out); j["ok"] != true || r.code != 0 {
 		t.Errorf("check json %v code %d", j, r.code)
 	}
-	r = do(t, "completion", "bash", "-uninstall", "-json")
+	r = do(t, "completion", "uninstall", "bash", "-json")
 	j = parseJSON(t, r.out)
 	if rem, _ := j["removed"].([]any); len(rem) != 2 {
 		t.Errorf("uninstall json %v", j)
 	}
-	r = do(t, "completion", "bash", "-uninstall", "-json")
+	r = do(t, "completion", "uninstall", "bash", "-json")
 	if j := parseJSON(t, r.out); r.code != 1 || j["removed"] == nil {
 		t.Errorf("empty uninstall: code %d, %v", r.code, j)
 	}
@@ -184,7 +184,7 @@ func TestCompletionNoHomeDirectoryIsNoInput(t *testing.T) {
 	}
 	t.Setenv("HOME", "")
 	t.Setenv("XDG_DATA_HOME", "")
-	if r := do(t, "completion", "bash", "-install"); r.code != 66 {
+	if r := do(t, "completion", "install", "bash"); r.code != 66 {
 		t.Errorf("%+v", r)
 	}
 }
@@ -194,7 +194,7 @@ func TestCompletionScriptDirectoryThatCannotBeMadeIsCantCreate(t *testing.T) {
 	os.WriteFile(filepath.Join(data, "bash-completion"), []byte("a file where a directory must go"), 0o644)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", data)
-	if r := do(t, "completion", "bash", "-install"); r.code != 73 {
+	if r := do(t, "completion", "install", "bash"); r.code != 73 {
 		t.Errorf("%+v", r)
 	}
 }
@@ -208,7 +208,7 @@ func TestCompletionStartupFileThatCannotBeWrittenIsIO(t *testing.T) {
 	if err := os.MkdirAll(startup, 0o755); err != nil { // a directory where the file must be
 		t.Fatal(err)
 	}
-	if r := do(t, "completion", "bash", "-install"); r.code != 74 {
+	if r := do(t, "completion", "install", "bash"); r.code != 74 {
 		t.Errorf("%+v", r)
 	}
 }
@@ -229,7 +229,7 @@ func TestCompletionExitCodesAreDocumented(t *testing.T) {
 		}
 	}
 	c := pages["completion"]
-	for _, want := range []string{"# EXIT STATUS", "\n1\n", "\n2\n", "\n66\n", "\n73\n", "\n74\n", "-uninstall", "-check", "bash-completion", "XDG_DATA_HOME"} {
+	for _, want := range []string{"# EXIT STATUS", "\n1\n", "\n2\n", "\n66\n", "\n73\n", "\n74\n", "uninstall", "check", "bash-completion", "XDG_DATA_HOME"} {
 		if !strings.Contains(c, want) {
 			t.Errorf("the completion page lacks %q", want)
 		}

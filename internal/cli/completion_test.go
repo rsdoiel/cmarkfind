@@ -24,8 +24,10 @@ func TestCompletionNeedsOneSupportedShell(t *testing.T) {
 		{"completion"},
 		{"completion", "zsh"},
 		{"completion", "bash", "powershell"},
-		{"completion", "bash", "-install", "-check"},
-		{"completion", "bash", "-uninstall", "-install"},
+		{"completion", "install"},
+		{"completion", "install", "zsh"},
+		{"completion", "check", "bash", "powershell"},
+		{"completion", "uninstall", "bash", "-install"},
 	} {
 		if r := do(t, args...); r.code != 2 || r.out != "" {
 			t.Errorf("%v: %+v, want exit 2 and nothing on standard output", args, r)
@@ -152,8 +154,9 @@ var completionCases = []struct{ typed, want string }{
 	{"indexer ", "build delete download fields ignore reference refresh replace unignore validate"},
 	{"indexer b", "build"},
 	{"indexer build -", "-depth -json -max-pages -name -pause -robots -site-url -user-agent"},
-	{"completion ", "bash powershell"},
-	{"completion bash -", "-check -install -json -uninstall"},
+	{"completion ", "bash check install powershell uninstall"},
+	{"completion bash -", "-json"},
+	{"completion install -", "-json"},
 	{"help ", "completion corpus discover exit-status index indexer indexer-build indexer-delete list query search search-set server"},
 	{"help indexer-build ", ""},
 	{"list -j", "-json"},
@@ -212,6 +215,16 @@ func TestPowerShellCompletesForReal(t *testing.T) {
 		got := strings.Join(pwshReplies(t, s, c.typed), " ")
 		if got != c.want {
 			t.Errorf("pwsh %q\n got %q\nwant %q", c.typed, got, c.want)
+		}
+	}
+}
+
+// The options are gone: -install, -uninstall and -check are the subverbs install,
+// uninstall and check, and an old spelling is a usage error.
+func TestTheCompletionOptionsAreGone(t *testing.T) {
+	for _, flag := range []string{"-install", "-uninstall", "-check"} {
+		if r := do(t, "completion", "bash", flag); r.code != 2 || r.out != "" {
+			t.Errorf("completion bash %s: %+v, want exit 2 and nothing on standard output", flag, r)
 		}
 	}
 }

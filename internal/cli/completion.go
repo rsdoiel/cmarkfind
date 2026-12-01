@@ -225,7 +225,6 @@ func WriteCompletion(w io.Writer, appName, shell string) error {
 		"{verbs}", strings.Join(verbs, " "),
 		"{global_flags}", strings.Join(completionGlobalFlags, " "),
 		"{topics}", strings.Join(helpTopicWords(), " "),
-		"{shells}", strings.Join(completionShells, " "),
 		"{value_flags}", strings.Join(valueAll, "|"),
 		"{nonfile_value_flags}", strings.Join(valueNonFile, "|"),
 		"{file_flags}", strings.Join(fileFlagWords(), "|"),
@@ -234,7 +233,6 @@ func WriteCompletion(w io.Writer, appName, shell string) error {
 		"{ps_verbs}", psList(verbs),
 		"{ps_global_flags}", psList(completionGlobalFlags),
 		"{ps_topics}", psList(helpTopicWords()),
-		"{ps_shells}", psList(completionShells),
 		"{ps_value_flags}", psList(valueAll),
 		"{ps_nonfile_value_flags}", psList(valueNonFile),
 		"{ps_file_flags}", psList(fileFlagWords()),
@@ -245,7 +243,7 @@ func WriteCompletion(w io.Writer, appName, shell string) error {
 
 const bashCompletion = `# bash completion for {app_name}
 # Load with:  eval "$({app_name} completion bash)"
-# Or install: {app_name} completion bash -install
+# Or install: {app_name} completion install bash
 # (Plain "source" of a process substitution does nothing, silently, in macOS bash 3.2.)
 _{app_func}() {
     local cur prev i w n verb
@@ -286,7 +284,6 @@ _{app_func}() {
     fi
     case "$verb" in
         help)       [[ $n -eq 1 ]] && COMPREPLY=( $(compgen -W "{topics}" -- "$cur") ) ;;
-        completion) [[ $n -eq 1 ]] && COMPREPLY=( $(compgen -W "{shells}" -- "$cur") ) ;;
 {subverb_cases}    esac
     return 0
 }
@@ -295,13 +292,12 @@ complete -o default -F _{app_func} {app_name}
 
 const powershellCompletion = `# PowerShell completion for {app_name}
 # Load with:  {app_name} completion powershell | Out-String | Invoke-Expression
-# Or install: {app_name} completion powershell -install
+# Or install: {app_name} completion install powershell
 Register-ArgumentCompleter -Native -CommandName {app_name},{app_name}.exe -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
     $verbs         = @({ps_verbs})
     $globals       = @({ps_global_flags})
     $topics        = @({ps_topics})
-    $shells        = @({ps_shells})
     $valueFlags    = @({ps_value_flags})
     $nonFileValues = @({ps_nonfile_value_flags})
     $fileFlags     = @({ps_file_flags})
@@ -342,7 +338,6 @@ Register-ArgumentCompleter -Native -CommandName {app_name},{app_name}.exe -Scrip
     } else {
         $candidates = switch ($pos[0]) {
             'help'       { if ($n -eq 1) { $topics } }
-            'completion' { if ($n -eq 1) { $shells } }
 {subverb_cases}            default      { $null }
         }
     }
@@ -618,20 +613,20 @@ func CheckCompletion(w io.Writer, appName, shell, home, dataHome, goos string) (
 	old, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
-		report(false, "not installed: no script at %s; run: %s completion %s -install", path, name, sh)
+		report(false, "not installed: no script at %s; run: %s completion install %s", path, name, sh)
 	case err != nil:
 		return false, ioError(err)
 	case !strings.HasPrefix(string(old), completionHeader(shell, name)):
 		report(false, "%s exists but %s did not write it", path, name)
 	case string(old) != want.String():
-		report(false, "script at %s is out of date; run: %s completion %s -install", path, name, sh)
+		report(false, "script at %s is out of date; run: %s completion install %s", path, name, sh)
 	default:
 		report(true, "script is installed and current: %s", path)
 	}
 	if b, err := os.ReadFile(startup); err == nil && strings.Contains(string(b), "'"+path+"'") {
 		report(true, "%s sources it", startup)
 	} else {
-		report(false, "%s does not source the script; run: %s completion %s -install", startup, name, sh)
+		report(false, "%s does not source the script; run: %s completion install %s", startup, name, sh)
 	}
 	if sh == "bash" {
 		fmt.Fprintf(w, "\nA window opened before the install has not read the new line: open a new one, or run: . %s\n", path)
@@ -641,15 +636,18 @@ func CheckCompletion(w io.Writer, appName, shell, home, dataHome, goos string) (
 	return ok, nil
 }
 
+// completion writes a completion script (completion SHELL) or sets one up:
+// completion install|uninstall|check SHELL.
 func (o *out) completion(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("completion", o)
-	install := fset.Bool("install", false, "")
-	uninstall := fset.Bool("uninstall", false, "")
-	check := fset.Bool("check", false, "")
+	const usage = "completion bash|powershell, or completion install|uninstall|check bash|powershell"
+	sub := ""
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		sub, args = args[0], args[1:]
+	}
+	fset, j := flags("completion "+sub, o)
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
-	const usage = "completion bash|powershell [-install | -uninstall | -check]"
 	// The shell may come before or after the options: parse again past it.
 	rest := fset.Args()
 	if len(rest) > 1 {
@@ -658,23 +656,26 @@ func (o *out) completion(ctx context.Context, dbFile string, args []string) erro
 		}
 		rest = append(rest[:1:1], fset.Args()...)
 	}
-	if len(rest) != 1 {
-		return fmt.Errorf("%w: %s", ErrUsage, usage)
-	}
-	n := 0
-	for _, b := range []bool{*install, *uninstall, *check} {
-		if b {
-			n++
+	action := sub
+	switch sub {
+	case "install", "uninstall", "check":
+		if len(rest) != 1 {
+			return fmt.Errorf("%w: %s", ErrUsage, usage)
 		}
-	}
-	if n > 1 {
-		return fmt.Errorf("%w: -install, -uninstall and -check are exclusive: %s", ErrUsage, usage)
+	default: // completion SHELL: the shell is the first word
+		if sub != "" {
+			rest = append([]string{sub}, rest...)
+		}
+		action = ""
+		if len(rest) != 1 {
+			return fmt.Errorf("%w: %s", ErrUsage, usage)
+		}
 	}
 	shell := rest[0]
 	if err := supportedShell(shell); err != nil {
 		return err
 	}
-	if n == 0 {
+	if action == "" {
 		return WriteCompletion(o.stdout, appName, shell)
 	}
 	sh := normalizeShell(shell)
@@ -684,7 +685,7 @@ func (o *out) completion(ctx context.Context, dbFile string, args []string) erro
 	}
 	dataHome := os.Getenv("XDG_DATA_HOME")
 	switch {
-	case *uninstall:
+	case action == "uninstall":
 		removed, err := UninstallCompletion(appName, shell, home, dataHome, runtime.GOOS)
 		if err != nil {
 			return err
@@ -704,7 +705,7 @@ func (o *out) completion(ctx context.Context, dbFile string, args []string) erro
 			return negative("nothing to uninstall: no %s completion written by %s was found", sh, appName)
 		}
 		return nil
-	case *check:
+	case action == "check":
 		var report io.Writer = o.stdout
 		if o.json {
 			report = io.Discard

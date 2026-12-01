@@ -24,7 +24,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 1
 : The answer is no: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET
   had nothing to act on; robots.txt forbids the table of contents; completion
-  -uninstall found nothing, or -check found a problem; discover found
+  completion uninstall found nothing, or completion check found a problem; discover found
   no published index; fill of a site whose set is a mirror or reference.
 
 2

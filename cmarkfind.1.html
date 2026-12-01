@@ -102,7 +102,8 @@ delete -all : Delete the pages stored from one site (named as for fill),
 or every page. -dry-run says how many pages would go and deletes
 nothing. Exit 1 when SITE stored nothing.</p>
 <dl>
-<dt>completion bash|powershell [-install | -uninstall | -check]</dt>
+<dt>completion bash|powershell | install SHELL | uninstall SHELL | check
+SHELL</dt>
 <dd>
 Write a tab-completion script for bash or PowerShell, or install it,
 remove it or check it. See cmarkfind-completion(7).
@@ -142,8 +143,8 @@ Success.
 <dd>
 search or search-set found nothing, or every set is ignored; indexer
 delete’s INDEX-SET had nothing to act on; robots.txt forbids the table
-of contents; completion -uninstall found nothing, or -check found a
-problem.
+of contents; completion uninstall found nothing, or completion check
+found a problem.
 </dd>
 <dt>2</dt>
 <dd>

@@ -24,19 +24,20 @@
 PowerShell</p>
 <h1 id="synopsis">SYNOPSIS</h1>
 <p>cmarkfind completion bash|powershell</p>
-<p>cmarkfind completion bash|powershell -install | -uninstall |
--check</p>
+<p>cmarkfind completion install bash|powershell</p>
+<p>cmarkfind completion uninstall bash|powershell</p>
+<p>cmarkfind completion check bash|powershell</p>
 <h1 id="description">DESCRIPTION</h1>
 <p>Write a completion script for a shell. It completes the verbs,
 indexer’s subverbs, each verb’s options, the help topics, and file names
 where a file is wanted (-db and the arguments of fill). The lists come
 from the verbs themselves , so a new verb or option is completed with no
 change to the script generator.</p>
-<p>With no option the script goes to standard output. Load it for one
-session:</p>
+<p>With bash or powershell the script goes to standard output. Load it
+for one session:</p>
 <pre><code>eval &quot;$(cmarkfind completion bash)&quot;
 cmarkfind completion powershell | Out-String | Invoke-Expression</code></pre>
-<p>-install does that for every new session. For bash it writes
+<p>install does that for every new session. For bash it writes
 $XDG_DATA_HOME/bash-completion/completions/cmarkfind (under
 ~/.local/share when XDG_DATA_HOME is not set) and adds one line to the
 file a new shell reads, ~/.bashrc, or on macOS the first of
@@ -47,44 +48,46 @@ beside the profile (~/.config/powershell, or Documentson Windows) and
 adds one line to Microsoft.PowerShell_profile.ps1. The line is added
 once. An existing file that cmarkfind did not write is never
 overwritten.</p>
-<h1 id="options">OPTIONS</h1>
+<h1 id="subverbs">SUBVERBS</h1>
 <dl>
-<dt>-install</dt>
+<dt>install</dt>
 <dd>
 Write the script and have the shell load it.
 </dd>
-<dt>-uninstall</dt>
+<dt>uninstall</dt>
 <dd>
 Remove the script if cmarkfind wrote it, and the line it added. Files
 cmarkfind did not write are left alone.
 </dd>
-<dt>-check</dt>
+<dt>check</dt>
 <dd>
 Say, one line each, whether the script is installed, current, and
 sourced by the startup file. It reads files only; for bash it ends with
 the command that asks the running shell.
 </dd>
+</dl>
+<h1 id="options">OPTIONS</h1>
+<dl>
 <dt>-json</dt>
 <dd>
-Write the result as JSON: {“shell”, “path”} for -install, {“shell”,
-“removed”} for -uninstall and {“shell”, “ok”} for -check.
+Write the result as JSON: {“shell”, “path”} for install, {“shell”,
+“removed”} for uninstall and {“shell”, “ok”} for check.
 </dd>
 </dl>
 <h1 id="exit-status">EXIT STATUS</h1>
 <dl>
 <dt>0</dt>
 <dd>
-Done, or -check found everything in order.
+Done, or check found everything in order.
 </dd>
 <dt>1</dt>
 <dd>
--uninstall found nothing of cmarkfind’s to remove; -check found a
-problem.
+uninstall found nothing of cmarkfind’s to remove; check found a problem.
 </dd>
 <dt>2</dt>
 <dd>
 No shell, a shell other than bash or powershell (pwsh is accepted), or
-more than one of -install, -uninstall and -check.
+no shell after install, uninstall or check.
 </dd>
 <dt>66</dt>
 <dd>

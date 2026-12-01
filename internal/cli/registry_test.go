@@ -87,7 +87,8 @@ func TestVerbFlagsAreReadFromTheVerbs(t *testing.T) {
 		"indexer download":  "json",
 		"indexer reference": "json",
 		"indexer replace":   "json",
-		"completion":        "check install json uninstall",
+		"completion bash":   "json",
+		"completion install": "json",
 	}
 	for name, want := range cases {
 		fl, err := verbFlags(name)

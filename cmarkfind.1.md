@@ -82,7 +82,7 @@ indexer delete -all
   -dry-run says how many pages would go and deletes
   nothing. Exit 1 when SITE stored nothing.
 
-completion bash|powershell [-install | -uninstall | -check]
+completion bash|powershell | install SHELL | uninstall SHELL | check SHELL
 : Write a tab-completion script for bash or PowerShell, or install it, remove it
   or check it. See cmarkfind-completion(7).
 
@@ -111,8 +111,8 @@ help [TOPIC]
 
 1
 : search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET had nothing to
-  act on; robots.txt forbids the table of contents; completion -uninstall found
-  nothing, or -check found a problem.
+  act on; robots.txt forbids the table of contents; completion uninstall found
+  nothing, or completion check found a problem.
 
 2
 : Bad command line: unknown verb or option, missing argument, bad value; a

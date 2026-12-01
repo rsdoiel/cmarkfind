@@ -77,6 +77,13 @@ set, its generation, chunks, build time, document-only words and
 not-indexed pages; <code>list INDEX-SET</code> shows the same facts. A
 bare <code>indexer</code> is a usage error. <code>help</code> lists the
 verbs.</li>
+<li><strong><code>completion</code> has subverbs</strong>:
+<code>completion install SHELL</code>,
+<code>completion uninstall SHELL</code> and
+<code>completion check SHELL</code> replace the <code>-install</code>,
+<code>-uninstall</code> and <code>-check</code> options (now a usage
+error, exit 2); <code>completion bash|powershell</code> still writes the
+script.</li>
 <li><strong><code>set</code> is gone</strong>:
 <code>indexer ignore SET</code>, <code>indexer unignore SET</code> and
 <code>indexer fields [-reset] SET [FIELD=ROLE...]</code> do what
