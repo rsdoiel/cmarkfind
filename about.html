@@ -20,26 +20,27 @@
 </nav>
 <section id="main-content">
 <h1 id="about-this-software">About this software</h1>
-<h2 id="cmarkfind-0.0.2">cmarkfind 0.0.2</h2>
+<h2 id="cmarkfind-0.0.3">cmarkfind 0.0.3</h2>
 <ul>
-<li>Search reads a partitioned index (BM25 ranking, phrases, field and
-date queries, Unicode and CJK aware) and no longer SQLite FTS5; the
-corpus schema is now 7 and older files are upgraded in place, so a
-cmarkbrowser from before this release exits 65 on the file: move to this
-cmarkfind first</li>
-<li>every site or folder is an index set with its own index; search
-merges them, search-set reads one, set list, show, ignore, unignore and
-fields manage them; fill -name reads a folder of notes as a
-collection</li>
-<li>published indexes: indexer discover, add (a mirror, or -reference
-for the manifest only) and refresh read a site’s own index from
-/.well-known/cmarkfind.json or /cmarkfind/; server is a search service
-for this machine only (Markdown, HTML or JSON)</li>
-<li>front matter is kept and searchable (author:doiel, date ranges),
-facets are opt-in, and pin, unpin, tag and untag curate results</li>
-<li>fill -site-url, verbs, completion; Go callers get
-corpus.SearchIndex, SearchOptions.Extra and remote.OpenIndex</li>
-<li>markdownweb v0.0.7</li>
+<li>the verbs are regrouped, and the old names are gone with no aliases:
+fill is indexer build (a web build takes the site once, a folder takes
+its published address as the second argument), forget is indexer delete,
+indexer add is indexer download and -reference is indexer reference; new
+indexer replace, ignore, unignore, fields, robots and user-agent;
+discover SITE is a top-level verb that reports a site’s well-known
+files, index, sitemaps, OpenSearch description, feeds and a document
+estimate; list replaces set list, set show, stats and verbs</li>
+<li>nothing is stored but the index: schema 9 drops the pages, excluded,
+attempts and sites tables, a build reads the whole site every time
+(-batch, -every and -until-done are gone) and exclude, unexclude, pin,
+unpin, tag and untag are removed; an older cmarkfind or cmarkbrowser
+exits 65 on the file, so install cmarkfind and cmarkbrowser
+together</li>
+<li>-json is a global option, completion install, uninstall and check
+are subverbs, and the help topics and pages use the index set
+vocabulary</li>
+<li>RFC 822 dates are read in front matter and queries; the server’s
+/sets and /stats pages write nothing</li>
 </ul>
 <h2 id="authors">Authors</h2>
 <ul>
@@ -72,7 +73,7 @@ Tracker</a></li>
 </ul>
 <h2 id="software-suggestions">Software Suggestions</h2>
 <ul>
-<li>CMTools &gt;= 0.0.45b</li>
+<li>CMTools &gt;= 0.0.46</li>
 <li>Pandoc &gt;= 3.9</li>
 <li>GNU Make &gt;= 3</li>
 </ul>
