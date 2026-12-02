@@ -20,10 +20,11 @@ import (
 
 type fake struct {
 	*httptest.Server
-	mu    sync.Mutex
-	files map[string]string // path to body
-	link  string            // a Link header on every response
-	asked []string
+	mu     sync.Mutex
+	files  map[string]string // path to body
+	link   string            // a Link header on every response
+	status map[string]int    // paths that answer a status
+	asked  []string
 }
 
 func newFake(t *testing.T, files map[string]string) *fake {
@@ -34,7 +35,12 @@ func newFake(t *testing.T, files map[string]string) *fake {
 		body, ok := f.files[r.URL.Path]
 		link := f.link
 		f.asked = append(f.asked, r.URL.Path)
+		status := f.status[r.URL.Path]
 		f.mu.Unlock()
+		if status != 0 {
+			w.WriteHeader(status)
+			return
+		}
 		if !ok {
 			http.NotFound(w, r)
 			return

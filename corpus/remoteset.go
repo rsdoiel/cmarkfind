@@ -63,7 +63,29 @@ type RemoteSet struct {
  * Example:
  *   db.SetFetchOptions(fetch.Options{UserAgent: "cmarkfind/0.1"})
  */
-func (d *DB) SetFetchOptions(o fetch.Options) { d.fetchOpt = o }
+func (d *DB) SetFetchOptions(o fetch.Options) { d.client = pubindex.NewClient(o) }
+
+/** SetClient sets the client that reaches published indexes, so that a caller
+ * that has already asked a site for its index shares the pause and the one read
+ * of robots.txt with what the corpus asks next.
+ *
+ * Parameters:
+ *   c (*remote.Client) — the client
+ *
+ * Example:
+ *   c := remote.NewClient(opts)
+ *   found, _ := c.Discover(ctx, site)
+ *   db.SetClient(c)
+ */
+func (d *DB) SetClient(c *pubindex.Client) { d.client = c }
+
+// published is the client, one with no options when none was set.
+func (d *DB) published() *pubindex.Client {
+	if d.client == nil {
+		d.client = pubindex.NewClient(fetch.Options{})
+	}
+	return d.client
+}
 
 /** SetSource returns where a set's index comes from.
  *
@@ -124,9 +146,9 @@ func (d *DB) AddRemoteSet(ctx context.Context, name, source, manifestURL string)
 	var rep *pubindex.Report
 	var err error
 	if source == "mirror" {
-		rep, err = pubindex.Mirror(ctx, d.fetchOpt, manifestURL, dir)
+		rep, err = d.published().Mirror(ctx, manifestURL, dir)
 	} else {
-		rep, err = pubindex.StoreManifest(ctx, d.fetchOpt, manifestURL, dir)
+		rep, err = d.published().StoreManifest(ctx, manifestURL, dir)
 	}
 	if err != nil {
 		os.RemoveAll(dir)
@@ -192,7 +214,7 @@ func (d *DB) openRemoteSet(ctx context.Context, site, source string) (*index.Ind
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", site, err)
 	}
-	src, err := pubindex.NewReference(ctx, d.fetchOpt, sf.Manifest, dir)
+	src, err := d.published().NewReference(ctx, sf.Manifest, dir)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", site, err)
 	}
@@ -313,9 +335,9 @@ func (d *DB) RefreshRemoteSet(ctx context.Context, name string) (*RemoteSet, err
 	}
 	var rep *pubindex.Report
 	if src == "mirror" {
-		rep, err = pubindex.Mirror(ctx, d.fetchOpt, sf.Manifest, dir)
+		rep, err = d.published().Mirror(ctx, sf.Manifest, dir)
 	} else {
-		rep, err = pubindex.StoreManifest(ctx, d.fetchOpt, sf.Manifest, dir)
+		rep, err = d.published().StoreManifest(ctx, sf.Manifest, dir)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)

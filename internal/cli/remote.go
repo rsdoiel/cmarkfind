@@ -25,17 +25,32 @@ func fetchOptions() fetch.Options {
 	return fetch.Options{UserAgent: appName + "/" + cmarkfind.Version}
 }
 
-// discoverPause is the wait between the requests of a discover, as long as a
-// build's default; a longer Crawl-delay raises it.
-const discoverPause = time.Second
+// minPause is the least wait between requests to a site, whichever verb asks; a
+// longer Crawl-delay raises it.
+const minPause = time.Second
 
-// discoverSleep waits; the tests replace it.
-var discoverSleep = time.Sleep
+// pauseSleep waits; the tests replace it.
+var pauseSleep = time.Sleep
 
-// discoverSettings reads the stored robots and user-agent settings without
+func sleeper(d time.Duration) { pauseSleep(d) }
+
+// pacedClient is the client of the verbs that read a published index: the
+// stored user-agent, the least pause, the Crawl-delay whatever the robots
+// setting, and the answers that stop a run. It says on standard error what a
+// download is about to take.
+func (o *out) pacedClient(ctx context.Context, dbFile string) *remote.Client {
+	fs := o.storedSettings(ctx, dbFile)
+	c := remote.NewClient(fetch.Options{UserAgent: userAgentOf(fs), Pause: minPause, Robots: true, StrictRobots: true, Sleep: sleeper})
+	c.Plan = func(_ string, files int, pause time.Duration) {
+		fmt.Fprintf(o.stderr, "%s: downloading %d %s, one at a time, at least %s apart: at least %s\n", appName, files, plural(files, "file", "files"), pause, time.Duration(files)*pause)
+	}
+	return c
+}
+
+// storedSettings reads the stored robots and user-agent settings without
 // touching the index file; with a file that cannot be read it warns and gives
 // the defaults.
-func (o *out) discoverSettings(ctx context.Context, dbFile string) corpus.FetchSettings {
+func (o *out) storedSettings(ctx context.Context, dbFile string) corpus.FetchSettings {
 	s, _, err := corpus.ReadStoredFetchSettings(ctx, dbFile)
 	if err != nil {
 		fmt.Fprintf(o.stderr, "%s: warning: cannot read the settings in %s: %v; using the defaults\n", appName, dbFile, err)
@@ -73,13 +88,11 @@ func (o *out) indexDiscover(ctx context.Context, dbFile string, args []string) e
 	if !httpAddress(addr) {
 		return fmt.Errorf("%w: %q is not an http or https address", ErrUsage, addr)
 	}
-	fs := o.discoverSettings(ctx, dbFile)
-	opts := fetch.Options{UserAgent: userAgentOf(fs), Pause: discoverPause, Robots: fs.Robots, Sleep: func(d time.Duration) { discoverSleep(d) }}
 	if !remote.IsManifestAddress(addr) {
-		return o.discoverSite(ctx, opts, addr)
+		fs := o.storedSettings(ctx, dbFile)
+		return o.discoverSite(ctx, fetch.Options{UserAgent: userAgentOf(fs), Pause: minPause, Robots: fs.Robots, StrictRobots: true, Sleep: sleeper}, addr)
 	}
-	opts.Robots = false // a manifest is read whatever robots.txt says
-	f, err := remote.Discover(ctx, opts, addr)
+	f, err := o.pacedClient(ctx, dbFile).Discover(ctx, addr)
 	if err != nil {
 		return remoteError(err)
 	}
@@ -114,7 +127,8 @@ func (o *out) indexAdd(ctx context.Context, dbFile string, args []string, refere
 	if !httpAddress(addr) {
 		return fmt.Errorf("%w: %q is not an http or https address", ErrUsage, addr)
 	}
-	found, err := remote.Discover(ctx, fetchOptions(), addr)
+	client := o.pacedClient(ctx, dbFile)
+	found, err := client.Discover(ctx, addr)
 	if errors.Is(err, remote.ErrNoIndex) { // a negative answer to discover; add had something to make
 		return fmt.Errorf("%w: %v", index.ErrMissing, err)
 	}
@@ -133,7 +147,7 @@ func (o *out) indexAdd(ctx context.Context, dbFile string, args []string, refere
 		return err
 	}
 	defer db.Close()
-	db.SetFetchOptions(fetchOptions())
+	db.SetClient(client)
 	source := "mirror"
 	if reference {
 		source = "reference"
@@ -171,6 +185,7 @@ func (o *out) indexRefresh(ctx context.Context, dbFile string, args []string) er
 		return err
 	}
 	defer db.Close()
+	db.SetClient(o.pacedClient(ctx, dbFile))
 	var names []string
 	if fset.NArg() == 1 {
 		name, err := db.ResolveSet(ctx, fset.Arg(0))
@@ -268,7 +283,8 @@ func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) er
 		if err != nil {
 			return err
 		}
-		if _, err := remote.Discover(ctx, fetchOptions(), ri.Manifest); err != nil {
+		client := o.pacedClient(ctx, dbFile)
+		if _, err := client.Discover(ctx, ri.Manifest); err != nil {
 			if errors.Is(err, remote.ErrNoIndex) {
 				return fmt.Errorf("%w: %v", index.ErrMissing, err)
 			}
@@ -277,7 +293,7 @@ func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) er
 		if _, err := db.Forget(ctx, name); err != nil {
 			return err
 		}
-		db.SetFetchOptions(fetchOptions())
+		db.SetClient(client)
 		rs, err := db.AddRemoteSet(ctx, name, info.Source, ri.Manifest)
 		o.indexWarnings(db)
 		if err != nil {
@@ -332,13 +348,16 @@ func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string)
 		}
 		fmt.Fprintf(o.stderr, "%s: waiting at least %s between requests%s\n", appName, pause, note)
 	})
-	if err != nil {
+	stopped := err != nil && s != nil && errors.Is(err, fetch.ErrStopped)
+	if err != nil && !stopped {
 		return remoteError(err)
 	}
 	var answer error
 	switch {
+	case stopped:
+		answer = err
 	case s.Blocked():
-		answer = negative("robots.txt of %s allows no way to build", s.SiteRoot)
+		answer = negative("robots.txt of %s allows no way to build or download", s.SiteRoot)
 	case s.Nothing():
 		if len(s.NotAsked) == 0 {
 			return negative("%s", s.IndexNote)
@@ -381,7 +400,10 @@ func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string)
 		if s.TooSlow {
 			m["too_slow"], m["crawl_delay_seconds"] = true, s.Robots.CrawlDelay.Seconds()
 		}
-		if answer != nil {
+		if stopped {
+			m["stopped"] = true
+			delete(m, "documents")
+		} else if answer != nil {
 			m["blocked"] = s.Blocked()
 		}
 		b, _ := json.Marshal(m)
@@ -390,7 +412,7 @@ func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string)
 	}
 	fmt.Fprintf(o.stdout, "site %s\n", s.SiteRoot)
 	if s.TooSlow {
-		fmt.Fprintf(o.stdout, "robots.txt asks for a Crawl-delay of %s, longer than a build waits; nothing else was asked\n", s.Robots.CrawlDelay)
+		fmt.Fprintf(o.stdout, "robots.txt asks for a Crawl-delay of %s, longer than a build or download waits; nothing else was asked\n", s.Robots.CrawlDelay)
 		return answer
 	}
 	for _, w := range s.WellKnown {
@@ -405,7 +427,7 @@ func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string)
 	}
 	if f := s.Index; f != nil {
 		fmt.Fprintf(o.stdout, "manifest %s\nfound by %s\ngeneration %d\npages %d\nbuilt %s\n", f.Manifest, f.Via, f.Generation, f.Pages, f.Built)
-	} else {
+	} else if !stopped {
 		fmt.Fprintf(o.stdout, "index none\n")
 	}
 	count := func(n int, atLeast bool) string {
@@ -438,6 +460,10 @@ func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string)
 		if !strings.Contains(a, "/.well-known/") { // those have their own lines
 			fmt.Fprintf(o.stdout, "not asked (robots.txt) %s\n", a)
 		}
+	}
+	if stopped {
+		fmt.Fprintf(o.stdout, "stopped; nothing more was asked\n")
+		return answer
 	}
 	if d := s.Documents; d.Source != "" {
 		least := ""

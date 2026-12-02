@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
 )
 
 type run struct {
@@ -111,11 +110,11 @@ func TestFillALocalSiteThenAgainTheSecondIsAllUnchanged(t *testing.T) {
 func TestFillARemoteSiteByItsRootOrItsOutline(t *testing.T) {
 	srv := webSite(t)
 	db := dbPath(t)
-	r := do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL)
+	r := do(t, "-db", db, "indexer", "build", srv.URL)
 	if r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Fatalf("by root: %+v", r)
 	}
-	r = do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL+"/.well-known/toc.opml")
+	r = do(t, "-db", db, "indexer", "build", srv.URL+"/.well-known/toc.opml")
 	if r.code != 0 || !strings.Contains(r.out, "unchanged 3") {
 		t.Fatalf("by outline: %+v", r)
 	}
@@ -124,7 +123,7 @@ func TestFillARemoteSiteByItsRootOrItsOutline(t *testing.T) {
 func TestFillWithAFailingPageFinishesThenExitsWithItsClass(t *testing.T) {
 	srv := webSite(t, "/b.md")
 	db := dbPath(t)
-	r := do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL)
+	r := do(t, "-db", db, "indexer", "build", srv.URL)
 	if r.code != 69 || !strings.Contains(r.out, "added 0") || !strings.Contains(r.out, "failed 1") {
 		t.Fatalf("%+v", r)
 	}
@@ -198,8 +197,8 @@ func TestExitCodes(t *testing.T) {
 		{"list missing database", []string{"-db", filepath.Join(t.TempDir(), "none.db"), "list"}, 66},
 		{"fill missing folder", []string{"-db", dbPath(t), "indexer", "build", filepath.Join(t.TempDir(), "nope")}, 66},
 		{"fill folder without outline", []string{"-db", dbPath(t), "indexer", "build", noOutline}, 66},
-		{"fill site with no outline", []string{"-db", dbPath(t), "indexer", "build", "-pause", "0s", webSite(t).URL + "/nowhere/toc.opml"}, 66},
-		{"fill unreachable", []string{"-db", dbPath(t), "indexer", "build", "-pause", "0s", dead.URL}, 69},
+		{"fill site with no outline", []string{"-db", dbPath(t), "indexer", "build", webSite(t).URL + "/nowhere/toc.opml"}, 66},
+		{"fill unreachable", []string{"-db", dbPath(t), "indexer", "build", dead.URL}, 69},
 		{"database that is not a corpus", []string{"-db", notDB, "search", "x"}, 65},
 		{"database cannot be created", []string{"-db", filepath.Join(blocker, "x", "c.db"), "indexer", "build", localSite(t)}, 73},
 		{"search finds nothing", []string{"-db", good, "search", "zebra"}, 1},

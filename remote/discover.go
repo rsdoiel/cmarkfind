@@ -122,17 +122,17 @@ func IsManifestAddress(addr string) bool {
  *   ix, err := remote.OpenIndex(ctx, fetch.Options{}, "https://example.org/cmarkfind/manifest.json")
  */
 func OpenIndex(ctx context.Context, opts fetch.Options, manifestURL string) (*index.Index, error) {
-	ix, _, err := open(ctx, newReader(opts), manifestURL)
+	ix, _, err := open(ctx, newReader(opts), manifestURL, false)
 	return ix, err
 }
 
 // open is OpenIndex that also returns the source, which knows the manifest's size.
-func open(ctx context.Context, r reader, manifestURL string) (*index.Index, *Source, error) {
-	src, err := newSource(ctx, r.f, manifestURL)
+func open(ctx context.Context, r reader, manifestURL string, guessed bool) (*index.Index, *Source, error) {
+	src, err := r.c.source(ctx, manifestURL)
 	if err != nil {
 		return nil, nil, err
 	}
-	src.skipRobots = r.skipRobots
+	src.guessed = guessed && r.guess
 	ix, err := index.OpenSource(src)
 	if err != nil {
 		return nil, nil, err
@@ -162,21 +162,17 @@ func open(ctx context.Context, r reader, manifestURL string) (*index.Index, *Sou
  *   f, err := remote.Discover(ctx, fetch.Options{}, "https://example.org/")
  */
 func Discover(ctx context.Context, opts fetch.Options, addr string) (*Found, error) {
-	f, _, err := discover(ctx, newReader(opts), addr)
-	return f, err
+	return NewClient(opts).Discover(ctx, addr)
 }
 
-// reader is the fetcher that reads a pointer file and a manifest, and whether
-// it reads them whatever robots.txt says.
+// reader is the Client that reads a pointer file and a manifest, and whether
+// their addresses are only guesses of a survey, so a 403 reads as not there.
 type reader struct {
-	f          *fetch.Fetcher
-	skipRobots bool
+	c     *Client
+	guess bool
 }
 
-func newReader(opts fetch.Options) reader {
-	opts.SameOrigin = true
-	return reader{f: fetch.New(opts)}
-}
+func newReader(opts fetch.Options) reader { return reader{c: NewClient(opts)} }
 
 // discover is Discover with a fetcher already made. pointer is true when the
 // site served a cmarkfind.json, so that it is not asked for again.
@@ -203,7 +199,7 @@ func discover(ctx context.Context, r reader, addr string) (_ *Found, pointer boo
 			manifest, found.Via = root+DefaultManifestPath, "default"
 		}
 	}
-	ix, src, err := open(ctx, r, manifest)
+	ix, src, err := open(ctx, r, manifest, found.Via == "default")
 	if err != nil {
 		if index.IsMissing(err) {
 			if found.Via == "default" {
@@ -228,12 +224,18 @@ func discover(ctx context.Context, r reader, addr string) (_ *Found, pointer boo
 // names otherwise. offersSearch is true when the file has a "search" string.
 func readPointer(ctx context.Context, r reader, root string) (pointed string, offersSearch, there bool, err error) {
 	href := root + PointerPath
-	res, err := r.f.Do(ctx, href, fetch.Request{Accept: "application/json", MaxBody: maxPointerSize, SkipRobots: r.skipRobots})
+	if err := r.c.admit(ctx, href); err != nil {
+		return "", false, false, err
+	}
+	res, err := r.c.f.Do(ctx, href, fetch.Request{Accept: "application/json", MaxBody: maxPointerSize, SkipRobots: true})
+	if stop := r.c.answered(href, res, err); stop != nil {
+		return "", false, false, stop
+	}
 	if err != nil {
 		return "", false, false, classify(err)
 	}
 	switch {
-	case res.Status == 404 || res.Status == 410:
+	case res.Status == 404 || res.Status == 410, res.Status == 403 && r.guess:
 		return "", false, false, nil
 	case res.Status < 200 || res.Status > 299:
 		return "", false, false, fmt.Errorf("%w: %s answered HTTP %d", fetch.ErrUnavailable, href, res.Status)

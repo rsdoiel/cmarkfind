@@ -210,7 +210,7 @@ func TestTheFirstSetBuildRemovesTheOldTopLevelIndexOfAFolderTheCorpusOwns(t *tes
 func TestASetIsNamedByItsKeyItsHostOrItsAddress(t *testing.T) {
 	t.Setenv("CMARKFIND_INDEX", "")
 	db, srv := dbPath(t), webSite(t)
-	if r := do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL); r.code != 0 {
+	if r := do(t, "-db", db, "indexer", "build", srv.URL); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
 	host := strings.TrimPrefix(srv.URL, "http://")

@@ -82,7 +82,10 @@ SITE-URL
 # OPTIONS
 
 -pause DURATION
-: Wait between requests to one host. Default 1s.
+: Wait between requests to one host. Default 1s, which is also the least; a
+  longer Crawl-delay in robots.txt raises it. A site that answers 429 or 503,
+  or fails 3 requests in a row, stops the build (exit 69); a held index set
+  stays as it was.
 
 -max-pages N
 : List at most N pages from the table of contents (with -name, read at most N files).

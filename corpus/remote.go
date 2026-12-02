@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 
+	pubindex "github.com/rsdoiel/cmarkfind/remote"
 	"github.com/rsdoiel/markdownweb/fetch"
 	"github.com/rsdoiel/markdownweb/page"
 	"github.com/rsdoiel/markdownweb/toc"
@@ -18,6 +19,10 @@ import (
  * request goes through f: its pause, User-Agent and robots.txt choice apply.
  * Every page is asked for in full, whether or not it was read before; a page
  * whose text is unchanged is not written again.
+ *
+ * The fill stops, and writes nothing, at a page answered 429 or 503 (after the
+ * fetcher has waited out what it may) and after 3 other failures in a row; a
+ * success, a 404 or a 410 starts that count again.
  *
  * A page the server says is not there (404, 410), or that is not Markdown, or
  * that the outline no longer lists, is marked gone, but only when the outline
@@ -66,12 +71,19 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 		}
 	}
 	var pages []setPage
+	var run pubindex.Failures
 	for _, p := range l.Pages {
 		if err := ctx.Err(); err != nil {
 			rep.Complete = false
 			return rep, err
 		}
 		res, err := f.GetIf(ctx, p.URL, page.Accept, fetch.Validators{})
+		if stop := run.Note(p.URL, res, err); stop != nil {
+			// nothing is written, so a held index set stays as it was
+			rep.Failed++
+			rep.Complete = false
+			return rep, stop
+		}
 		switch {
 		case errors.Is(err, fetch.ErrForbidden):
 			rep.Forbidden++

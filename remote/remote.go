@@ -21,7 +21,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"sync/atomic"
 	"testing/fstest"
 	"time"
@@ -51,10 +50,10 @@ var fileName = regexp.MustCompile(`^(manifest\.json|[a-z]/[0-9a-f]{64}\.cbor(\.g
  */
 type Source struct {
 	ctx  context.Context
-	f    *fetch.Fetcher
+	c    *Client
 	base *url.URL // the folder of the manifest, with a trailing slash
 
-	skipRobots    bool         // read whatever robots.txt says (a survey of a site)
+	guessed       bool         // the address is a guess: a 403 reads as not there
 	manifestBytes atomic.Int64 // the size of manifest.json once it has been read
 }
 
@@ -73,21 +72,7 @@ type Source struct {
  *   src, err := remote.NewSource(ctx, fetch.Options{}, "https://example.org/cmarkfind/manifest.json")
  */
 func NewSource(ctx context.Context, opts fetch.Options, manifestURL string) (*Source, error) {
-	opts.SameOrigin = true
-	return newSource(ctx, fetch.New(opts), manifestURL)
-}
-
-// newSource is NewSource with a fetcher that is already made, which refuses a
-// redirect off the origin.
-func newSource(ctx context.Context, f *fetch.Fetcher, manifestURL string) (*Source, error) {
-	u, err := url.Parse(manifestURL)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil ||
-		path.Base(u.Path) != "manifest.json" {
-		return nil, fmt.Errorf("%w: %q is not the address of a manifest.json", index.ErrData, manifestURL)
-	}
-	u.Path = strings.TrimSuffix(u.Path, "manifest.json")
-	u.RawPath = ""
-	return &Source{ctx: ctx, f: f, base: u}, nil
+	return NewClient(opts).source(ctx, manifestURL)
 }
 
 /** Open is fs.FS: it fetches the file and returns it whole.
@@ -107,12 +92,18 @@ func (s *Source) Open(name string) (fs.File, error) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
 	}
 	href := s.base.String() + name
-	res, err := s.f.Do(s.ctx, href, fetch.Request{SkipRobots: s.skipRobots})
+	if err := s.c.admit(s.ctx, href); err != nil {
+		return nil, err
+	}
+	res, err := s.c.f.Do(s.ctx, href, fetch.Request{SkipRobots: true})
+	if stop := s.c.answered(href, res, err); stop != nil {
+		return nil, stop
+	}
 	if err != nil {
 		return nil, classify(err)
 	}
 	switch {
-	case res.Status == 404 || res.Status == 410:
+	case res.Status == 404 || res.Status == 410, res.Status == 403 && s.guessed:
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 	case res.Status < 200 || res.Status > 299:
 		return nil, fmt.Errorf("%w: %s answered HTTP %d", fetch.ErrUnavailable, href, res.Status)
@@ -240,12 +231,12 @@ type Report struct {
  *   rep, err := remote.Mirror(ctx, fetch.Options{}, "https://example.org/cmarkfind/manifest.json", "idx/example")
  */
 func Mirror(ctx context.Context, opts fetch.Options, manifestURL, dir string) (*Report, error) {
+	return NewClient(opts).Mirror(ctx, manifestURL, dir)
+}
+
+func (c *Client) mirror(ctx context.Context, src *Source, manifestURL, dir string) (*Report, error) {
 	dir = filepath.Clean(dir)
 	held, err := heldGeneration(dir)
-	if err != nil {
-		return nil, err
-	}
-	src, err := NewSource(ctx, opts, manifestURL)
 	if err != nil {
 		return nil, err
 	}
@@ -272,6 +263,10 @@ func Mirror(ctx context.Context, opts fetch.Options, manifestURL, dir string) (*
 		case gen == *held:
 			return &Report{Generation: gen}, nil
 		}
+	}
+	if c.Plan != nil {
+		listed, _ := ix.Listed()
+		c.Plan(manifestURL, listed+ix.Count(), c.pause(ctx, manifestURL))
 	}
 	if err := index.VerifySource(rec); err != nil { // every file, against its digest
 		return nil, err
@@ -358,11 +353,7 @@ type Reference struct {
  *   ix, err := index.OpenSource(src)
  */
 func NewReference(ctx context.Context, opts fetch.Options, manifestURL, dir string) (*Reference, error) {
-	s, err := NewSource(ctx, opts, manifestURL)
-	if err != nil {
-		return nil, err
-	}
-	return &Reference{remote: s, dir: dir}, nil
+	return NewClient(opts).NewReference(ctx, manifestURL, dir)
 }
 
 // Open is fs.FS.
@@ -393,14 +384,14 @@ func (r *Reference) Open(name string) (fs.File, error) {
  *   rep, err := remote.StoreManifest(ctx, fetch.Options{}, manifestURL, dir)
  */
 func StoreManifest(ctx context.Context, opts fetch.Options, manifestURL, dir string) (*Report, error) {
+	return NewClient(opts).StoreManifest(ctx, manifestURL, dir)
+}
+
+func storeManifest(src *Source, manifestURL, dir string) (*Report, error) {
 	var held *uint64
 	if ix, err := index.Open(dir); err == nil {
 		g := ix.Generation()
 		held = &g
-	}
-	src, err := NewSource(ctx, opts, manifestURL)
-	if err != nil {
-		return nil, err
 	}
 	f, err := src.Open("manifest.json")
 	if err != nil {

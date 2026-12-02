@@ -44,7 +44,9 @@ indexer build [OPTIONS] SOURCE | FOLDER SITE-URL
   (the site's address, or its toc.opml). Every page is read each time and the
   index set is built from what was read; a page the table of contents no longer
   lists is not in it, and nothing of the pages is kept afterwards. Options:
-  -pause DURATION (between requests to one host, default 1s), -max-pages N.
+  -pause DURATION (between requests to one host, default and least 1s),
+  -max-pages N. The build stops, and leaves a held index set as it was, when
+  the site answers 429 or 503, or 3 requests in a row fail (exit 69).
   -name NAME builds the Markdown files of a folder that has no outline as the
   index set NAME, with the addresses collection://NAME/path. A folder's second
   argument, SITE-URL, is the address the site is published at, such as

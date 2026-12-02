@@ -163,8 +163,14 @@ func (s *Survey) Nothing() bool {
  *   addr (string)           — a site address
  *   watch (...func(*fetch.Rules)) — each is told the rules once they are read, before the next request
  *
+ * With opts.StrictRobots an answer that stops a run (a failing robots.txt, a
+ * 429 or 503, 3 failures in a row) ends the survey: what was found so far is
+ * returned with the error. A 403 on an address the survey only guesses at reads
+ * as not there and is not counted.
+ *
  * Returns:
- *   *Survey — what was found; Nothing says when that is no way to build from, Blocked when robots.txt is why
+ *   *Survey — what was found; Nothing says when that is no way to build from, Blocked when robots.txt is why.
+ *             With an error that matches fetch.ErrStopped, only what was found before it
  *   error   — a data error (index.IsDataError) for a cmarkfind.json or manifest that is wrong; a wrapped fetch.ErrUnavailable when the site cannot be reached
  *
  * Example:
@@ -176,11 +182,14 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 		return nil, err
 	}
 	s := &Survey{SiteRoot: root}
-	opts.SameOrigin = true
 	base, _ := url.Parse(root)
-	v := &visit{ctx: ctx, f: fetch.New(opts), s: s}
+	c := NewClient(opts)
+	v := &visit{ctx: ctx, f: c.f, s: s, strict: opts.StrictRobots}
 
 	if s.Robots, err = v.f.Rules(ctx, root); err != nil {
+		if errors.Is(err, fetch.ErrStopped) {
+			return s, err
+		}
 		return nil, err
 	}
 	for _, w := range watch {
@@ -196,12 +205,23 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 	}
 
 	// the index first: it is the one answer that can be a data error
-	f, pointer, err := discover(ctx, reader{f: v.f, skipRobots: true}, root)
+	f, pointer, err := discover(ctx, reader{c: c, guess: true}, root)
 	switch {
 	case err == nil:
 		s.Index = f
+		v.run = Failures{}
 	case errors.Is(err, ErrNoIndex):
 		s.IndexNote = err.Error()
+		v.run = Failures{}
+	case errors.Is(err, fetch.ErrStopped):
+		return s, err
+	case errors.Is(err, fetch.ErrForbidden): // a Crawl-delay that robots off does not lift
+		s.IndexNote = err.Error()
+	case v.strict && errors.Is(err, fetch.ErrUnavailable):
+		s.IndexNote = err.Error()
+		if v.stop = v.run.failed(err); v.stop != nil {
+			return s, v.stop
+		}
 	default:
 		return nil, err
 	}
@@ -212,7 +232,10 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 		if name == "cmarkfind.json" {
 			w.Found = pointer // already read to find the index
 		} else {
-			body, state := v.get(w.Address)
+			body, state := v.get(w.Address, true)
+			if state == unasked {
+				return s, v.stop
+			}
 			w.Found, w.NotAsked = state == found, state == notAsked
 			if w.Found && name == "toc.opml" {
 				if doc, err := toc.Parse(body, w.Address); err == nil {
@@ -224,6 +247,9 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 	}
 
 	home, links := v.getPage(root)
+	if v.stop != nil {
+		return s, v.stop
+	}
 	var feedHrefs []string
 	links = append(links, pageLinks(home)...)
 	for _, l := range links {
@@ -239,12 +265,15 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 		}
 	}
 	if s.OpenSearch == "" {
-		if b, state := v.get(root + "opensearch.xml"); state == found && bytes.Contains(b, []byte("OpenSearchDescription")) {
+		if b, state := v.get(root+"opensearch.xml", true); state == found && bytes.Contains(b, []byte("OpenSearchDescription")) {
 			s.OpenSearch = root + "opensearch.xml"
 		}
 	}
 
 	s.Sitemaps = v.sitemaps(root)
+	if v.stop != nil {
+		return s, v.stop
+	}
 	total, atLeast := 0, false
 	for _, m := range s.Sitemaps {
 		total += m.Count
@@ -252,7 +281,8 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 	}
 
 	// the usual feed paths are guesses, not worth asking when there is another source
-	if len(feedHrefs) == 0 && tocCount == 0 && total == 0 {
+	guessed := len(feedHrefs) == 0
+	if guessed && tocCount == 0 && total == 0 {
 		for _, p := range []string{"feed.xml", "rss.xml", "atom.xml", "index.xml", "feed.json"} {
 			feedHrefs = append(feedHrefs, root+p)
 		}
@@ -263,7 +293,11 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 			continue
 		}
 		seen[h] = true
-		if b, state := v.get(h); state == found {
+		b, state := v.get(h, guessed)
+		if state == unasked {
+			return s, v.stop
+		}
+		if state == found {
 			if n, isFeed := countFeed(b); isFeed {
 				s.Feeds = append(s.Feeds, Listing{Address: h, Count: n, AtLeast: true})
 			}
@@ -287,9 +321,27 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 
 // visit is one survey's fetcher and what it learns.
 type visit struct {
-	ctx context.Context
-	f   *fetch.Fetcher
-	s   *Survey
+	ctx    context.Context
+	f      *fetch.Fetcher
+	s      *Survey
+	strict bool     // answers can stop the survey
+	run    Failures // the failures in a row
+	stop   error    // why nothing more is asked
+}
+
+// ask makes one request unless the survey has stopped, and says whether there
+// is an answer to read. A 403 on a guessed address is not counted.
+func (v *visit) ask(href string, guessed bool, r fetch.Request) (*fetch.Result, error) {
+	if v.stop != nil {
+		return nil, v.stop
+	}
+	res, err := v.f.Do(v.ctx, href, r)
+	if v.strict && !(guessed && err == nil && res.Status == 403) {
+		if v.stop = v.run.Note(href, res, err); v.stop != nil {
+			return nil, v.stop
+		}
+	}
+	return res, err
 }
 
 // answer is what came of asking for one address.
@@ -299,15 +351,18 @@ const (
 	absent   answer = iota // anything but a 2xx that can be read
 	found                  // a 2xx
 	notAsked               // robots.txt does not allow it
+	unasked                // the survey has stopped
 )
 
 // skipped notes an address robots.txt does not allow.
 func (v *visit) skipped(href string) { v.s.NotAsked = append(v.s.NotAsked, href) }
 
 // get reads one address, at most maxSmall bytes.
-func (v *visit) get(href string) ([]byte, answer) {
-	res, err := v.f.Do(v.ctx, href, fetch.Request{Accept: "*/*", MaxBody: maxSmall})
+func (v *visit) get(href string, guessed bool) ([]byte, answer) {
+	res, err := v.ask(href, guessed, fetch.Request{Accept: "*/*", MaxBody: maxSmall})
 	switch {
+	case v.stop != nil:
+		return nil, unasked
 	case errors.Is(err, fetch.ErrForbidden):
 		v.skipped(href)
 		return nil, notAsked
@@ -320,7 +375,7 @@ func (v *visit) get(href string) ([]byte, answer) {
 // getPage reads the home page and the Link headers of the answer; nothing when
 // it cannot be read.
 func (v *visit) getPage(root string) ([]byte, []pageLink) {
-	res, err := v.f.Do(v.ctx, root, fetch.Request{Accept: "text/html,*/*", MaxBody: maxSmall})
+	res, err := v.ask(root, true, fetch.Request{Accept: "text/html,*/*", MaxBody: maxSmall})
 	if errors.Is(err, fetch.ErrForbidden) {
 		v.skipped(root)
 	}
@@ -477,8 +532,10 @@ func (r *sitemapReader) read(addr string, named bool) {
 // said about addr.
 func (r *sitemapReader) load(addr string, named bool) (m sitemap, there bool) {
 	tooLarge := sitemap{problem: fmt.Sprintf("over %d MiB", maxSitemap>>20)}
-	res, err := r.v.f.Do(r.v.ctx, addr, fetch.Request{Accept: "*/*", MaxBody: maxSitemap})
+	res, err := r.v.ask(addr, !named, fetch.Request{Accept: "*/*", MaxBody: maxSitemap})
 	switch {
+	case r.v.stop != nil:
+		return sitemap{}, false
 	case errors.Is(err, fetch.ErrForbidden):
 		r.v.skipped(addr)
 		r.skipped = true

@@ -222,8 +222,11 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 	if fset.NArg() < 1 || fset.NArg() > 2 {
 		return fmt.Errorf("%w: indexer build takes a SOURCE, a folder or an http(s) address, and for a folder the SITE-URL it is published at", ErrUsage)
 	}
-	if *maxPages < 0 || *pause < 0 {
-		return fmt.Errorf("%w: -max-pages and -pause must not be negative", ErrUsage)
+	if *maxPages < 0 {
+		return fmt.Errorf("%w: -max-pages must not be negative", ErrUsage)
+	}
+	if *pause < minPause {
+		return fmt.Errorf("%w: -pause must be at least %s", ErrUsage, minPause)
 	}
 	src := fset.Arg(0)
 	siteURL := ""
@@ -299,7 +302,7 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 	if err != nil {
 		return err
 	}
-	f := fetch.New(fetch.Options{UserAgent: userAgentOf(fs), Pause: *pause, Robots: fs.Robots})
+	f := fetch.New(fetch.Options{UserAgent: userAgentOf(fs), Pause: *pause, Robots: fs.Robots, StrictRobots: true, Sleep: sleeper})
 	rep, err := db.FillRemote(ctx, f, tocURL, lim)
 	if errors.Is(err, corpus.ErrRemoteSet) { // the set is made from a published index; a fill is not for it
 		return negative("%v", err)

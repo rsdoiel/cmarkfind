@@ -110,7 +110,7 @@ func TestAWebBuildUsesTheStoredRobotsAndUserAgent(t *testing.T) {
 	db := filled(t)
 	do(t, "-db", db, "indexer", "user-agent", "mybot/9")
 	do(t, "-db", db, "indexer", "robots", "on")
-	r := do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL)
+	r := do(t, "-db", db, "indexer", "build", srv.URL)
 	if !strings.Contains(r.out, "added 1") {
 		t.Fatalf("robots on should skip /a.md: %+v", r)
 	}
@@ -118,7 +118,7 @@ func TestAWebBuildUsesTheStoredRobotsAndUserAgent(t *testing.T) {
 		t.Errorf("the stored user-agent was not sent: %v", agents)
 	}
 	do(t, "-db", db, "indexer", "robots", "off")
-	r = do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL)
+	r = do(t, "-db", db, "indexer", "build", srv.URL)
 	if !strings.Contains(r.out, "added 1") || !strings.Contains(r.out, "unchanged 1") {
 		t.Errorf("robots off should read /a.md as well: %+v", r)
 	}

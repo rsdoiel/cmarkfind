@@ -14,7 +14,7 @@ import (
 	"github.com/rsdoiel/markdownweb/fetch"
 )
 
-// PL-0006 slice 3 (DR-0025): discover behaves toward a site as a build does.
+// discover behaves toward a site as a build does.
 // One fetcher reads robots.txt first and once, obeys it, pauses, and asks less.
 
 // polite is the options of a polite survey with a fake clock; slept is the sum

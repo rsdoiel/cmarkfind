@@ -11,7 +11,7 @@ import (
 	"github.com/rsdoiel/cmarkfind/corpus"
 )
 
-// PL-0006 slice 3 (DR-0025): discover reads the stored fetch settings without
+// discover reads the stored fetch settings without
 // creating, upgrading or writing the index file.
 
 func names(t *testing.T, dir string) (out []string) {

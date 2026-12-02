@@ -12,7 +12,7 @@ import (
 	"github.com/rsdoiel/cmarkfind/corpus"
 )
 
-// PL-0006 slice 3 (DR-0025): the discover verb is polite, reads the stored
+// the discover verb is polite, reads the stored
 // settings without touching the file, and says what it did not ask for.
 
 // waits records the pauses of discover; no test sleeps through them.
@@ -22,7 +22,7 @@ var waits struct {
 }
 
 func init() {
-	discoverSleep = func(d time.Duration) {
+	pauseSleep = func(d time.Duration) {
 		waits.Lock()
 		defer waits.Unlock()
 		waits.d = append(waits.d, d)
@@ -114,7 +114,7 @@ func TestDiscoverWithACrawlDelayOverTheBoundReportsOnlyThat(t *testing.T) {
 	if r.code != 1 {
 		t.Fatalf("%+v", r)
 	}
-	if want := "site " + s.root() + "\nrobots.txt asks for a Crawl-delay of 1h0m0s, longer than a build waits; nothing else was asked\n"; r.out != want {
+	if want := "site " + s.root() + "\nrobots.txt asks for a Crawl-delay of 1h0m0s, longer than a build or download waits; nothing else was asked\n"; r.out != want {
 		t.Errorf("out %q", r.out)
 	}
 }

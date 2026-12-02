@@ -13,7 +13,7 @@ func TestForgetBySiteLeavesTheOtherSiteAndKeepsWhatWasFilledByTheSameName(t *tes
 	db := dbPath(t)
 	one, srv := localSite(t), webSite(t)
 	do(t, "-db", db, "indexer", "build", one)
-	do(t, "-db", db, "indexer", "build", "-pause", "0s", srv.URL)
+	do(t, "-db", db, "indexer", "build", srv.URL)
 	r := do(t, "-db", db, "indexer", "delete", one)
 	if r.code != 0 || !strings.Contains(r.out, "deleted 3") {
 		t.Fatalf("%+v", r)

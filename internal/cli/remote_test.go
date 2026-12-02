@@ -496,7 +496,7 @@ func TestRefreshHigherReplacesEqualChangesNothingAndLowerIsARollback(t *testing.
 		t.Error("an equal generation changed the mirror")
 	}
 	for _, p := range s.requests()[n:] {
-		if !strings.HasSuffix(p, "manifest.json") && p != "/.well-known/cmarkfind.json" {
+		if !strings.HasSuffix(p, "manifest.json") && p != "/.well-known/cmarkfind.json" && p != "/robots.txt" {
 			t.Errorf("an equal refresh asked for %s", p)
 		}
 	}
