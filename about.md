@@ -1,7 +1,7 @@
 ---
 title: cmarkfind
 abstract: |-
-  cmarkfind is a personal search engine for the Markdown web. It keeps pages read from a site's table of contents (toc.opml), on disk or over the web, in one SQLite3 file and searches them locally with a partitioned index (BM25 ranking, phrases, Unicode and CJK aware) built beside it. cmarkbrowser searches the same corpus.
+  cmarkfind is a personal search engine for the Markdown web. It builds an index set for each site from the pages a site's table of contents (toc.opml) lists, on disk or over the web, or downloads or references the index a site publishes, and searches them locally with a partitioned index (BM25 ranking, phrases, Unicode and CJK aware). One SQLite3 index file records the index sets, and cmarkbrowser searches the same index file.
 authors:
   - family_name: Doiel
     given_name: R. S.
@@ -47,7 +47,7 @@ About this software
 
 
 
-cmarkfind is a personal search engine for the Markdown web. It keeps pages read from a site's table of contents (toc.opml), on disk or over the web, in one SQLite3 file and searches them locally with a partitioned index (BM25 ranking, phrases, Unicode and CJK aware) built beside it. cmarkbrowser searches the same corpus.
+cmarkfind is a personal search engine for the Markdown web. It builds an index set for each site from the pages a site's table of contents (toc.opml) lists, on disk or over the web, or downloads or references the index a site publishes, and searches them locally with a partitioned index (BM25 ranking, phrases, Unicode and CJK aware). One SQLite3 index file records the index sets, and cmarkbrowser searches the same index file.
 
 - [License](https://www.gnu.org/licenses/agpl-3.0.txt)
 - [Code Repository](https://github.com/rsdoiel/cmarkfind)

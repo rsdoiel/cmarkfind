@@ -16,7 +16,7 @@ import (
  *   Bool (bool)   — true for a switch, false when it takes a value
  *
  * Example:
- *   fl, _ := verbFlags("fill") // fl includes flagInfo{"site-url", false}
+ *   fl, _ := verbFlags("indexer build") // fl includes flagInfo{"pause", false}
  */
 type flagInfo struct {
 	Name string
@@ -129,7 +129,7 @@ var errProbed = errors.New("flags read")
  *   error      — the verb is unknown or did not parse its options first
  *
  * Example:
- *   fl, err := verbFlags("search") // -index, -json, -limit, -pinned, -tag
+ *   fl, err := verbFlags("search") // -json, -limit
  */
 func verbFlags(path string) ([]flagInfo, error) {
 	name, sub, _ := strings.Cut(path, " ")

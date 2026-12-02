@@ -24,13 +24,13 @@ const SchemaVersion = 9
 var (
 	// ErrSchema says the file is not a corpus this package can use: not a
 	// database, or a schema newer than SchemaVersion (exit class data, 65).
-	ErrSchema = errors.New("corpus: unusable database or schema")
+	ErrSchema = errors.New("unusable index file or schema")
 	// ErrBadPrefix says an exclusion prefix is not an http or https address
 	// (exit class usage, 2).
-	ErrBadPrefix = errors.New("corpus: bad exclusion prefix")
+	ErrBadPrefix = errors.New("bad address prefix")
 	// ErrLocked says another program holds the database; retrying later may
 	// succeed (exit class temp_fail, 75).
-	ErrLocked = errors.New("corpus: database is locked")
+	ErrLocked = errors.New("index file is locked")
 )
 
 const schema = `

@@ -1,18 +1,18 @@
 
 # cmarkfind
 
-cmarkfind is a personal search engine for the Markdown web. It keeps the pages of the sites you read in one SQLite3 file and searches them locally through an index it builds from them; nothing is sent anywhere by a search. It fills the file from a site's table of contents (`/.well-known/toc.opml`), from a folder on disk or over the web, using [markdownweb](https://github.com/rsdoiel/markdownweb). [cmarkbrowser](https://github.com/rsdoiel/cmarkbrowser) searches the same file.
+cmarkfind is a personal search engine for the Markdown web. It builds an index set for each site you read and searches them locally; nothing is sent anywhere by a search. An index set is built from the pages a site's table of contents (`/.well-known/toc.opml`) lists, read from a folder on disk or over the web using [markdownweb](https://github.com/rsdoiel/markdownweb), or it is the index a site publishes, downloaded or referenced. [cmarkbrowser](https://github.com/rsdoiel/cmarkbrowser) searches the same index file.
 
 ~~~shell
-cmarkfind fill https://rsdoiel.github.io
-cmarkfind fill ~/Sites/example.org
+cmarkfind indexer build https://rsdoiel.github.io
+cmarkfind indexer build ~/Sites/example.org https://example.org/
 cmarkfind search oberon compiler
 cmarkfind list
 ~~~
 
-A build reads the whole site every time. Each site is an index set with an index of its own: `search` reads every set, `search-set NAME` reads one, and `indexer ignore NAME` leaves a near-duplicate copy out of a lookup. A folder of notes with no outline is read with `fill -name NAME FOLDER` and searched like any site. `exclude` keeps an address prefix out of the corpus; `forget` deletes a site's pages. `pin` puts a page first among the matches and `tag` gives it your own words; `search -pinned` and `search -tag` find them again. A site can publish its own index (`indexer discover SITE` finds it, `indexer add SITE` keeps a mirror that searches offline, `indexer add -reference SITE` keeps only the manifest), and `cmarkfind server` offers the corpus as a search service on this machine. `cmarkfind -help` is the manual; `cmarkfind help index` lists the topics (one for each verb, and the query syntax, the corpus and the exit codes); `cmarkfind help TOPIC` shows one.
+A build reads the whole site every time and keeps nothing of its pages but the index. `search` reads every index set, `search-set NAME` reads one, and `indexer ignore NAME` leaves a near-duplicate copy out of a lookup. A folder of notes with no outline is built with `indexer build -name NAME FOLDER` and searched like any site. `indexer delete NAME` removes an index set. A site can publish its own index (`discover SITE` says what it offers, `indexer download SITE` keeps a copy that searches offline, `indexer reference SITE` keeps only the manifest), and `cmarkfind server` offers the index sets as a search service on this machine. `cmarkfind -help` is the manual; `cmarkfind help index` lists the topics (one for each verb, and the query syntax, the index file and the exit codes); `cmarkfind help TOPIC` shows one.
 
-The corpus is `cmarkfind/corpus.db` in your user data directory, or the file named by `-db` or `CMARKFIND_DB`.
+The index file is `cmarkfind/corpus.db` in your user data directory, or the file named by `-db` or `CMARKFIND_DB`; the indexes are folders beside it.
 
 ### Authors
 
@@ -35,7 +35,7 @@ The corpus is `cmarkfind/corpus.db` in your user data directory, or the file nam
   - [cmarkfind-indexer-delete(7)](cmarkfind-indexer-delete.7.md)
   - [cmarkfind-completion(7)](cmarkfind-completion.7.md)
   - [cmarkfind-query(7)](cmarkfind-query.7.md)
-  - [cmarkfind-corpus(7)](cmarkfind-corpus.7.md)
+  - [cmarkfind-db(7)](cmarkfind-db.7.md)
   - [cmarkfind-exit-status(7)](cmarkfind-exit-status.7.md)
 - [Change log](CHANGES.md)
 - [About](about.md)

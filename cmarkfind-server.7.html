@@ -28,15 +28,15 @@
 <p>cmarkfind server show [-json]</p>
 <h1 id="description">DESCRIPTION</h1>
 <p>server answers searches over the web, on this machine and no other,
-so a browser, cmarkbrowser or a script can search the corpus. It listens
-on 127.0.0.1 only, answers only requests made for localhost or 127.0.0.1
-with the port it listens on, sends no CORS header, answers GET and HEAD
-only, and never changes the corpus or builds an index. No login, no TLS:
-anyone who can use this machine can search it. It prints listening on
-and its address as its first line (with -json, {“url”: …, “port”: …})
-and stops cleanly on Ctrl-C or SIGTERM. A set whose index is missing is
-left out of searches, and server says how many on standard error when it
-starts; run cmarkfind indexer build.</p>
+so a browser, cmarkbrowser or a script can search the index sets. It
+listens on 127.0.0.1 only, answers only requests made for localhost or
+127.0.0.1 with the port it listens on, sends no CORS header, answers GET
+and HEAD only, and never changes the index file or builds an index. No
+login, no TLS: anyone who can use this machine can search it. It prints
+listening on and its address as its first line (with -json, {“url”: …,
+“port”: …}) and stops cleanly on Ctrl-C or SIGTERM. A set whose index is
+missing is left out of searches, and server says how many on standard
+error when it starts; run cmarkfind indexer build.</p>
 <p>The addresses: / is a small search page; /search is the search;
 /opensearch.xml describes the search for a browser, which can build a
 search box from it. The description is OpenSearch 1.1: one Url for each
@@ -72,18 +72,18 @@ runs the narrowed search in the same format, at its first page.</p>
 version, release date and hash; /stats says the settings (and which are
 stored), how long the server has run, how many requests it answered by
 class, how many searches ran and were turned away because it was busy,
-and how many sets and pages the corpus has; and /sets lists the sets by
-the name set takes, with their source, pages and whether they are
-ignored or built. A set’s name is its site key, which for a folder you
-filled is the folder’s path: turn info off if other users of this
+and how many sets and pages the index file records; and /sets lists the
+sets by the name set takes, with their source, pages and whether they
+are ignored or built. A set’s name is its site key, which for a folder
+you built is the folder’s path: turn info off if other users of this
 machine should not see it.</p>
 <p>Searches are limited: concurrency of them at once (a further one is
 503 with Retry-After), a request line of 8 KiB, headers of 16 KiB, and
 time to send a request. The HTML pages have no style of their own, so
 the browser’s applies; the css setting adds one stylesheet link.</p>
 <p>server port N runs the service once on port N (0 takes a free port)
-and stores nothing. server set NAME VALUE stores a setting in the
-corpus, to take effect the next time the server starts, and default as
+and stores nothing. server set NAME VALUE stores a setting in the index
+file, to take effect the next time the server starts, and default as
 VALUE removes it. server show lists them. The settings are:</p>
 <dl>
 <dt>port</dt>
@@ -129,10 +129,10 @@ Write the result as JSON (for the first line, show and set).
 </dl>
 <h1 id="exit-status">EXIT STATUS</h1>
 <p>2 for a bad sub-verb, setting name or value, or port; 66 when there
-is no corpus; 73 when the port is in use or the listener cannot be made;
-77 when the system refuses the port (those below 1,024, for an ordinary
-user); 74 when a setting cannot be written. A failed request is an HTTP
-status, never the exit status. See cmarkfind-exit-status(7).</p>
+is no index file; 73 when the port is in use or the listener cannot be
+made; 77 when the system refuses the port (those below 1,024, for an
+ordinary user); 74 when a setting cannot be written. A failed request is
+an HTTP status, never the exit status. See cmarkfind-exit-status(7).</p>
 <h1 id="examples">EXAMPLES</h1>
 <pre><code>cmarkfind server show
 cmarkfind server set results 50

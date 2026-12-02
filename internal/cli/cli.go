@@ -248,7 +248,7 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 		case remote:
 			return fmt.Errorf("%w: -name is for a folder of Markdown files, not a web site", ErrUsage)
 		case siteURL != "":
-			return fmt.Errorf("%w: -name and SITE-URL do not go together: a collection has no published address", ErrUsage)
+			return fmt.Errorf("%w: -name and SITE-URL do not go together: an index set built from a folder with -name has no published address", ErrUsage)
 		case !corpus.ValidCollectionName(*name):
 			return fmt.Errorf("%w: -name %q: 1 to 40 of a-z, 0-9, - and _, starting with a letter or digit", ErrUsage, *name)
 		}
@@ -289,7 +289,7 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 		if rep != nil {
 			o.report(rep)
 			if rep.Placeholder > 0 {
-				fmt.Fprintf(o.stderr, "%s: warning: %d pages are stored under http://site.local/ because the outline lists relative links; give the published address as the second argument, SITE-URL\n", appName, rep.Placeholder)
+				fmt.Fprintf(o.stderr, "%s: warning: %d pages are indexed under http://site.local/ because the outline lists relative links; give the published address as the second argument, SITE-URL\n", appName, rep.Placeholder)
 			}
 		}
 		o.indexWarnings(db)
@@ -405,7 +405,7 @@ func (o *out) runSearch(ctx context.Context, dbFile string, args []string, verb 
 	} else {
 		render.Body(o.stdout, res, setName)
 		n := len(res.Hits)
-		fmt.Fprintf(o.stderr, "%s: %d %s, searched %d pages\n", appName, n, plural(n, "hit", "hits"), res.Searched)
+		fmt.Fprintf(o.stderr, "%s: %d %s, searched %d %s\n", appName, n, plural(n, "hit", "hits"), res.Searched, plural(res.Searched, "page", "pages"))
 	}
 	if len(res.Hits) == 0 {
 		return ErrNoMatch
@@ -482,7 +482,7 @@ func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error
 		return err
 	}
 	if o.json {
-		b, _ := json.Marshal(map[string]any{"forgotten": n, "dry_run": *dry})
+		b, _ := json.Marshal(map[string]any{"deleted": n, "dry_run": *dry})
 		fmt.Fprintf(o.stdout, "%s\n", b)
 	} else if *dry {
 		fmt.Fprintf(o.stdout, "would delete %d %s\n", n, plural(n, "page", "pages"))

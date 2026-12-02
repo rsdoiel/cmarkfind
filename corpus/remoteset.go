@@ -22,9 +22,9 @@ import (
 var (
 	// ErrRemoteSet marks an act that is for a set built here (a fill, a field
 	// mapping, a build) done to a mirror or reference set.
-	ErrRemoteSet = errors.New("corpus: the set's index is a published one")
+	ErrRemoteSet = errors.New("the index set's index is a published one")
 	// ErrSetExists marks a name that is already a set (exit 73).
-	ErrSetExists = errors.New("corpus: a set of that name exists")
+	ErrSetExists = errors.New("an index set of that name exists")
 )
 
 // SourceFile is source.json, kept in a mirror's or reference's folder.
@@ -106,7 +106,7 @@ func (d *DB) SetSource(ctx context.Context, name string) (string, error) {
  */
 func (d *DB) AddRemoteSet(ctx context.Context, name, source, manifestURL string) (*RemoteSet, error) {
 	if source != "mirror" && source != "reference" {
-		return nil, fmt.Errorf("corpus: a set's source is mirror or reference, not %q", source)
+		return nil, fmt.Errorf("an index set's source is mirror or reference, not %q", source)
 	}
 	var one int
 	if err := d.sql.QueryRowContext(ctx, `SELECT 1 FROM sets WHERE site = ?`, name).Scan(&one); err == nil {
@@ -230,7 +230,7 @@ func (d *DB) refuseRemoteSet(ctx context.Context, name string) error {
 
 // ErrNotPublished marks a set built here being asked to refresh: only a mirror
 // or reference has a published index to check (exit class usage, 2).
-var ErrNotPublished = errors.New("corpus: the set is built here, not from a published index")
+var ErrNotPublished = errors.New("the index set is built here, not from a published index")
 
 /** RemoteInfo is what is kept of where a mirror's or reference's index came from.
  *

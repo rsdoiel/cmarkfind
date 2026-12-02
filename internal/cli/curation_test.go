@@ -41,7 +41,7 @@ func TestForgetDryRunDeletesNothingAndAllEmptiesTheCorpus(t *testing.T) {
 		t.Fatal("dry run deleted")
 	}
 	r = do(t, "-db", db, "indexer", "delete", "-all", "-json")
-	if j := parseJSON(t, r.out); r.code != 0 || j["forgotten"] != float64(3) {
+	if j := parseJSON(t, r.out); r.code != 0 || j["deleted"] != float64(3) {
 		t.Errorf("%+v", r)
 	}
 	if st := parseJSON(t, do(t, "-db", db, "list", "-json").out); len(st["sets"].([]any)) != 0 {

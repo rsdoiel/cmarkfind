@@ -28,24 +28,29 @@ author: R. S. Doiel
 
 # DESCRIPTION
 
-{app_name} keeps a corpus of Markdown pages in one SQLite file and searches it
-locally. It fills the corpus from a site's table of contents
-(/.well-known/toc.opml), from a folder on disk or over the web, builds a search
-index for each site (an index set) after each fill, and searches those indexes with a
-Lucene-style query language. Nothing is sent anywhere by a search.
+{app_name} builds an index set for each site you care about and searches them
+locally. An index set is built from the Markdown pages a site's table of
+contents (/.well-known/toc.opml) lists, read from a folder on disk or over the
+web, or it is the index a site publishes, downloaded or referenced. A search
+reads the index sets that are not ignored with a Lucene-style query language and
+nothing is sent anywhere. One SQLite file, the index file, records the index
+sets; the indexes are folders beside it.
 
 # VERBS
 
 indexer build [OPTIONS] SOURCE | FOLDER SITE-URL
-: Read the pages a site's table of contents lists and store them. SOURCE is a
-  folder (a site on disk, nothing fetched) or an http:// or https:// address
-  (the site's address, or its toc.opml). Every page is asked for each time, and the index set is built from what was read; a page the table of contents no longer lists is not in it. Options: -pause DURATION (between requests
-  to one host, default 1s), -max-pages N. -name NAME reads a folder of Markdown
-  files with no outline as a collection, stored under collection://NAME/path.
-  A folder's second argument, SITE-URL, stores every page under the address the
-  site is published at, such as https://example.org/ or https://example.org/blog/,
-  whatever the outline lists; without it a relative link in the outline is
-  stored under http://site.local/ and the build warns. Whether a web build obeys
+: Build an index set from the pages a site's table of contents lists. SOURCE is
+  a folder (a site on disk, nothing fetched) or an http:// or https:// address
+  (the site's address, or its toc.opml). Every page is read each time and the
+  index set is built from what was read; a page the table of contents no longer
+  lists is not in it, and nothing of the pages is kept afterwards. Options:
+  -pause DURATION (between requests to one host, default 1s), -max-pages N.
+  -name NAME builds the Markdown files of a folder that has no outline as the
+  index set NAME, with the addresses collection://NAME/path. A folder's second
+  argument, SITE-URL, is the address the site is published at, such as
+  https://example.org/ or https://example.org/blog/; every page is indexed under
+  it, whatever the outline lists. Without it a relative link in the outline is
+  read as under http://site.local/ and the build warns. Whether a web build obeys
   robots.txt and the User-Agent it sends are settings of the indexer (indexer
   robots, indexer user-agent).
 
@@ -69,11 +74,13 @@ indexer ignore SET | unignore SET | fields [-reset] SET [FIELD=ROLE...]
 indexer robots [on|off|default] | user-agent [TEXT|default]
 : Make, remove and keep index sets: build reads a site or folder, delete removes
   an index set, download keeps a copy of the index a site publishes, reference
-  keeps only its manifest, replace makes one again from what it recorded, and
-  refresh reads a manifest again, robots and user-agent show or set how a web
+  keeps only its manifest, replace makes a built one again from the folder it
+  was built from, refresh reads a manifest again, validate checks the files of
+  an index, robots and user-agent show or set how a web
   build treats a site, ignore leaves one out of search (search-set
-  still reaches it) and fields shows or sets how it reads front matter. The indexes are kept in CMARKFIND_INDEX, else
-  an index folder beside the corpus. See cmarkfind-indexer(7).
+  still reaches it) and fields shows or sets how it reads front matter. The indexes
+  are kept in CMARKFIND_INDEX, else an index folder beside the index file. See
+  cmarkfind-indexer(7).
 
 discover SITE
 : Say what a site offers (its /.well-known/ files, published index, sitemaps,
@@ -86,13 +93,13 @@ server | server port N | server set NAME VALUE | server show
   box (named by a Link header on every response, for clients that read
   Markdown), and, unless turned off, version and the list of sets. port N runs
   it once on one port; set and show keep its settings (port, concurrency,
-  results, css, info, title) in the corpus. See cmarkfind-server(7).
+  results, css, info, title) in the index file. See cmarkfind-server(7).
 
 indexer delete [OPTIONS] INDEX-SET
 indexer delete -all
-: Delete the pages stored from one site (named as for fill), or every page.
-  -dry-run says how many pages would go and deletes
-  nothing. Exit 1 when SITE stored nothing.
+: Delete an index set (named as for indexer build) with its index, or every
+  index set. -dry-run says how many pages would go and deletes nothing. Exit 1
+  when INDEX-SET names nothing.
 
 completion bash|powershell | install SHELL | uninstall SHELL | check SHELL
 : Write a tab-completion script for bash or PowerShell, or install it, remove it
@@ -100,14 +107,15 @@ completion bash|powershell | install SHELL | uninstall SHELL | check SHELL
 
 help [TOPIC]
 : Show this page, or one topic's page. help index lists the topics: one for
-  each verb, and query, corpus and exit-status. Each is also a manual page of
+  each verb, and query, db and exit-status. Each is also a manual page of
   section 7, cmarkfind-TOPIC(7).
 
 # OPTIONS
 
 -db FILE
-: The corpus file. Default: the CMARKFIND_DB variable, else cmarkfind/corpus.db
-  in the user's data directory. fill creates it; search and list need it.
+: The index file. Default: the CMARKFIND_DB variable, else cmarkfind/corpus.db
+  in the user's data directory. indexer build creates it; search and list need
+  it.
 
 -help, -version, -license
 : Show the help, the version or the license.
@@ -132,32 +140,32 @@ help [TOPIC]
   query is too large.
 
 65
-: The file is not a corpus or has a newer schema; a source is malformed; an
+: The file is not an index file or has a newer schema; a source is malformed; an
   index is damaged.
 
 66
-: A folder, the corpus (for search and list), a table of contents, an index
+: A folder, the index file (for search and list), a table of contents, an index
   or a set is missing.
 
 69
-: The site cannot be reached. A fill in which some pages failed finishes, prints
+: The site cannot be reached. A build in which some pages failed finishes, prints
   its counts and exits with the class of the first failure.
 
 73
-: The corpus file or its directory cannot be created; completion cannot write its
+: The index file or its directory cannot be created; completion cannot write its
   script.
 
 74
 : A read or write failed part way (completion's startup file).
 
 75
-: The corpus is locked by another program; try again.
+: The index file is locked by another program; try again.
 
 77
 : The system refused access.
 
 78
-: The index folder belongs to another corpus; give each corpus its own
+: The index folder belongs to another index file; give each index file its own
   (CMARKFIND_INDEX).
 
 70
@@ -165,7 +173,7 @@ help [TOPIC]
 
 # EXAMPLES
 
-    {app_name} indexer build ~/Sites/example.org
+    {app_name} indexer build ~/Sites/example.org https://example.org/
     {app_name} indexer build https://rsdoiel.github.io
     {app_name} search oberon compiler
     {app_name} search -json '"shallow water"' | jq .
@@ -176,7 +184,7 @@ help [TOPIC]
 
 cmarkfind-indexer-build(7), cmarkfind-indexer-delete(7), cmarkfind-list(7), cmarkfind-discover(7), cmarkfind-search(7), cmarkfind-search-set(7), cmarkfind-indexer(7), cmarkfind-server(7),
 cmarkfind-completion(7), cmarkfind-query(7),
-cmarkfind-corpus(7), cmarkfind-exit-status(7)
+cmarkfind-db(7), cmarkfind-exit-status(7)
 
 markdownweb, cmarkbrowser, BonBon (Dave Winer)
 `

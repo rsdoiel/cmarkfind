@@ -1,5 +1,5 @@
 ---
-title: cmarkfind-corpus
+title: cmarkfind-db
 section: 7
 header: user manual
 footer: version 0.0.2 4d63f75
@@ -9,32 +9,33 @@ author: R. S. Doiel
 
 # NAME
 
-cmarkfind-corpus — the file cmarkfind keeps
+cmarkfind-db — the index file cmarkfind keeps
 
 # DESCRIPTION
 
-The corpus is one SQLite3 file. It holds no page: for each index set it holds
+The index file is one SQLite3 file. It holds no page: for each index set it holds
 the name, where it came from, its field mapping, whether it is ignored and the
-state of its last build. The index of each set (cmarkfind-list(7)) is built when
+state of its last build. The index of each set (cmarkfind-list(7)) is made when
 the set is built and kept in a folder beside the file (cmarkfind-indexer(7));
-that index holds the text that searches and snippets use. Nothing leaves the machine when you search.
+that index holds the text that searches and snippets use. Nothing leaves the
+machine when you search.
 
 The file is named, in this order, by -db FILE, by the CMARKFIND_DB variable, or
-it is cmarkfind/corpus.db in your user data directory. fill creates it; search
-and list need it to exist. Several programs may open it at once (WAL mode), and
-cmarkbrowser searches and fills the same file.
+it is cmarkfind/corpus.db in your user data directory. indexer build creates it;
+search and list need it to exist. Several programs may open it at once (WAL
+mode), and cmarkbrowser searches and builds with the same file.
 
 The tier says how a page came in: own (a site on disk), toc (a table of contents
 read over the web), read (a page you read in cmarkbrowser) or bookmarked. It
 breaks ties between hits that rank the same.
 
 The file carries a schema version. A file from an older cmarkfind is upgraded in
-place (schema 9 drops the table of pages and the tables that existed for it); a file from a newer one is refused (exit 65), and the file is not
-changed.
+place (schema 9 drops the table of pages and the tables that existed for it); a
+file from a newer one is refused (exit 65), and the file is not changed.
 
 Page text comes from sites you do not control. Search results show it as text
 only: no link, image, HTML or terminal hyperlink in it is made live.
 
 # SEE ALSO
 
-cmarkfind-indexer-build(7), cmarkfind-search(7), cmarkfind-list(7), cmarkfind-forget(7)
+cmarkfind-indexer-build(7), cmarkfind-search(7), cmarkfind-list(7), cmarkfind-indexer-delete(7)

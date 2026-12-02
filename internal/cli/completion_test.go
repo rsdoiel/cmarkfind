@@ -155,7 +155,7 @@ var completionCases = []struct{ typed, want string }{
 	{"indexer build -", "-max-pages -name -pause"},
 	{"completion ", "bash check install powershell uninstall"},
 
-	{"help ", "completion corpus discover exit-status index indexer indexer-build indexer-delete list query search search-set server"},
+	{"help ", "completion db discover exit-status index indexer indexer-build indexer-delete list query search search-set server"},
 	{"help indexer-build ", ""},
 }
 

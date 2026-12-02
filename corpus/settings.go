@@ -13,7 +13,7 @@ import (
 
 // ErrNeedsBuild marks a set whose index is missing or not the one this corpus
 // last built; a search never builds one.
-var ErrNeedsBuild = errors.New("corpus: the set's index needs building")
+var ErrNeedsBuild = errors.New("the index set's index needs building")
 
 /** Meta returns a value kept in the corpus's meta table.
  *
@@ -91,7 +91,7 @@ func (d *DB) checkOwner(ctx context.Context) error {
 		return err
 	}
 	if strings.TrimSpace(string(have)) != id {
-		return fmt.Errorf("%w: %s; give this corpus a folder of its own with CMARKFIND_INDEX", ErrIndexShared, dir)
+		return fmt.Errorf("%w: %s; give this index file a folder of its own with CMARKFIND_INDEX", ErrIndexShared, dir)
 	}
 	return nil
 }

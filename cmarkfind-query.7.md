@@ -82,4 +82,4 @@ most matches, each match in [brackets].
 
 # SEE ALSO
 
-cmarkfind-search(7), cmarkfind-corpus(7)
+cmarkfind-search(7), cmarkfind-db(7)

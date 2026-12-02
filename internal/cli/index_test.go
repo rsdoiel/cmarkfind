@@ -346,7 +346,7 @@ func TestAnIndexFolderAnotherCorpusOwnsIsExit78InPlainAndJSON(t *testing.T) {
 	filled(t) // the first corpus builds and owns it
 	other := dbPath(t)
 	r := do(t, "-db", other, "indexer", "build", localSite(t))
-	if r.code != 78 || !strings.Contains(r.errOut, "another corpus") || !strings.Contains(r.errOut, shared) {
+	if r.code != 78 || !strings.Contains(r.errOut, "another index file") || !strings.Contains(r.errOut, shared) {
 		t.Errorf("%+v", r)
 	}
 }

@@ -19,18 +19,12 @@ cmarkfind search-set [OPTIONS] SET QUERY...
 
 Search one index set (cmarkfind-list(7)) and print the hits as search does
 (cmarkfind-search(7)). The set is searched whether or not it is ignored, and
-nothing from any other set is shown. SET is named as for set show.
+nothing from any other set is shown. SET is named as for indexer fields (cmarkfind-indexer(7)).
 
 # OPTIONS
 
 -limit N
 : At most N hits. Default 10.
-
--tag TAG
-: Only pages with the tag; repeat for several.
-
--pinned
-: Only pinned pages.
 
 -json
 : As search.

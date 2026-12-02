@@ -9,7 +9,7 @@ author: R. S. Doiel
 
 # NAME
 
-cmarkfind-indexer-delete — delete an index set and its pages, or all of them
+cmarkfind-indexer-delete — delete an index set, or all of them
 
 # SYNOPSIS
 
@@ -19,23 +19,26 @@ cmarkfind indexer delete -all
 
 # DESCRIPTION
 
-Delete the pages stored from one site (a folder or an address, named as for
-cmarkfind-indexer-build(7); a collection by its name), or every page. The site's set (cmarkfind-list(7)) and its
-index go with its pages. 
+Delete one index set: its row in the index file and its index folder. INDEX-SET
+is named as for cmarkfind-indexer(7) (the name list shows, or a site's address; a
+folder by its path). With -all, delete every index set. The pages themselves are
+not touched: a site's files, or the pages of a downloaded set's publisher, are
+not read or changed.
+
 # OPTIONS
 
 -all
-: Forget every page.
+: Delete every index set.
 
 -dry-run
 : Say how many pages would go; delete nothing.
 
 -json
-: Write {"forgotten": N, "dry_run": false}.
+: Write {"deleted": N, "dry_run": false}.
 
 # EXIT STATUS
 
-1 when SITE stored nothing. See cmarkfind-exit-status(7).
+1 when INDEX-SET names nothing to delete. See cmarkfind-exit-status(7).
 
 # EXAMPLES
 

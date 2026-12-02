@@ -25,7 +25,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 : The answer is no: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET
   had nothing to act on; robots.txt forbids the table of contents; completion
   completion uninstall found nothing, or completion check found a problem; discover found
-  no published index; fill of a site whose set is a mirror or reference.
+  no published index; indexer replace of a downloaded or referenced set.
 
 2
 : Bad command line: unknown verb, option or topic, missing argument, bad value;
@@ -33,13 +33,13 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
   a set name that fits more than one set (the http and https of one host).
 
 65
-: The file is not a corpus or has a newer schema; a source is malformed; an
+: The file is not an index file or has a newer schema; a source is malformed; an
   index is damaged (a file does not match its digest, or the manifest is wrong);
-  a site's cmarkfind.json is wrong; an index to add or mirror fails verification;
+  a site's cmarkfind.json is wrong; an index to download or reference fails verification;
   a published index has a lower generation than the one held (a rollback).
 
 66
-: A folder, the corpus (for search and list) or a table of contents is missing;
+: A folder, the index file (for search and list) or a table of contents is missing;
   a set is not known; an index is missing (no manifest.json in its folder), or
   a site publishes none (indexer download).
 
@@ -50,23 +50,23 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 : A bug.
 
 73
-: The corpus file or its directory, or an index's directory, cannot be created;
+: The index file or its directory, or an index's directory, cannot be created;
   completion's script or its directory cannot be created, or a file cmarkfind did
-  not write is in the way; indexer download of a name that is already a set; server on a port that is in use.
+  not write is in the way; indexer download or reference of a name that is already a set; server on a port that is in use.
 
 74
 : A read or write failed part way: completion's startup file, or a server setting.
 
 75
-: The corpus is locked by another program; try again.
+: The index file is locked by another program; try again.
 
 77
 : The system refused access, or the port server was asked for.
 
 78
-: The index folder (CMARKFIND_INDEX, or the folder beside the corpus) belongs to
-  another corpus. Give each corpus a folder of its own.
+: The index folder (CMARKFIND_INDEX, or the folder beside the index file) belongs to
+  another index file. Give each index file a folder of its own.
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-corpus(7)
+cmarkfind(1), cmarkfind-db(7)

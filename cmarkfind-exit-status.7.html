@@ -37,7 +37,7 @@ The answer is no: search or search-set found nothing, or every set is
 ignored; indexer delete’s INDEX-SET had nothing to act on; robots.txt
 forbids the table of contents; completion completion uninstall found
 nothing, or completion check found a problem; discover found no
-published index; fill of a site whose set is a mirror or reference.
+published index; indexer replace of a downloaded or referenced set.
 </dd>
 <dt>2</dt>
 <dd>
@@ -48,15 +48,15 @@ of one host).
 </dd>
 <dt>65</dt>
 <dd>
-The file is not a corpus or has a newer schema; a source is malformed;
-an index is damaged (a file does not match its digest, or the manifest
-is wrong); a site’s cmarkfind.json is wrong; an index to add or mirror
-fails verification; a published index has a lower generation than the
-one held (a rollback).
+The file is not an index file or has a newer schema; a source is
+malformed; an index is damaged (a file does not match its digest, or the
+manifest is wrong); a site’s cmarkfind.json is wrong; an index to
+download or reference fails verification; a published index has a lower
+generation than the one held (a rollback).
 </dd>
 <dt>66</dt>
 <dd>
-A folder, the corpus (for search and list) or a table of contents is
+A folder, the index file (for search and list) or a table of contents is
 missing; a set is not known; an index is missing (no manifest.json in
 its folder), or a site publishes none (indexer download).
 </dd>
@@ -70,10 +70,11 @@ A bug.
 </dd>
 <dt>73</dt>
 <dd>
-The corpus file or its directory, or an index’s directory, cannot be
+The index file or its directory, or an index’s directory, cannot be
 created; completion’s script or its directory cannot be created, or a
-file cmarkfind did not write is in the way; indexer download of a name
-that is already a set; server on a port that is in use.
+file cmarkfind did not write is in the way; indexer download or
+reference of a name that is already a set; server on a port that is in
+use.
 </dd>
 <dt>74</dt>
 <dd>
@@ -82,7 +83,7 @@ setting.
 </dd>
 <dt>75</dt>
 <dd>
-The corpus is locked by another program; try again.
+The index file is locked by another program; try again.
 </dd>
 <dt>77</dt>
 <dd>
@@ -90,12 +91,12 @@ The system refused access, or the port server was asked for.
 </dd>
 <dt>78</dt>
 <dd>
-The index folder (CMARKFIND_INDEX, or the folder beside the corpus)
-belongs to another corpus. Give each corpus a folder of its own.
+The index folder (CMARKFIND_INDEX, or the folder beside the index file)
+belongs to another index file. Give each index file a folder of its own.
 </dd>
 </dl>
 <h1 id="see-also">SEE ALSO</h1>
-<p>cmarkfind(1), cmarkfind-corpus(7)</p>
+<p>cmarkfind(1), cmarkfind-db(7)</p>
 </section>
 <footer>
 <p>cmarkfind. This page is also published as <a href="cmarkfind-exit-status.7.md">Markdown</a>.</p>

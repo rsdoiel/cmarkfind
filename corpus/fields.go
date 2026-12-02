@@ -22,7 +22,7 @@ import (
 
 // ErrBadFieldMapping says a role, a field name or an assignment is not usable
 // (exit class usage, 2).
-var ErrBadFieldMapping = errors.New("corpus: not a usable field mapping")
+var ErrBadFieldMapping = errors.New("not a usable field mapping")
 
 const (
 	roleFacet = "facet"

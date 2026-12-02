@@ -24,10 +24,10 @@ cmarkfind server show [-json]
 # DESCRIPTION
 
 server answers searches over the web, on this machine and no other, so a
-browser, cmarkbrowser or a script can search the corpus. It listens on
+browser, cmarkbrowser or a script can search the index sets. It listens on
 127.0.0.1 only, answers only requests made for localhost or 127.0.0.1 with the
 port it listens on, sends no CORS header, answers GET and HEAD only, and never
-changes the corpus or builds an index. No login, no TLS: anyone who can use this
+changes the index file or builds an index. No login, no TLS: anyone who can use this
 machine can search it. It prints listening on and its address as its first line
 (with -json, {"url": ..., "port": ...}) and stops cleanly on Ctrl-C or SIGTERM.
 A set whose index is missing is left out of searches, and server says how many
@@ -70,9 +70,9 @@ Unless the info setting is off, /version says the program's name, version,
 release date and hash; /stats says the settings (and which are stored), how long
 the server has run, how many requests it answered by class, how many searches
 ran and were turned away because it was busy, and how many sets and pages the
-corpus has; and /sets lists the sets by the name set takes, with their source,
+index file records; and /sets lists the sets by the name set takes, with their source,
 pages and whether they are ignored or built. A set's name is its site key, which
-for a folder you filled is the folder's path: turn info off if other users of
+for a folder you built is the folder's path: turn info off if other users of
 this machine should not see it.
 
 Searches are limited: concurrency of them at once (a further one is 503 with
@@ -81,7 +81,7 @@ request. The HTML pages have no style of their own, so the browser's applies;
 the css setting adds one stylesheet link.
 
 server port N runs the service once on port N (0 takes a free port) and stores
-nothing. server set NAME VALUE stores a setting in the corpus, to take effect
+nothing. server set NAME VALUE stores a setting in the index file, to take effect
 the next time the server starts, and default as VALUE removes it. server show
 lists them. The settings are:
 
@@ -118,7 +118,7 @@ title
 # EXIT STATUS
 
 2 for a bad sub-verb, setting name or value, or port; 66 when there is no
-corpus; 73 when the port is in use or the listener cannot be made; 77 when the
+index file; 73 when the port is in use or the listener cannot be made; 77 when the
 system refuses the port (those below 1,024, for an ordinary user); 74 when a
 setting cannot be written. A failed request is an HTTP status, never the exit
 status. See cmarkfind-exit-status(7).

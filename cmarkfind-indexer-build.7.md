@@ -21,42 +21,43 @@ cmarkfind indexer build -name NAME [OPTIONS] FOLDER
 
 # DESCRIPTION
 
-Read the pages a site's table of contents (/.well-known/toc.opml) lists and
-store them. SOURCE is a folder (a site on disk, nothing is fetched) or an
-http:// or https:// address, either the site's address or its toc.opml.
+Build an index set from the pages a site's table of contents
+(/.well-known/toc.opml) lists. SOURCE is a folder (a site on disk, nothing is
+fetched) or an http:// or https:// address, either the site's address or its
+toc.opml. The pages are read, the index set is made from them and nothing of the
+pages is kept: only the index and the set's row in the index file
+(cmarkfind-db(7)).
 
-The index set is built from the pages that were read, so a page the table of
-contents no longer lists is not in it.
+A build reads the whole site every time. Every listed page is asked for in full
+(there is no If-None-Match), so a page the table of contents no longer lists is
+not in the index set. A run that reads the same pages as the last build changes
+nothing. A big site is one long run; the index set already there is kept if the
+run fails.
 
 A folder of Markdown files that is not a web site and has no outline (your notes,
-a project's documents) is read with -name: every .md and .markdown file under
-the folder becomes a page of the collection NAME, stored under
+a project's documents) is built with -name: every .md and .markdown file under
+the folder is a page of the index set NAME, under
 collection://NAME/path/to/file.md (the path is relative to the folder, with /
 on every system, each part percent-encoded, so there is no drive letter and the
-address does not change when the folder moves). A collection is an index set like
-any other (cmarkfind-list(7)): search it with search-set NAME, or with the rest
-with search. Files and folders whose names start with a dot, symbolic links and
-files over 8 MiB are not read. The folder is remembered: fill -name NAME again
-rereads it, and another folder under the same name is refused until forget NAME.
-A relative link in a page resolves against its collection:// address.
+address does not change when the folder moves). Search it with search-set NAME,
+or with the rest with search. Files and folders whose names start with a dot,
+symbolic links and files over 8 MiB are not read. The folder is remembered:
+indexer build -name NAME again, or indexer replace NAME, reads it again, and
+another folder under the same name is refused until indexer delete NAME. A
+relative link in a page resolves against its collection:// address.
 
 The web build is polite. It waits between requests to one host, names itself in
 the User-Agent, and obeys robots.txt. The last two are settings kept in the
-corpus file, not options: indexer robots off stops obeying robots.txt, and
+index file, not options: indexer robots off stops obeying robots.txt, and
 indexer user-agent TEXT changes the name (cmarkfind-indexer(7)).
-
-A build reads the whole site every time: every listed page is asked for in full
-(there is no If-None-Match), and a page whose text did not change is not
-rewritten. A big site is one long run; the index set already there is kept if
-the run fails.
 
 # ARGUMENTS
 
 SITE-URL
-: Folders only. Store every page under this published address (scheme, host and
+: Folders only. Index every page under this published address (scheme, host and
   path prefix) whatever the outline lists, keeping each page's own path. Needs
   an http or https address with no query or fragment; exit 2 otherwise, or with a
-  web site. Building again with another address marks the old ones gone.
+  web site.
 
 # OPTIONS
 
@@ -67,7 +68,7 @@ SITE-URL
 : List at most N pages from the table of contents (with -name, read at most N files).
 
 -name NAME
-: Read FOLDER as the collection NAME (1 to 40 of a-z, 0-9, - and _, starting
+: Read FOLDER as the index set NAME (1 to 40 of a-z, 0-9, - and _, starting
   with a letter or digit), whatever outline it holds. Exit 2 with a SITE-URL
   or a web address.
 
@@ -76,14 +77,14 @@ SITE-URL
 
 # EXAMPLES
 
-    cmarkfind indexer build ~/Sites/example.org
+    cmarkfind indexer build ~/Sites/example.org https://example.org/
     cmarkfind indexer build https://rsdoiel.github.io
 
 # EXIT STATUS
 
-See cmarkfind-exit-status(7). A fill in which some pages failed finishes, prints
+See cmarkfind-exit-status(7). A build in which some pages failed finishes, prints
 its counts, and exits with the class of the first failure.
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-forget(7), cmarkfind-corpus(7)
+cmarkfind(1), cmarkfind-indexer-delete(7), cmarkfind-db(7)

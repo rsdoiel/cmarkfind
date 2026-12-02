@@ -9,7 +9,7 @@ author: R. S. Doiel
 
 # NAME
 
-cmarkfind-search — search the corpus
+cmarkfind-search — search the index sets
 
 # SYNOPSIS
 
@@ -17,10 +17,10 @@ cmarkfind search [OPTIONS] QUERY...
 
 # DESCRIPTION
 
-Search the corpus and print the hits as a Markdown list: each is a link
+Search the index sets and print the hits as a Markdown list: each is a link
 (title as the text, address as the target, with #heading added when the match is
-under a heading below the page's title), then a line with its tier, whether
-it is pinned and its tags, then the matching text with the matched words in
+under a heading below the page's title), then a line with its tier, then
+the matching text with the matched words in
 **bold**. The output can be saved as a .md file or read in cmarkbrowser. -json
 has the same facts for programs. The count and how many pages were searched go to standard error.
 QUERY is words, "phrases", AND, OR, NOT, -word, word* and title:word; see
@@ -28,9 +28,9 @@ cmarkfind-query(7). Text that is not valid query syntax is searched as plain
 words. The search reads the index of every set that is not ignored
 (cmarkfind-list(7)), each set alone, and merges the answers by reciprocal rank
 fusion, so a small site's best page is not buried by a large site's several
-matches. A set's index is built after the fill that changed it
-(cmarkfind-indexer(7)); one that is missing is built first, which takes a few
-seconds on a large set. To search one set only, see cmarkfind-search-set(7).
+matches. A set's index is made by indexer build (cmarkfind-indexer(7)); a set
+whose index is missing is left out and a warning says so. To search one set only,
+see cmarkfind-search-set(7).
 
 A set can define facets (cmarkfind-list(7)). When the sets searched define some and
 the result has values for them, the Markdown has two lists: Facets first, each
@@ -56,7 +56,7 @@ Use -- before a query that starts with a dash.
 
 # EXIT STATUS
 
-1 when nothing matches, or every set is ignored; 66 when there is no corpus yet.
+1 when nothing matches, or every set is ignored; 66 when there is no index file yet.
 See cmarkfind-exit-status(7).
 
 # EXAMPLES
@@ -66,4 +66,4 @@ See cmarkfind-exit-status(7).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-query(7), cmarkfind-corpus(7)
+cmarkfind(1), cmarkfind-query(7), cmarkfind-db(7)

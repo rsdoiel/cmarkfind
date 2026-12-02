@@ -41,42 +41,43 @@ cmarkfind indexer build -name NAME [OPTIONS] FOLDER
 
 # DESCRIPTION
 
-Read the pages a site's table of contents (/.well-known/toc.opml) lists and
-store them. SOURCE is a folder (a site on disk, nothing is fetched) or an
-http:// or https:// address, either the site's address or its toc.opml.
+Build an index set from the pages a site's table of contents
+(/.well-known/toc.opml) lists. SOURCE is a folder (a site on disk, nothing is
+fetched) or an http:// or https:// address, either the site's address or its
+toc.opml. The pages are read, the index set is made from them and nothing of the
+pages is kept: only the index and the set's row in the index file
+(cmarkfind-db(7)).
 
-The index set is built from the pages that were read, so a page the table of
-contents no longer lists is not in it.
+A build reads the whole site every time. Every listed page is asked for in full
+(there is no If-None-Match), so a page the table of contents no longer lists is
+not in the index set. A run that reads the same pages as the last build changes
+nothing. A big site is one long run; the index set already there is kept if the
+run fails.
 
 A folder of Markdown files that is not a web site and has no outline (your notes,
-a project's documents) is read with -name: every .md and .markdown file under
-the folder becomes a page of the collection NAME, stored under
+a project's documents) is built with -name: every .md and .markdown file under
+the folder is a page of the index set NAME, under
 collection://NAME/path/to/file.md (the path is relative to the folder, with /
 on every system, each part percent-encoded, so there is no drive letter and the
-address does not change when the folder moves). A collection is an index set like
-any other (cmarkfind-list(7)): search it with search-set NAME, or with the rest
-with search. Files and folders whose names start with a dot, symbolic links and
-files over 8 MiB are not read. The folder is remembered: fill -name NAME again
-rereads it, and another folder under the same name is refused until forget NAME.
-A relative link in a page resolves against its collection:// address.
+address does not change when the folder moves). Search it with search-set NAME,
+or with the rest with search. Files and folders whose names start with a dot,
+symbolic links and files over 8 MiB are not read. The folder is remembered:
+indexer build -name NAME again, or indexer replace NAME, reads it again, and
+another folder under the same name is refused until indexer delete NAME. A
+relative link in a page resolves against its collection:// address.
 
 The web build is polite. It waits between requests to one host, names itself in
 the User-Agent, and obeys robots.txt. The last two are settings kept in the
-corpus file, not options: indexer robots off stops obeying robots.txt, and
+index file, not options: indexer robots off stops obeying robots.txt, and
 indexer user-agent TEXT changes the name (cmarkfind-indexer(7)).
-
-A build reads the whole site every time: every listed page is asked for in full
-(there is no If-None-Match), and a page whose text did not change is not
-rewritten. A big site is one long run; the index set already there is kept if
-the run fails.
 
 # ARGUMENTS
 
 SITE-URL
-: Folders only. Store every page under this published address (scheme, host and
+: Folders only. Index every page under this published address (scheme, host and
   path prefix) whatever the outline lists, keeping each page's own path. Needs
   an http or https address with no query or fragment; exit 2 otherwise, or with a
-  web site. Building again with another address marks the old ones gone.
+  web site.
 
 # OPTIONS
 
@@ -87,7 +88,7 @@ SITE-URL
 : List at most N pages from the table of contents (with -name, read at most N files).
 
 -name NAME
-: Read FOLDER as the collection NAME (1 to 40 of a-z, 0-9, - and _, starting
+: Read FOLDER as the index set NAME (1 to 40 of a-z, 0-9, - and _, starting
   with a letter or digit), whatever outline it holds. Exit 2 with a SITE-URL
   or a web address.
 
@@ -96,28 +97,28 @@ SITE-URL
 
 # EXAMPLES
 
-    cmarkfind indexer build ~/Sites/example.org
+    cmarkfind indexer build ~/Sites/example.org https://example.org/
     cmarkfind indexer build https://rsdoiel.github.io
 
 # EXIT STATUS
 
-See cmarkfind-exit-status(7). A fill in which some pages failed finishes, prints
+See cmarkfind-exit-status(7). A build in which some pages failed finishes, prints
 its counts, and exits with the class of the first failure.
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-forget(7), cmarkfind-corpus(7)
+cmarkfind(1), cmarkfind-indexer-delete(7), cmarkfind-db(7)
 `},
-	{"search", "search the corpus", `# SYNOPSIS
+	{"search", "search the index sets", `# SYNOPSIS
 
 cmarkfind search [OPTIONS] QUERY...
 
 # DESCRIPTION
 
-Search the corpus and print the hits as a Markdown list: each is a link
+Search the index sets and print the hits as a Markdown list: each is a link
 (title as the text, address as the target, with #heading added when the match is
-under a heading below the page's title), then a line with its tier, whether
-it is pinned and its tags, then the matching text with the matched words in
+under a heading below the page's title), then a line with its tier, then
+the matching text with the matched words in
 **bold**. The output can be saved as a .md file or read in cmarkbrowser. -json
 has the same facts for programs. The count and how many pages were searched go to standard error.
 QUERY is words, "phrases", AND, OR, NOT, -word, word* and title:word; see
@@ -125,9 +126,9 @@ cmarkfind-query(7). Text that is not valid query syntax is searched as plain
 words. The search reads the index of every set that is not ignored
 (cmarkfind-list(7)), each set alone, and merges the answers by reciprocal rank
 fusion, so a small site's best page is not buried by a large site's several
-matches. A set's index is built after the fill that changed it
-(cmarkfind-indexer(7)); one that is missing is built first, which takes a few
-seconds on a large set. To search one set only, see cmarkfind-search-set(7).
+matches. A set's index is made by indexer build (cmarkfind-indexer(7)); a set
+whose index is missing is left out and a warning says so. To search one set only,
+see cmarkfind-search-set(7).
 
 A set can define facets (cmarkfind-list(7)). When the sets searched define some and
 the result has values for them, the Markdown has two lists: Facets first, each
@@ -153,7 +154,7 @@ Use -- before a query that starts with a dash.
 
 # EXIT STATUS
 
-1 when nothing matches, or every set is ignored; 66 when there is no corpus yet.
+1 when nothing matches, or every set is ignored; 66 when there is no index file yet.
 See cmarkfind-exit-status(7).
 
 # EXAMPLES
@@ -163,7 +164,7 @@ See cmarkfind-exit-status(7).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-query(7), cmarkfind-corpus(7)
+cmarkfind(1), cmarkfind-query(7), cmarkfind-db(7)
 `},
 	{"indexer", "build, delete, download, reference, replace, refresh, check and set up index sets", `# SYNOPSIS
 
@@ -193,53 +194,53 @@ cmarkfind indexer user-agent [TEXT|default]
 
 # DESCRIPTION
 
-An index is a folder of compressed files, made from the pages of one set
-(cmarkfind-list(7)), that a program can search without the corpus (and, later,
+An index is a folder of compressed files, made from the pages of one index set
+(cmarkfind-list(7)), that a program can search without the pages (and, later,
 over HTTP). Each set has an index folder of its own and there is no index of
-the whole corpus. build writes the index of every set that needs one, or of
-SET: a set needs one when it has none, when the one there is not the one this
-corpus last built, or when what it is made from has changed (its pages, its field
-mapping). A set that needs nothing is left alone, and
-build says how many it built and how many it left. Building again replaces an
-index: the generation number grows by one and files the new manifest no longer
-names are removed once they are ten minutes old, so a search that began before
-the rebuild can finish. The same pages always give the same files, so a set's
+all the sets. indexer build reads a site or folder and writes the index of that
+one set (cmarkfind-indexer-build(7)); indexer replace makes a built set again
+from the folder it was built from. Building again replaces an index: the
+generation number grows by one and files the new manifest no longer names are
+removed once they are ten minutes old, so a search that began before the
+rebuild can finish. The same pages always give the same files, so a set's
 folder is a complete index that can be published as it is.
 
 validate reads every file of an index and checks it against the digest in
 manifest.json. list says what an index holds: pages, chunks, generation and
 when it was built, and the words it holds without positions.
 
-download and reference make an index set from the index a site publishes, so that a site can be searched
-without reading its pages. download makes a mirror: the index's files
-are fetched, checked against the digests in its manifest and kept in the set's
-folder, and the set searches offline. reference makes a reference: only
-the manifest is kept (checked first), and every search fetches the files it
-reads, checking each one against the manifest, so it needs the site to be
-reachable and always reads the stored generation. Either way no page of the
-site is in the corpus: a hit shows the title and snippet the index holds, its
-tier is the set's source (mirror or reference). The set is named as a fill of the
-same site would name it, by the address of its outline
-(https://example.org/.well-known/toc.opml), or by the manifest's address when
-add is given one, so a site cannot be both filled and mirrored: add of a name
-that is already a set exits 73, and fill of a mirror or reference exits 1. forget
-removes a mirror or reference with its folder, indexer ignore leaves it out of
-search, and indexer fields is refused (its field mapping is the publisher's).
+download and reference make an index set from the index a site publishes, so
+that a site can be searched without reading its pages. download makes a
+downloaded set: the index's files are fetched, checked against the digests in
+its manifest and kept in the set's folder, and the set searches offline.
+reference makes a referenced set: only the manifest is kept (checked first), and
+every search fetches the files it reads, checking each one against the
+manifest, so it needs the site to be reachable and always reads the stored
+generation. Either way no page of the site is read: a hit shows the title and
+snippet the index holds, and its tier is the set's source (mirror or
+reference). The set is named as a build of the same site would name it, by the
+address of its outline (https://example.org/.well-known/toc.opml), so a site
+cannot be both built and downloaded: download or reference of a name that is
+already a set exits 73, and replace of a downloaded or referenced set exits 1.
+indexer delete removes a downloaded or referenced set with its folder, indexer
+ignore leaves it out of search, and indexer fields is refused (its field mapping
+is the publisher's).
 
-refresh reads the manifest of a mirror or reference again (of every one, without
-SET) and acts by its generation. A higher generation replaces what is held: a
-mirror fetches every file again, checks them and swaps them in whole, so the
-folder is always a complete index, and a reference stores the new manifest. An
-equal generation changes nothing and fetches no file. A lower generation is
-refused as a rollback, exit 65, and nothing changes. A set is as old as its last
-refresh: search never fetches a mirror and nothing refreshes by itself. list
-shows each mirror's and reference's manifest, the generation held and when it
-was last checked.
+refresh reads the manifest of a downloaded or referenced set again (of every
+one, without SET) and acts by its generation. A higher generation replaces what
+is held: a downloaded set fetches every file again, checks them and swaps them
+in whole, so the folder is always a complete index, and a referenced set keeps
+the new manifest. An equal generation changes nothing and fetches no file. A
+lower generation is refused as a rollback, exit 65, and nothing changes. A set
+is as old as its last refresh: search never fetches a downloaded set and
+nothing refreshes by itself. list shows each such set's manifest, the generation
+held and when it was last checked.
 
-A mirror or reference that cannot be read when searching (the site is down, or a
-file fails its digest) is left out of search with a warning on standard error,
-and the others are searched. search-set of it fails with the cause. A search in
-which every set failed exits with the class of the first failure.
+A downloaded or referenced set that cannot be read when searching (the site is
+down, or a file fails its digest) is left out of search with a warning on
+standard error, and the others are searched. search-set of it fails with the
+cause. A search in which every set failed exits with the class of the first
+failure.
 
 A word on a great many pages (a very common word such as "the", in any
 language) can make its entry too big for one index file. Over about 2 MiB an
@@ -249,43 +250,41 @@ the word, a prefix, a field clause and AND, OR and NOT work as before. A phrase
 through such a word is checked against the text of each hit, so the answer is
 exact; a query for a phrase through one reads the pages it shows, and the pages
 above them that fail the check, and a limit keeps that small. The word is marked
-in a snippet from the page's text. build
-prints these words with their page and position counts, list prints the words, and a
-fill or forget that rebuilds warns on standard error when the set of
-words has changed. A word of more than 128 bytes (a hash, a pasted blob) is not
-indexed at all. A build that still cannot fit a file names the word and exits
-73; the index already in place is left as it was and keeps answering searches.
+in a snippet from the page's text. build prints these words with their page and
+position counts, list prints the words, and a build that changes the set of
+such words warns on standard error. A word of more than 128 bytes (a hash, a
+pasted blob) is not indexed at all. A build that still cannot fit a file names
+the word and exits 73; the index already in place is left as it was and keeps
+answering searches.
 
 A word that is on more than a million pages is more than a reader will take (a
 posting list is one array, and a reader refuses one of over a million elements),
 so the build stops, names the word and its page count, and exits 73 instead of
 writing an index every search would call damaged; the index already in place is
-kept. A corpus of that size is far beyond what a rebuild after every fill suits.
+kept.
 
 A page whose own text is over one index file (about two million Chinese or
 Japanese characters in a page) cannot be written. The build leaves that page out,
-warns on standard error with its address, and goes on; the page stays in the
-corpus and is not searchable. list INDEX-SET lists such pages as "not indexed".
+warns on standard error with its address, and goes on; the page is not
+searchable. list INDEX-SET lists such pages as "not indexed".
 
 The indexes are kept in the folder named by the CMARKFIND_INDEX variable, else
-a folder named index beside the corpus file (so -db moves both), one folder
-under it for each set. A fill or forget that changed pages builds the
-indexes of the sets it touched, and plain search reads them; a search that finds
-one missing, or built by something else, builds it first. forget removes the
-set's index with its pages. An older cmarkfind kept one index for the whole
-corpus at the top of that folder; the first build removes it.
+a folder named index beside the index file (so -db moves both), one folder under
+sets/ in it for each set. indexer delete removes the set's index with the set.
+An older cmarkfind kept one index for all the pages at the top of that folder;
+the first build removes it.
 
-The folder is the corpus's own: the first corpus to build into it writes a small
-file, .cmarkfind-owner, naming itself, and a second corpus pointed at the same
-folder is refused (exit 78) instead of rebuilding over the first on every
-search. A folder with no owner file goes to the first corpus that builds in it.
+The folder is the index file's own: the first index file to build into it writes
+a small file, .cmarkfind-owner, naming itself, and a second index file pointed at
+the same folder is refused (exit 78) instead of rebuilding over the first on every
+search. A folder with no owner file goes to the first index file that builds in it.
 
 # SETTINGS OF A WEB BUILD
 
 robots shows whether a web build (cmarkfind-indexer-build(7)) obeys a site's
 robots.txt, or with on, off or default sets it. user-agent shows the User-Agent
 a web build sends, or with TEXT (1 to 200 printable characters) or default sets
-it. Both are kept in the corpus file and read by every web build; the defaults
+it. Both are kept in the index file and read by every web build; the defaults
 are robots on and cmarkfind/VERSION. Exit 2 for any other value.
 
 # SETTINGS OF A SET
@@ -297,9 +296,9 @@ A name that fits more than one set (the http and https of one host) is
 refused and the candidates are listed.
 
 ignore leaves a set out of search, so a near copy of a site you are not interested
-in does not fill a lookup with duplicates; search-set still reaches it. unignore
-puts it back. Nothing is ignored until you say so. A set's pages and ignored state
-are shown by list.
+in does not crowd a lookup with duplicates; search-set still reaches it. unignore
+puts it back. Nothing is ignored until you say so. A set's ignored state is
+shown by list.
 
 fields shows how a set reads the front matter of its pages (the YAML header of
 a Markdown file): one line for each field with its roles and, for a facet, its
@@ -337,12 +336,6 @@ and the page is left without it. list SET shows a set's facets.
 
 # OPTIONS
 
--chunk N
-: Entries per word file when building. Default 10000.
-
--reference
-: With add: keep only the manifest and fetch the files at each search.
-
 -reset
 : With fields, return the set's field mapping to the default.
 
@@ -351,7 +344,7 @@ and the page is left without it. list SET shows a set's facets.
 
 # EXIT STATUS
 
-66 when SET is not a set or has no index (or there is no corpus), 2 when SET
+66 when SET is not a set or has no index (or there is no index file), 2 when SET
 fits more than one set, 65 when an index is damaged, 73 when an index cannot be
 written. validate checks every set and exits with the first failure's class.
 download and reference exit 2 for a missing or bad
@@ -366,8 +359,7 @@ cmarkfind-exit-status(7).
 
 # EXAMPLES
 
-    cmarkfind indexer build
-    cmarkfind indexer build rsdoiel.github.io
+    cmarkfind indexer build https://rsdoiel.github.io
     cmarkfind indexer validate
     cmarkfind indexer download https://example.org/
     cmarkfind indexer reference https://example.org/
@@ -375,7 +367,7 @@ cmarkfind-exit-status(7).
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7), cmarkfind-corpus(7)
+cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7), cmarkfind-db(7)
 `},
 	{"server", "run a search service for this machine only", `# SYNOPSIS
 
@@ -390,10 +382,10 @@ cmarkfind server show [-json]
 # DESCRIPTION
 
 server answers searches over the web, on this machine and no other, so a
-browser, cmarkbrowser or a script can search the corpus. It listens on
+browser, cmarkbrowser or a script can search the index sets. It listens on
 127.0.0.1 only, answers only requests made for localhost or 127.0.0.1 with the
 port it listens on, sends no CORS header, answers GET and HEAD only, and never
-changes the corpus or builds an index. No login, no TLS: anyone who can use this
+changes the index file or builds an index. No login, no TLS: anyone who can use this
 machine can search it. It prints listening on and its address as its first line
 (with -json, {"url": ..., "port": ...}) and stops cleanly on Ctrl-C or SIGTERM.
 A set whose index is missing is left out of searches, and server says how many
@@ -436,9 +428,9 @@ Unless the info setting is off, /version says the program's name, version,
 release date and hash; /stats says the settings (and which are stored), how long
 the server has run, how many requests it answered by class, how many searches
 ran and were turned away because it was busy, and how many sets and pages the
-corpus has; and /sets lists the sets by the name set takes, with their source,
+index file records; and /sets lists the sets by the name set takes, with their source,
 pages and whether they are ignored or built. A set's name is its site key, which
-for a folder you filled is the folder's path: turn info off if other users of
+for a folder you built is the folder's path: turn info off if other users of
 this machine should not see it.
 
 Searches are limited: concurrency of them at once (a further one is 503 with
@@ -447,7 +439,7 @@ request. The HTML pages have no style of their own, so the browser's applies;
 the css setting adds one stylesheet link.
 
 server port N runs the service once on port N (0 takes a free port) and stores
-nothing. server set NAME VALUE stores a setting in the corpus, to take effect
+nothing. server set NAME VALUE stores a setting in the index file, to take effect
 the next time the server starts, and default as VALUE removes it. server show
 lists them. The settings are:
 
@@ -484,7 +476,7 @@ title
 # EXIT STATUS
 
 2 for a bad sub-verb, setting name or value, or port; 66 when there is no
-corpus; 73 when the port is in use or the listener cannot be made; 77 when the
+index file; 73 when the port is in use or the listener cannot be made; 77 when the
 system refuses the port (those below 1,024, for an ordinary user); 74 when a
 setting cannot be written. A failed request is an HTTP status, never the exit
 status. See cmarkfind-exit-status(7).
@@ -565,14 +557,14 @@ cmarkfind list [OPTIONS] INDEX-SET
 
 Without an argument, list prints one line for each index set: its name, how it
 was made (built, downloaded or referenced), its pages, and whether it is ignored,
-then a last line for the corpus file: its path, size and schema version. With
+then a last line for the index file: its path, size and schema version. With
 INDEX-SET it shows that one: its name, source, pages, whether it is ignored, its
 field mapping, the folder of its index, whether the index is built, its facets
 and, when it is built, the index's generation, chunks and build time, the words
 it holds without positions ("document-only"), the pages left out because they
 are too big for an index file ("not indexed") and, for a downloaded or
 referenced set, where it came from and when it was last checked. INDEX-SET is
-named as for set (cmarkfind-list(7)).
+named as for indexer fields (cmarkfind-indexer(7)).
 
 # OPTIONS
 
@@ -593,18 +585,12 @@ cmarkfind search-set [OPTIONS] SET QUERY...
 
 Search one index set (cmarkfind-list(7)) and print the hits as search does
 (cmarkfind-search(7)). The set is searched whether or not it is ignored, and
-nothing from any other set is shown. SET is named as for set show.
+nothing from any other set is shown. SET is named as for indexer fields (cmarkfind-indexer(7)).
 
 # OPTIONS
 
 -limit N
 : At most N hits. Default 10.
-
--tag TAG
-: Only pages with the tag; repeat for several.
-
--pinned
-: Only pinned pages.
 
 -json
 : As search.
@@ -622,7 +608,7 @@ See cmarkfind-exit-status(7).
 
 cmarkfind(1), cmarkfind-search(7), cmarkfind-query(7)
 `},
-	{"indexer-delete", "delete an index set and its pages, or all of them", `# SYNOPSIS
+	{"indexer-delete", "delete an index set, or all of them", `# SYNOPSIS
 
 cmarkfind indexer delete [OPTIONS] INDEX-SET
 
@@ -630,23 +616,26 @@ cmarkfind indexer delete -all
 
 # DESCRIPTION
 
-Delete the pages stored from one site (a folder or an address, named as for
-cmarkfind-indexer-build(7); a collection by its name), or every page. The site's set (cmarkfind-list(7)) and its
-index go with its pages. 
+Delete one index set: its row in the index file and its index folder. INDEX-SET
+is named as for cmarkfind-indexer(7) (the name list shows, or a site's address; a
+folder by its path). With -all, delete every index set. The pages themselves are
+not touched: a site's files, or the pages of a downloaded set's publisher, are
+not read or changed.
+
 # OPTIONS
 
 -all
-: Forget every page.
+: Delete every index set.
 
 -dry-run
 : Say how many pages would go; delete nothing.
 
 -json
-: Write {"forgotten": N, "dry_run": false}.
+: Write {"deleted": N, "dry_run": false}.
 
 # EXIT STATUS
 
-1 when SITE stored nothing. See cmarkfind-exit-status(7).
+1 when INDEX-SET names nothing to delete. See cmarkfind-exit-status(7).
 
 # EXAMPLES
 
@@ -671,7 +660,7 @@ cmarkfind completion check bash|powershell
 
 Write a completion script for a shell. It completes the verbs, indexer's
 subverbs, each verb's options, the help topics, and file names where a file is
-wanted (-db and the arguments of fill). The lists come from
+wanted (-db and the arguments of indexer build). The lists come from
 the verbs themselves , so a new verb or option is
 completed with no change to the script generator.
 
@@ -813,35 +802,36 @@ most matches, each match in [brackets].
 
 # SEE ALSO
 
-cmarkfind-search(7), cmarkfind-corpus(7)
+cmarkfind-search(7), cmarkfind-db(7)
 `},
-	{"corpus", "the file cmarkfind keeps", `# DESCRIPTION
+	{"db", "the index file cmarkfind keeps", `# DESCRIPTION
 
-The corpus is one SQLite3 file. It holds no page: for each index set it holds
+The index file is one SQLite3 file. It holds no page: for each index set it holds
 the name, where it came from, its field mapping, whether it is ignored and the
-state of its last build. The index of each set (cmarkfind-list(7)) is built when
+state of its last build. The index of each set (cmarkfind-list(7)) is made when
 the set is built and kept in a folder beside the file (cmarkfind-indexer(7));
-that index holds the text that searches and snippets use. Nothing leaves the machine when you search.
+that index holds the text that searches and snippets use. Nothing leaves the
+machine when you search.
 
 The file is named, in this order, by -db FILE, by the CMARKFIND_DB variable, or
-it is cmarkfind/corpus.db in your user data directory. fill creates it; search
-and list need it to exist. Several programs may open it at once (WAL mode), and
-cmarkbrowser searches and fills the same file.
+it is cmarkfind/corpus.db in your user data directory. indexer build creates it;
+search and list need it to exist. Several programs may open it at once (WAL
+mode), and cmarkbrowser searches and builds with the same file.
 
 The tier says how a page came in: own (a site on disk), toc (a table of contents
 read over the web), read (a page you read in cmarkbrowser) or bookmarked. It
 breaks ties between hits that rank the same.
 
 The file carries a schema version. A file from an older cmarkfind is upgraded in
-place (schema 9 drops the table of pages and the tables that existed for it); a file from a newer one is refused (exit 65), and the file is not
-changed.
+place (schema 9 drops the table of pages and the tables that existed for it); a
+file from a newer one is refused (exit 65), and the file is not changed.
 
 Page text comes from sites you do not control. Search results show it as text
 only: no link, image, HTML or terminal hyperlink in it is made live.
 
 # SEE ALSO
 
-cmarkfind-indexer-build(7), cmarkfind-search(7), cmarkfind-list(7), cmarkfind-forget(7)
+cmarkfind-indexer-build(7), cmarkfind-search(7), cmarkfind-list(7), cmarkfind-indexer-delete(7)
 `},
 	{"exit-status", "what the exit codes mean", `# DESCRIPTION
 
@@ -857,7 +847,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 : The answer is no: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET
   had nothing to act on; robots.txt forbids the table of contents; completion
   completion uninstall found nothing, or completion check found a problem; discover found
-  no published index; fill of a site whose set is a mirror or reference.
+  no published index; indexer replace of a downloaded or referenced set.
 
 2
 : Bad command line: unknown verb, option or topic, missing argument, bad value;
@@ -865,13 +855,13 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
   a set name that fits more than one set (the http and https of one host).
 
 65
-: The file is not a corpus or has a newer schema; a source is malformed; an
+: The file is not an index file or has a newer schema; a source is malformed; an
   index is damaged (a file does not match its digest, or the manifest is wrong);
-  a site's cmarkfind.json is wrong; an index to add or mirror fails verification;
+  a site's cmarkfind.json is wrong; an index to download or reference fails verification;
   a published index has a lower generation than the one held (a rollback).
 
 66
-: A folder, the corpus (for search and list) or a table of contents is missing;
+: A folder, the index file (for search and list) or a table of contents is missing;
   a set is not known; an index is missing (no manifest.json in its folder), or
   a site publishes none (indexer download).
 
@@ -882,26 +872,26 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 : A bug.
 
 73
-: The corpus file or its directory, or an index's directory, cannot be created;
+: The index file or its directory, or an index's directory, cannot be created;
   completion's script or its directory cannot be created, or a file cmarkfind did
-  not write is in the way; indexer download of a name that is already a set; server on a port that is in use.
+  not write is in the way; indexer download or reference of a name that is already a set; server on a port that is in use.
 
 74
 : A read or write failed part way: completion's startup file, or a server setting.
 
 75
-: The corpus is locked by another program; try again.
+: The index file is locked by another program; try again.
 
 77
 : The system refused access, or the port server was asked for.
 
 78
-: The index folder (CMARKFIND_INDEX, or the folder beside the corpus) belongs to
-  another corpus. Give each corpus a folder of its own.
+: The index folder (CMARKFIND_INDEX, or the folder beside the index file) belongs to
+  another index file. Give each index file a folder of its own.
 
 # SEE ALSO
 
-cmarkfind(1), cmarkfind-corpus(7)
+cmarkfind(1), cmarkfind-db(7)
 `},
 }
 

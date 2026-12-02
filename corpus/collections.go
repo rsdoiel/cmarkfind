@@ -24,13 +24,13 @@ import (
 var (
 	// ErrBadCollectionName says a collection name is not 1 to 40 characters of
 	// a-z, 0-9, - and _ starting with a letter or digit (exit class usage, 2).
-	ErrBadCollectionName = errors.New("corpus: not a usable collection name")
+	ErrBadCollectionName = errors.New("not a usable index set name")
 	// ErrCollectionRoot says the name is taken by another folder (exit class
 	// usage, 2).
-	ErrCollectionRoot = errors.New("corpus: the collection is another folder's")
+	ErrCollectionRoot = errors.New("the index set is another folder's")
 	// ErrNoCollection says no collection has the name an address gives (exit
 	// class no_input, 66).
-	ErrNoCollection = errors.New("corpus: no such collection")
+	ErrNoCollection = errors.New("no such index set")
 )
 
 var collectionName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
@@ -308,7 +308,7 @@ func (d *DB) FillCollection(ctx context.Context, name, root string, lim toc.Limi
 	case err != nil:
 		return nil, classify(err)
 	case stored != abs:
-		return nil, fmt.Errorf("%w: %s holds %s (forget it first to give it another folder)", ErrCollectionRoot, name, stored)
+		return nil, fmt.Errorf("%w: %s holds %s (delete it first to give it another folder)", ErrCollectionRoot, name, stored)
 	}
 	warn := func(format string, a ...any) {
 		d.mu.Lock()
@@ -328,4 +328,4 @@ func (d *DB) FillCollection(ctx context.Context, name, root string, lim toc.Limi
 
 // ErrBadAddress says a page or folder address is not one that can be used
 // (exit class usage, 2).
-var ErrBadAddress = errors.New("corpus: bad page address")
+var ErrBadAddress = errors.New("bad page address")

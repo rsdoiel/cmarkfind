@@ -23,12 +23,12 @@ import (
 
 var (
 	// ErrNoSet says no set has the name given (exit class no_input, 66).
-	ErrNoSet = errors.New("corpus: no such set")
+	ErrNoSet = errors.New("no such index set")
 	// ErrAmbiguousSet says a name fits more than one set (exit class usage, 2).
-	ErrAmbiguousSet = errors.New("corpus: the name fits more than one set")
+	ErrAmbiguousSet = errors.New("the name fits more than one index set")
 	// ErrAllIgnored says there are sets and every one is ignored (exit class
 	// negative, 1).
-	ErrAllIgnored = errors.New("corpus: every set is ignored")
+	ErrAllIgnored = errors.New("every index set is ignored")
 )
 
 /** SetInfo describes one index set.

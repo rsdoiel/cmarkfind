@@ -17,12 +17,12 @@ import (
 )
 
 // ErrIndex says the index could not be written (exit class cant_create, 73).
-var ErrIndex = errors.New("corpus: cannot write the index")
+var ErrIndex = errors.New("cannot write the index")
 
 // ErrIndexShared says the index folder belongs to another corpus: two corpora
 // given one CMARKFIND_INDEX would rebuild over each other on every search (exit
 // class config, 78).
-var ErrIndexShared = errors.New("corpus: the index folder belongs to another corpus")
+var ErrIndexShared = errors.New("the index folder belongs to another index file")
 
 const (
 	metaCorpusID = "corpus_id"
@@ -90,7 +90,7 @@ func (d *DB) claimDir(ctx context.Context) error {
 		return fmt.Errorf("%w: %w", ErrIndex, err)
 	}
 	if strings.TrimSpace(string(have)) != id {
-		return fmt.Errorf("%w: %s; give this corpus a folder of its own with CMARKFIND_INDEX", ErrIndexShared, dir)
+		return fmt.Errorf("%w: %s; give this index file a folder of its own with CMARKFIND_INDEX", ErrIndexShared, dir)
 	}
 	return nil
 }
