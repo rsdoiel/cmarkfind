@@ -240,12 +240,12 @@ func (o *out) indexRefresh(ctx context.Context, dbFile string, args []string) er
 	return first
 }
 
-/** indexReplace is `indexer replace INDEX-SET`: it deletes an index set and makes
- * it again from what the index set recorded: a downloaded or referenced one is
- * fetched again from its manifest (the site is asked first, so an unreachable
- * site leaves the index set as it was), one built from a web site is built
- * again from its outline, and one built from a named folder is read again from
- * that folder. An index set built from a folder that is not recorded cannot be
+/** indexReplace is `indexer replace INDEX-SET`: it makes an index set again
+ * from what the index set recorded: a downloaded or referenced one from its
+ * manifest (files the held copy has and that match their digests are not
+ * fetched), one built from a web site from its outline, and one built from a
+ * named folder from that folder. The held index set stays until the new one is
+ * whole. An index set built from a folder that is not recorded cannot be
  * replaced: the message says to delete it and build it again.
  */
 func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) error {
@@ -290,11 +290,8 @@ func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) er
 			}
 			return err
 		}
-		if _, err := db.Forget(ctx, name); err != nil {
-			return err
-		}
 		db.SetClient(client)
-		rs, err := db.AddRemoteSet(ctx, name, info.Source, ri.Manifest)
+		rs, err := db.ReplaceRemoteSet(ctx, name)
 		o.indexWarnings(db)
 		if err != nil {
 			return err
@@ -308,7 +305,7 @@ func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) er
 		return nil
 	case info.Root != "": // a named folder of Markdown
 		defer db.Close()
-		if _, err := db.Forget(ctx, name); err != nil {
+		if err := db.Stale(ctx, name); err != nil {
 			return err
 		}
 		rep, err := db.FillCollection(ctx, name, info.Root, toc.Limits{})
@@ -318,7 +315,7 @@ func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) er
 		o.indexWarnings(db)
 		return err
 	case httpAddress(name): // built from a web site's outline
-		if _, err := db.Forget(ctx, name); err != nil {
+		if err := db.Stale(ctx, name); err != nil {
 			db.Close()
 			return err
 		}

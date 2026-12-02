@@ -36,8 +36,9 @@ type Client struct {
 	opts fetch.Options
 	f    *fetch.Fetcher
 
-	mu      sync.Mutex // guards stopped
-	stopped map[string]error
+	mu        sync.Mutex // guards stopped and manifests
+	stopped   map[string]error
+	manifests map[string][]byte // read by a discovery, for what follows it
 }
 
 /** NewClient makes a Client.
@@ -214,7 +215,7 @@ func (c *Client) StoreManifest(ctx context.Context, manifestURL, dir string) (*R
 	if err != nil {
 		return nil, err
 	}
-	return storeManifest(src, manifestURL, dir)
+	return storeManifest(src, manifestURL, dir, false)
 }
 
 /** Mirror is the function Mirror through the Client.
@@ -236,5 +237,5 @@ func (c *Client) Mirror(ctx context.Context, manifestURL, dir string) (*Report, 
 	if err != nil {
 		return nil, err
 	}
-	return c.mirror(ctx, src, manifestURL, dir)
+	return c.mirror(ctx, src, manifestURL, dir, false)
 }

@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/rsdoiel/cmarkfind/index"
+	pubindex "github.com/rsdoiel/cmarkfind/remote"
 )
 
 var (
@@ -297,11 +298,32 @@ func (d *DB) SetFields(ctx context.Context, site string, version int, blob strin
 	return nil
 }
 
+/** Stale marks a set built here so that its next build writes the index even
+ * when the pages and settings are those of the last one. The set and its index
+ * stay as they are until then.
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels the update
+ *   name (string)         — a set's name as Sets reports it
+ *
+ * Returns:
+ *   error — from the database
+ *
+ * Example:
+ *   err := db.Stale(ctx, name)
+ */
+func (d *DB) Stale(ctx context.Context, name string) error {
+	_, err := d.sql.ExecContext(ctx, `UPDATE sets SET input_digest = '' WHERE site = ?`, name)
+	return classify(err)
+}
+
 // dropSets removes each set's row and index folder.
 func (d *DB) dropSets(ctx context.Context, sites []string) error {
 	for _, s := range sites {
-		if err := os.RemoveAll(d.SetIndexDir(s)); err != nil {
-			return fmt.Errorf("%w: %w", ErrIndex, err)
+		for _, dir := range []string{d.SetIndexDir(s), pubindex.PartialDir(d.SetIndexDir(s))} {
+			if err := os.RemoveAll(dir); err != nil {
+				return fmt.Errorf("%w: %w", ErrIndex, err)
+			}
 		}
 		if _, err := d.sql.ExecContext(ctx, `DELETE FROM sets WHERE site = ?`, s); err != nil {
 			return classify(err)

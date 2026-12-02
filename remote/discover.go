@@ -200,6 +200,9 @@ func discover(ctx context.Context, r reader, addr string) (_ *Found, pointer boo
 		}
 	}
 	ix, src, err := open(ctx, r, manifest, found.Via == "default")
+	if err == nil {
+		r.c.remember(src.base.String()+"manifest.json", src.manifest)
+	}
 	if err != nil {
 		if index.IsMissing(err) {
 			if found.Via == "default" {

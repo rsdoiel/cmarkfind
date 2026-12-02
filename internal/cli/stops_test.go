@@ -136,11 +136,33 @@ func TestAStoppedOutlineExits69InBuildAndReplace(t *testing.T) {
 		}
 		name := setNames(t, db)[0]
 		st["/.well-known/toc.opml"] = status
+		defer func() {
+			if r := do(t, "-db", db, "search", "badgers"); r.code != 0 || !strings.Contains(r.out, "/a.md") {
+				t.Errorf("%d: the held set was lost: %+v", status, r)
+			}
+		}()
 		for verb, arg := range map[string]string{"build": srv.URL, "replace": name} {
 			r := do(t, "-db", db, "indexer", verb, arg)
 			if r.code != 69 || !strings.Contains(r.errOut, fmt.Sprint(status)) {
 				t.Errorf("%s %d: %+v", verb, status, r)
 			}
 		}
+	}
+}
+
+func TestAStoppedReplaceOfABuiltSetKeepsIt(t *testing.T) {
+	st := map[string]int{}
+	srv := failing(t, st)
+	db := dbPath(t)
+	if r := do(t, "-db", db, "indexer", "build", srv.URL); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	name := setNames(t, db)[0]
+	st["/b.md"] = 429
+	if r := do(t, "-db", db, "indexer", "replace", name); r.code != 69 {
+		t.Fatalf("%+v", r)
+	}
+	if r := do(t, "-db", db, "search", "badgers"); r.code != 0 || !strings.Contains(r.out, "/b.md") {
+		t.Errorf("the held set changed: %+v", r)
 	}
 }

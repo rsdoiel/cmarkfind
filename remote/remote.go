@@ -55,6 +55,7 @@ type Source struct {
 
 	guessed       bool         // the address is a guess: a 403 reads as not there
 	manifestBytes atomic.Int64 // the size of manifest.json once it has been read
+	manifest      []byte       // its bytes, as last fetched
 }
 
 /** NewSource makes a Source for the index whose manifest is at manifestURL.
@@ -92,6 +93,12 @@ func (s *Source) Open(name string) (fs.File, error) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
 	}
 	href := s.base.String() + name
+	if name == "manifest.json" {
+		if b, ok := s.c.recall(href); ok {
+			s.manifestBytes.Store(int64(len(b)))
+			return &file{name: name, r: bytes.NewReader(b), size: int64(len(b))}, nil
+		}
+	}
 	if err := s.c.admit(s.ctx, href); err != nil {
 		return nil, err
 	}
@@ -110,6 +117,7 @@ func (s *Source) Open(name string) (fs.File, error) {
 	}
 	if name == "manifest.json" {
 		s.manifestBytes.Store(int64(len(res.Body)))
+		s.manifest = res.Body
 	}
 	return &file{name: name, r: bytes.NewReader(res.Body), size: int64(len(res.Body))}, nil
 }
@@ -160,37 +168,47 @@ func (i info) ModTime() time.Time { return time.Time{} }
 func (i info) IsDir() bool        { return false }
 func (i info) Sys() any           { return nil }
 
-// recorder is a Source that keeps what it reads: each file is fetched once,
-// written under dir at its own name, and answered from memory after that.
+// recorder is a Source that keeps what it reads under dir at its own name and
+// answers it from memory after that. A file that dir or held already has, and
+// that matches its digest, is not fetched.
 type recorder struct {
 	src   *Source
 	dir   string
+	held  string
 	cache map[string][]byte
-	n     int
+	n     int // files fetched
 }
 
 func (r *recorder) Open(name string) (fs.File, error) {
 	if b, ok := r.cache[name]; ok {
 		return &file{name: name, r: bytes.NewReader(b), size: int64(len(b))}, nil
 	}
-	f, err := r.src.Open(name)
-	if err != nil {
-		return nil, err
+	b, from := onDisk(name, r.dir, r.held)
+	keep := from != r.dir
+	if b == nil {
+		f, err := r.src.Open(name)
+		if err != nil {
+			return nil, err
+		}
+		fl := f.(*file)
+		b = make([]byte, fl.size)
+		if _, err := fl.r.Read(b); err != nil && fl.size > 0 {
+			return nil, err
+		}
+		r.n++
+		// what does not match is for the index reader to refuse, not to keep
+		keep = name == "manifest.json" || index.NamedBy(name, b)
 	}
-	fl := f.(*file)
-	b := make([]byte, fl.size)
-	if _, err := fl.r.Read(b); err != nil && fl.size > 0 {
-		return nil, err
-	}
-	dst := filepath.Join(r.dir, filepath.FromSlash(name))
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(dst, b, 0o644); err != nil {
-		return nil, err
+	if keep {
+		dst := filepath.Join(r.dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(dst, b, 0o644); err != nil {
+			return nil, err
+		}
 	}
 	r.cache[name] = b
-	r.n++
 	return &file{name: name, r: bytes.NewReader(b), size: int64(len(b))}, nil
 }
 
@@ -199,7 +217,8 @@ func (r *recorder) Open(name string) (fs.File, error) {
  * Fields:
  *   Generation (uint64) — the generation the mirror holds now
  *   Changed (bool)      — the mirror was made or replaced; false when it was already current
- *   Files (int)         — files fetched and stored (the manifest included); 0 when unchanged
+ *   Files (int)         — files fetched (the manifest included), not those kept
+ *                         from an earlier copy; 0 when unchanged
  */
 type Report struct {
 	Generation uint64
@@ -211,9 +230,11 @@ type Report struct {
  *
  * It reads the manifest alone first. A generation lower than the copy held is
  * ErrRollback and nothing changes; an equal one changes nothing and fetches no
- * shard; a higher one (or no copy yet) fetches every file into a staging folder
- * beside dir, verifies it, and swaps it in whole, so dir is always a complete
- * index. A failure leaves dir as it was and no staging folder behind. dir must
+ * shard; a higher one (or no copy yet) gathers every file in PartialDir(dir),
+ * verifies them, and swaps the folder in whole, so dir is always a complete
+ * index. A file the held copy or an unfinished download has, and that matches
+ * its digest, is not fetched. A failure leaves dir as it was and keeps the
+ * files that matched in PartialDir(dir). dir must
  * not exist, be empty, or hold an index of this kind: other files are never
  * replaced (ErrNotAMirror).
  *
@@ -234,7 +255,7 @@ func Mirror(ctx context.Context, opts fetch.Options, manifestURL, dir string) (*
 	return NewClient(opts).Mirror(ctx, manifestURL, dir)
 }
 
-func (c *Client) mirror(ctx context.Context, src *Source, manifestURL, dir string) (*Report, error) {
+func (c *Client) mirror(ctx context.Context, src *Source, manifestURL, dir string, again bool) (_ *Report, err error) {
 	dir = filepath.Clean(dir)
 	held, err := heldGeneration(dir)
 	if err != nil {
@@ -244,31 +265,57 @@ func (c *Client) mirror(ctx context.Context, src *Source, manifestURL, dir strin
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return nil, err
 	}
-	stage, err := os.MkdirTemp(parent, "."+filepath.Base(dir)+".stage-")
-	if err != nil {
+	stage := PartialDir(dir)
+	if err := os.MkdirAll(stage, 0o755); err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(stage)
-	rec := &recorder{src: src, dir: stage, cache: map[string][]byte{}}
+	defer func() {
+		if err != nil {
+			discard(stage)
+		}
+	}()
+	kept := held != nil || !onlyManifest(stage)
+	rec := &recorder{src: src, dir: stage, held: dir, cache: map[string][]byte{}}
 
 	ix, err := index.OpenSource(rec) // the manifest, checked
 	if err != nil {
 		return nil, err
 	}
 	gen := ix.Generation()
-	if held != nil {
+	if held != nil && !again {
 		switch {
 		case gen < *held:
 			return nil, fmt.Errorf("%w (published %d, held %d)", ErrRollback, gen, *held)
 		case gen == *held:
-			return &Report{Generation: gen}, nil
+			return &Report{Generation: gen}, os.RemoveAll(stage)
 		}
 	}
 	if c.Plan != nil {
 		listed, _ := ix.Listed()
-		c.Plan(manifestURL, listed+ix.Count(), c.pause(ctx, manifestURL))
+		files := listed + ix.Count()
+		if kept { // which files are lacking is known once the document tables are read
+			all, err := ix.FileNames()
+			if err != nil {
+				return nil, err
+			}
+			files = 0
+			for _, n := range all {
+				if _, ok := rec.cache[n]; ok {
+					continue
+				}
+				if b, _ := onDisk(n, stage, dir); b == nil {
+					files++
+				}
+			}
+		}
+		if files > 0 {
+			c.Plan(manifestURL, files, c.pause(ctx, manifestURL))
+		}
 	}
 	if err := index.VerifySource(rec); err != nil { // every file, against its digest
+		return nil, err
+	}
+	if err := prune(stage, rec.cache); err != nil { // an earlier try may have left others
 		return nil, err
 	}
 	if err := index.Verify(stage); err != nil { // and again from what was stored
@@ -387,7 +434,7 @@ func StoreManifest(ctx context.Context, opts fetch.Options, manifestURL, dir str
 	return NewClient(opts).StoreManifest(ctx, manifestURL, dir)
 }
 
-func storeManifest(src *Source, manifestURL, dir string) (*Report, error) {
+func storeManifest(src *Source, manifestURL, dir string, again bool) (*Report, error) {
 	var held *uint64
 	if ix, err := index.Open(dir); err == nil {
 		g := ix.Generation()
@@ -410,7 +457,7 @@ func storeManifest(src *Source, manifestURL, dir string) (*Report, error) {
 		return nil, err
 	}
 	gen := ix.Generation()
-	if held != nil {
+	if held != nil && !again {
 		switch {
 		case gen < *held:
 			return nil, fmt.Errorf("%w (published %d, held %d)", ErrRollback, gen, *held)

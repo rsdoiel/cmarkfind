@@ -38,7 +38,7 @@ type FillOptions struct {
  *   Added, Updated, Unchanged (int) — pages new, changed (or listed again) and left alone
  *   Gone (int)     — pages stored earlier that the outline no longer lists or has no file for
  *   Missing (int)  — pages the outline lists that have no file, or the server says are not there (skipped)
- *   Failed (int)   — pages that could not be read, fetched or parsed (skipped; a stored copy stays)
+ *   Failed (int)   — pages, and for FillRemote includes, that could not be read, fetched or parsed (skipped; a stored copy stays)
  *   Forbidden (int) — pages robots.txt keeps out (FillRemote)
  *   Skipped (int)  — pages that answered but are not Markdown (FillRemote)
  *   Listed (int)   — pages the outline lists

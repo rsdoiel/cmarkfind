@@ -283,6 +283,45 @@ func (ix *Index) Listed() (files int, bytes int64) {
 	return files, bytes
 }
 
+/** FileNames returns the name of every file of the index besides the manifest,
+ * the page-text files included, as a Source is asked for them. It reads the
+ * document tables to learn those.
+ *
+ * Returns:
+ *   []string — names such as "w/<digest>.cbor.gz", each once
+ *   error    — as a search that reads the document tables
+ *
+ * Example:
+ *   names, err := ix.FileNames()
+ */
+func (ix *Index) FileNames() ([]string, error) {
+	rows, err := ix.docRows()
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var out []string
+	add := func(kind, digest string) {
+		if n := compressedName(kind, digest, ix.m.Compression); !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	for _, c := range ix.m.Chunks {
+		add("w", c.File.Digest)
+	}
+	for _, r := range ix.m.Documents.Ranges {
+		add("d", r.File.Digest)
+	}
+	for _, f := range ix.m.Filters {
+		add("x", f.File.Digest)
+	}
+	for _, r := range rows {
+		add("f", hex.EncodeToString(r.Fragment))
+	}
+	return out, nil
+}
+
 /** Generation returns the build generation recorded in the manifest.
  *
  * Returns:

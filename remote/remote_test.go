@@ -511,8 +511,9 @@ func TestAFailedMirrorStoresNothingAndKeepsTheOldCopy(t *testing.T) {
 		if !equal(before, listing(t, dir)) {
 			t.Errorf("%s: the old copy changed", name)
 		}
-		if entries() != nBefore {
-			t.Errorf("%s: a staging copy was left beside the mirror", name)
+		// the verified files are kept beside the mirror, and nowhere else
+		if n := entries(); n > nBefore+1 {
+			t.Errorf("%s: %d entries beside the mirror", name, n)
 		}
 	}
 }

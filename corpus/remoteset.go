@@ -315,6 +315,31 @@ func (d *DB) RemoteInfoOf(ctx context.Context, name string) (*RemoteInfo, error)
  *   rs, err := db.RefreshRemoteSet(ctx, name)
  */
 func (d *DB) RefreshRemoteSet(ctx context.Context, name string) (*RemoteSet, error) {
+	return d.fetchAgain(ctx, name, false)
+}
+
+/** ReplaceRemoteSet makes a mirror or reference anew from its manifest address,
+ * whatever generation is published. What the held copy has and matches its
+ * digest is not fetched again, and the held copy stays until the new one is
+ * whole.
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels the fetches
+ *   name (string)         — a mirror or reference, as Sets reports its name
+ *
+ * Returns:
+ *   *RemoteSet — what is held now; Files counts the files fetched
+ *   error      — as RefreshRemoteSet, but never remote.ErrRollback
+ *
+ * Example:
+ *   rs, err := db.ReplaceRemoteSet(ctx, name)
+ */
+func (d *DB) ReplaceRemoteSet(ctx context.Context, name string) (*RemoteSet, error) {
+	return d.fetchAgain(ctx, name, true)
+}
+
+// fetchAgain is RefreshRemoteSet, or with again ReplaceRemoteSet.
+func (d *DB) fetchAgain(ctx context.Context, name string, again bool) (*RemoteSet, error) {
 	src, err := d.SetSource(ctx, name)
 	if err != nil {
 		return nil, err
@@ -333,12 +358,17 @@ func (d *DB) RefreshRemoteSet(ctx context.Context, name string) (*RemoteSet, err
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	var rep *pubindex.Report
-	if src == "mirror" {
-		rep, err = d.published().Mirror(ctx, sf.Manifest, dir)
-	} else {
-		rep, err = d.published().StoreManifest(ctx, sf.Manifest, dir)
+	c := d.published()
+	reach := c.Mirror
+	switch {
+	case src == "mirror" && again:
+		reach = c.MirrorAgain
+	case src != "mirror" && again:
+		reach = c.StoreManifestAgain
+	case src != "mirror":
+		reach = c.StoreManifest
 	}
+	rep, err := reach(ctx, sf.Manifest, dir)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}

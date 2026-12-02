@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	"github.com/fxamacker/cbor/v2"
 )
@@ -398,6 +399,33 @@ func readFile(src Source, kind, compression string, ref fileRef) ([]byte, error)
 		return nil, dataf("%s does not match its digest", ref.Digest)
 	}
 	return raw, nil
+}
+
+/** NamedBy reports whether the published bytes of an index file are the ones its
+ * name says: the name is the SHA-256 of the content, before compression.
+ *
+ * Parameters:
+ *   name (string) — a file other than the manifest, as a Source is asked for it
+ *   b ([]byte)    — the file as published, gzip compressed when name ends in .gz
+ *
+ * Returns:
+ *   bool — false for other bytes, broken gzip and content over the size limit
+ *
+ * Example:
+ *   ok := index.NamedBy("w/"+digest+".cbor.gz", b)
+ */
+func NamedBy(name string, b []byte) bool {
+	want, ext, _ := strings.Cut(path.Base(name), ".")
+	var r io.Reader = bytes.NewReader(b)
+	if strings.HasSuffix(ext, "gz") {
+		zr, err := gzip.NewReader(r)
+		if err != nil {
+			return false
+		}
+		r = zr
+	}
+	raw, err := io.ReadAll(io.LimitReader(r, maxFileSize+1))
+	return err == nil && len(raw) <= maxFileSize && sum(raw) == want
 }
 
 func missingf(format string, args ...any) error {

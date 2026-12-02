@@ -25,6 +25,9 @@ import (
  * row, outlines and pages counted together; a success, a 404 or a 410 starts
  * that count again.
  *
+ * An include that cannot be read counts in Failed as a page does, so the set is
+ * not written; one answered 404 or 410 is not there, and its pages are gone.
+ *
  * A page the server says is not there (404, 410), or that is not Markdown, or
  * that the outline no longer lists, is marked gone, but only when the outline
  * was read in full and the fill was not cancelled. A page that fails (network,
@@ -45,7 +48,7 @@ import (
  *   error       — wraps toc.ErrNoOutline, fetch.ErrUnavailable or fetch.ErrForbidden
  *                 when the outline cannot be read; fetch.ErrStopped when the
  *                 fill stopped; the context's error when
- *                 cancelled; the first page error when some pages failed
+ *                 cancelled; the first error when some pages or includes failed
  *
  * Example:
  *   r, err := db.FillRemote(ctx, fetch.New(fetch.Options{Pause: time.Second, Robots: true}),
@@ -64,7 +67,11 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 	}
 	var run pubindex.Failures // outlines and pages are one run
 	finder := toc.NewFinderWith(f)
-	finder.Watch = run.Note
+	answers := map[string]includeAnswer{}
+	finder.Watch = func(addr string, res *fetch.Result, err error) error {
+		answers[addr] = includeAnswer{res, err}
+		return run.Note(addr, res, err)
+	}
 	l, err := finder.Pages(ctx, tocURL, lim)
 	if err != nil {
 		return nil, err
@@ -75,6 +82,14 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 		rep.Failed++
 		if firstErr == nil {
 			firstErr = err
+		}
+	}
+	for _, s := range l.Skipped {
+		if s.Reason != toc.SkipUnavailable && s.Reason != toc.SkipNotOutline {
+			continue // a rule or a limit left it out
+		}
+		if err := answers[s.Address].failure(s.Address); err != nil {
+			fail(err)
 		}
 	}
 	var pages []setPage
@@ -129,7 +144,29 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 	return rep, firstErr
 }
 
-// statusError is a page that answered with a status that is neither success
+// includeAnswer is what came of asking for an outline.
+type includeAnswer struct {
+	res *fetch.Result
+	err error
+}
+
+// failure is why an include that was not read counts as failed: nil for one the
+// server says is not there, whose pages are then gone.
+func (a includeAnswer) failure(addr string) error {
+	switch {
+	case a.err != nil:
+		return a.err
+	case a.res == nil:
+		return fmt.Errorf("%w: %s was not read", fetch.ErrUnavailable, addr)
+	case a.res.Status == 404 || a.res.Status == 410:
+		return nil
+	case a.res.Status != 200:
+		return &statusError{addr, a.res.Status}
+	}
+	return fmt.Errorf("%w: %s is not an outline", fetch.ErrData, addr)
+}
+
+// statusError is a page or outline that answered with a status that is neither success
 // nor "not there".
 type statusError struct {
 	addr   string

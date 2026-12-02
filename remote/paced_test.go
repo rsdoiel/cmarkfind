@@ -49,7 +49,7 @@ func TestADownloadReadsRobotsFirstOnceAndPausesBeforeEveryFile(t *testing.T) {
 	var plannedPause time.Duration
 	c.Plan = func(_ string, files int, pause time.Duration) {
 		planned, plannedPause = files, pause
-		if n := len(s.requests()); n != 3 { // robots.txt, then the manifest twice: found, then mirrored
+		if n := len(s.requests()); n != 2 { // robots.txt and the manifest, asked for once
 			t.Errorf("the plan comes before the files: %d requests", n)
 		}
 	}
@@ -68,8 +68,8 @@ func TestADownloadReadsRobotsFirstOnceAndPausesBeforeEveryFile(t *testing.T) {
 	if w := slept(); len(w) != len(reqs)-1 || slices.Min(w) != time.Second {
 		t.Errorf("%d requests, waits %v", len(reqs), w)
 	}
-	if planned != len(reqs)-3 || plannedPause != time.Second {
-		t.Errorf("planned %d files at %s, fetched %d", planned, plannedPause, len(reqs)-3)
+	if planned != len(reqs)-2 || plannedPause != time.Second {
+		t.Errorf("planned %d files at %s, fetched %d", planned, plannedPause, len(reqs)-2)
 	}
 }
 
