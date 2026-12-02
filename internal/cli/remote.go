@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/rsdoiel/cmarkfind"
 	"github.com/rsdoiel/cmarkfind/corpus"
@@ -315,7 +316,14 @@ func (o *out) discoverSite(ctx context.Context, addr string) error {
 		listing := func(ls []remote.Listing) []map[string]any {
 			out := []map[string]any{}
 			for _, l := range ls {
-				out = append(out, map[string]any{"address": l.Address, "count": l.Count, "at_least": l.AtLeast})
+				m := map[string]any{"address": l.Address, "count": l.Count, "at_least": l.AtLeast}
+				if l.Outside > 0 {
+					m["outside"] = l.Outside
+				}
+				if l.Problem != "" {
+					m["problem"] = l.Problem
+				}
+				out = append(out, m)
 			}
 			return out
 		}
@@ -346,7 +354,17 @@ func (o *out) discoverSite(ctx context.Context, addr string) error {
 		return w
 	}
 	for _, l := range s.Sitemaps {
-		fmt.Fprintf(o.stdout, "sitemap %s, %s\n", l.Address, count(l.Count, l.AtLeast))
+		var facts []string
+		if l.Problem == "" || l.Count > 0 {
+			facts = append(facts, count(l.Count, l.AtLeast))
+		}
+		if l.Outside > 0 {
+			facts = append(facts, fmt.Sprintf("%d outside this folder", l.Outside))
+		}
+		if l.Problem != "" {
+			facts = append(facts, "cannot be read: "+l.Problem)
+		}
+		fmt.Fprintf(o.stdout, "sitemap %s, %s\n", l.Address, strings.Join(facts, ", "))
 	}
 	if s.OpenSearch != "" {
 		fmt.Fprintf(o.stdout, "opensearch %s\n", s.OpenSearch)

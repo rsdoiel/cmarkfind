@@ -2,10 +2,12 @@ package remote
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"net/url"
 	"regexp"
@@ -21,7 +23,7 @@ var wellKnownFiles = []string{"toc.opml", "cmarkfind.json", "bonbon.json"}
 
 const (
 	maxSmall    = 1 << 20  // a feed, a description, robots.txt, the home page
-	maxSitemap  = 10 << 20 // a sitemap
+	maxSitemap  = 50 << 20 // a sitemap, as sent and as decompressed: the protocol's limit
 	maxChildren = 10       // the sitemaps of a sitemap index that are read
 )
 
@@ -44,12 +46,16 @@ type WellKnownFile struct {
  *   Address (string) — where it is
  *   Count (int)      — the documents it lists
  *   AtLeast (bool)   — the count is a lower bound: a feed lists recent items only, and a
- *                      sitemap index may name more sitemaps than are read
+ *                      sitemap index may name sitemaps that are not read
+ *   Outside (int)    — the addresses a sitemap lists outside the site's folder; not in Count
+ *   Problem (string) — why a sitemap that is there or is named cannot be read, "" when it was
  */
 type Listing struct {
 	Address string
 	Count   int
 	AtLeast bool
+	Outside int
+	Problem string
 }
 
 /** Estimate is a guess at how many documents a site has and where the guess comes from.
@@ -73,7 +79,8 @@ type Estimate struct {
  *   WellKnown ([]WellKnownFile) — each file looked for under /.well-known/
  *   Index (*Found)           — the published index, nil when the site publishes none
  *   IndexNote (string)       — why there is no index, empty when there is one
- *   Sitemaps ([]Listing)     — the sitemaps found (robots.txt, then /sitemap.xml)
+ *   Sitemaps ([]Listing)     — the sitemaps found: those the host's robots.txt names, else
+ *                              sitemap.xml or sitemap.xml.gz in the folder or at the host root
  *   OpenSearch (string)      — the address of an OpenSearch description, "" when there is none
  *   Feeds ([]Listing)        — the RSS, Atom and JSON feeds found
  *   Documents (Estimate)     — how many documents there are, from the outline, else a sitemap, else the feeds
@@ -104,7 +111,8 @@ func (s *Survey) Nothing() bool {
 }
 
 /** Inspect asks a site what it offers: the files under /.well-known/, a published
- * index, sitemaps (named by robots.txt, else /sitemap.xml), an OpenSearch
+ * index, sitemaps (named by the host's robots.txt, else sitemap.xml or sitemap.xml.gz
+ * in the folder, then at the host root), an OpenSearch
  * description (a Link header or a link on the home page, else /opensearch.xml),
  * feeds (links on the home page, else the usual paths), and a guess at the
  * number of documents. It only reads, and only the site's own origin.
@@ -199,15 +207,15 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string) (*Survey, err
 		}
 	}
 
+	total, atLeast := 0, false
+	for _, m := range s.Sitemaps {
+		total += m.Count
+		atLeast = atLeast || m.AtLeast || m.Problem != ""
+	}
 	switch {
 	case tocCount > 0:
 		s.Documents = Estimate{Count: tocCount, Source: "toc.opml"}
-	case len(s.Sitemaps) > 0:
-		total, atLeast := 0, false
-		for _, m := range s.Sitemaps {
-			total += m.Count
-			atLeast = atLeast || m.AtLeast
-		}
+	case total > 0:
 		s.Documents = Estimate{Count: total, Source: "sitemap", AtLeast: atLeast}
 	case len(s.Feeds) > 0:
 		most := 0
@@ -296,87 +304,200 @@ func sameHost(base *url.URL, addr string) bool {
 	return err == nil && u.Scheme == base.Scheme && u.Host == base.Host
 }
 
-// sitemaps finds the sitemaps robots.txt names, else /sitemap.xml, and counts each.
+// sitemaps finds the sitemaps the host's robots.txt names (RFC 9309: it is at
+// the host root), else the first of sitemap.xml and sitemap.xml.gz in the
+// folder, then at the host root, and counts the addresses in the folder.
 func sitemaps(ctx context.Context, opts fetch.Options, root string) []Listing {
-	base, _ := url.Parse(root)
-	var cands []string
-	if b, ok := get(ctx, opts, root+"robots.txt", maxSmall); ok {
+	folder, _ := url.Parse(root)
+	host := folder.ResolveReference(&url.URL{Path: "/"})
+	var named []string
+	if b, ok := get(ctx, opts, host.String()+"robots.txt", maxSmall); ok {
 		for _, line := range strings.Split(string(b), "\n") {
 			if k, v, found := strings.Cut(strings.TrimSpace(line), ":"); found && strings.EqualFold(strings.TrimSpace(k), "sitemap") {
-				if t := resolve(base, strings.TrimSpace(v)); t != "" && sameHost(base, t) {
-					cands = append(cands, t)
+				if t := resolve(host, strings.TrimSpace(v)); t != "" && sameHost(host, t) {
+					named = append(named, t)
 				}
 			}
 		}
 	}
-	if len(cands) == 0 {
-		cands = []string{root + "sitemap.xml"}
+	r := &sitemapReader{ctx: ctx, opts: opts, folder: folder, seen: map[string]bool{}}
+	if len(named) > 0 {
+		for _, c := range named {
+			r.read(c, true)
+		}
+		return r.out
 	}
-	var out []Listing
-	seen := map[string]bool{}
-	for _, c := range cands {
-		if seen[c] {
-			continue
+	for _, c := range []string{root + "sitemap.xml", root + "sitemap.xml.gz", host.String() + "sitemap.xml", host.String() + "sitemap.xml.gz"} {
+		if r.read(c, false); len(r.out) > 0 {
+			break
 		}
-		seen[c] = true
-		b, ok := get(ctx, opts, c, maxSitemap)
-		if !ok {
-			continue
-		}
-		urls, children := readSitemap(b)
-		l := Listing{Address: c, Count: urls}
-		if len(children) > 0 {
-			for i, child := range children {
-				if i == maxChildren {
-					l.AtLeast = true
-					break
-				}
-				if t := resolve(base, child); t != "" && sameHost(base, t) {
-					if cb, ok := get(ctx, opts, t, maxSitemap); ok {
-						n, _ := readSitemap(cb)
-						l.Count += n
-					}
-				}
-			}
-		} else if urls == 0 {
-			continue // not a sitemap
-		}
-		out = append(out, l)
 	}
-	return out
+	return r.out
 }
 
-// readSitemap counts the <url> elements of a urlset and lists the <loc> of
-// each <sitemap> of a sitemap index.
-func readSitemap(b []byte) (urls int, children []string) {
+// sitemapReader collects the listings of the sitemaps of one folder.
+type sitemapReader struct {
+	ctx    context.Context
+	opts   fetch.Options
+	folder *url.URL
+	seen   map[string]bool
+	out    []Listing
+}
+
+// read adds the listing of the sitemap at addr, and one for each of its
+// children that cannot be read. A named sitemap was said to be there, so
+// anything wrong with it is listed; a guessed address that holds no sitemap
+// (a 404, or a page served for any path) is not.
+func (r *sitemapReader) read(addr string, named bool) {
+	if r.seen[addr] {
+		return
+	}
+	r.seen[addr] = true
+	m, there := r.load(addr, named)
+	if !there {
+		return
+	}
+	at := len(r.out)
+	r.out = append(r.out, Listing{}) // its place, before its children's
+	l := Listing{Address: addr, Problem: m.problem}
+	l.Count, l.Outside = r.count(m.urls)
+	l.AtLeast = m.problem != "" && l.Count > 0
+	for i, child := range m.children {
+		if i == maxChildren {
+			l.AtLeast = true
+			break
+		}
+		t := resolve(r.folder, child)
+		if t == "" || !sameHost(r.folder, t) {
+			l.AtLeast = true
+			continue
+		}
+		c, _ := r.load(t, true)
+		n, outside := r.count(c.urls)
+		l.Count += n
+		l.Outside += outside
+		if c.problem != "" || len(c.children) > 0 { // an index inside an index is not followed
+			l.AtLeast = true
+		}
+		if c.problem != "" {
+			r.out = append(r.out, Listing{Address: t, Problem: c.problem})
+		}
+	}
+	r.out[at] = l
+}
+
+// load fetches and reads one sitemap. there is false when nothing is to be
+// said about addr.
+func (r *sitemapReader) load(addr string, named bool) (m sitemap, there bool) {
+	opts := r.opts
+	opts.MaxBody = maxSitemap
+	tooLarge := sitemap{problem: fmt.Sprintf("over %d MiB", maxSitemap>>20)}
+	res, err := fetch.New(opts).Get(r.ctx, addr, "*/*")
+	switch {
+	case errors.Is(err, fetch.ErrTooLarge):
+		return tooLarge, true
+	case err != nil:
+		return sitemap{problem: err.Error()}, named
+	case res.Status < 200 || res.Status > 299:
+		return sitemap{problem: fmt.Sprintf("HTTP %d", res.Status)}, named
+	}
+	body := res.Body
+	zipped := len(body) > 1 && body[0] == 0x1f && body[1] == 0x8b
+	if zipped {
+		zr, err := gzip.NewReader(bytes.NewReader(body))
+		if err == nil {
+			body, err = io.ReadAll(io.LimitReader(zr, maxSitemap+1))
+		}
+		if err != nil {
+			return sitemap{problem: "bad gzip data: " + err.Error()}, true
+		}
+		if len(body) > maxSitemap {
+			return tooLarge, true
+		}
+	}
+	m = readSitemap(body)
+	if !m.isSitemap {
+		return sitemap{problem: "not a sitemap"}, named || zipped
+	}
+	return m, true
+}
+
+// count splits the addresses of a sitemap into those in the folder and those
+// outside it. A site at the host root counts them all. The scheme is not
+// compared: a sitemap often gives https addresses for a site read over http.
+func (r *sitemapReader) count(urls []string) (in, outside int) {
+	if r.folder.Path == "/" {
+		return len(urls), 0
+	}
+	for _, a := range urls {
+		u, err := url.Parse(a)
+		if err == nil && strings.EqualFold(u.Host, r.folder.Host) && strings.HasPrefix(u.Path, r.folder.Path) {
+			in++
+		} else {
+			outside++
+		}
+	}
+	return in, outside
+}
+
+// sitemap is what one sitemap file holds, or why it cannot be read.
+type sitemap struct {
+	isSitemap bool     // its root element is urlset or sitemapindex
+	urls      []string // the <loc> of each <url> of a urlset ("" when it has none)
+	children  []string // the <loc> of each <sitemap> of a sitemap index
+	problem   string
+}
+
+// readSitemap reads a urlset or a sitemap index. What was read before a fault
+// in the XML is kept, with the problem.
+func readSitemap(b []byte) (m sitemap) {
 	dec := xml.NewDecoder(bytes.NewReader(b))
 	dec.Strict = false
-	var inSitemap, inLoc bool
+	var inURL, inSitemap, inLoc, first = false, false, false, true
+	var loc strings.Builder
 	for {
 		tok, err := dec.Token()
 		if err != nil {
-			return
+			if err != io.EOF && m.isSitemap {
+				m.problem = "not well formed XML"
+			}
+			return m
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
+			if first {
+				first = false
+				if m.isSitemap = t.Name.Local == "urlset" || t.Name.Local == "sitemapindex"; !m.isSitemap {
+					return m
+				}
+			}
 			switch t.Name.Local {
 			case "url":
-				urls++
+				inURL = true
+				loc.Reset()
 			case "sitemap":
 				inSitemap = true
+				loc.Reset()
 			case "loc":
-				inLoc = inSitemap
+				// image:loc and the like are in other namespaces
+				inLoc = (inURL || inSitemap) && !strings.Contains(t.Name.Space, "sitemap-")
 			}
 		case xml.EndElement:
 			switch t.Name.Local {
+			case "url":
+				m.urls = append(m.urls, strings.TrimSpace(loc.String()))
+				inURL = false
 			case "sitemap":
+				if a := strings.TrimSpace(loc.String()); a != "" {
+					m.children = append(m.children, a)
+				}
 				inSitemap = false
 			case "loc":
 				inLoc = false
 			}
 		case xml.CharData:
 			if inLoc {
-				children = append(children, strings.TrimSpace(string(t)))
+				loc.Write(t)
 			}
 		}
 	}

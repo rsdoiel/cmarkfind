@@ -129,7 +129,7 @@ func TestDiscoverFindsTheManifestAtTheDefaultPathAndChangesNothing(t *testing.T)
 		t.Error("discover made a corpus")
 	}
 	for _, p := range s.requests() {
-		if strings.HasSuffix(p, ".cbor") || strings.HasSuffix(p, ".gz") {
+		if strings.HasSuffix(p, ".cbor") || strings.HasSuffix(p, ".gz") && p != "/sitemap.xml.gz" {
 			t.Errorf("discover fetched a shard: %s", p)
 		}
 	}
