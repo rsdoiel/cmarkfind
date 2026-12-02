@@ -40,7 +40,7 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 - [ ] issue #8 The discover verb doesn't return the document count from sitemaps available at the URL provided
 - [ ] issue #9 The discovery verb isn't identifying when a robots.txt is found or summarize the contraints required to remain polite
 - [ ] issue #10 The HTTP headers often will indicate the frequency a user agent can make requests before the requests are refused, this should be in the discover stats if the response headers provide the information, other wise it should be indicate that this is not available from the response headers
-- [ ] issue #11 The discovery results should also estimate
+- [ ] issue #11 The discovery results should also estimate the time to build the index
 - [x] issue #1 command line completion
       Built 2026-11-27 (`completion` verb, Bash and PowerShell). Remaining: completion of corpus values (pinned addresses, tags, sites).
 - [ ] issue #2 TUI needed
