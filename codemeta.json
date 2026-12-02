@@ -33,7 +33,7 @@
   "copyrightHolder": "R. S. Doiel",
   "softwareRequirements": [
     "Go >= 1.27.4",
-    "github.com/rsdoiel/markdownweb >= 0.0.9",
+    "github.com/rsdoiel/markdownweb >= 0.0.10",
     "github.com/glebarez/go-sqlite >= 1.23.0"
   ],
   "softwareSuggestions": [

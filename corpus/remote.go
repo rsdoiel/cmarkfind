@@ -20,9 +20,10 @@ import (
  * Every page is asked for in full, whether or not it was read before; a page
  * whose text is unchanged is not written again.
  *
- * The fill stops, and writes nothing, at a page answered 429 or 503 (after the
- * fetcher has waited out what it may) and after 3 other failures in a row; a
- * success, a 404 or a 410 starts that count again.
+ * The fill stops, and writes nothing, at an outline or page answered 429 or 503
+ * (after the fetcher has waited out what it may) and after 3 other failures in a
+ * row, outlines and pages counted together; a success, a 404 or a 410 starts
+ * that count again.
  *
  * A page the server says is not there (404, 410), or that is not Markdown, or
  * that the outline no longer lists, is marked gone, but only when the outline
@@ -38,9 +39,12 @@ import (
  *   lim (toc.Limits)      — bounds on the outline walk; zero is the defaults
  *
  * Returns:
- *   *FillReport — what happened (also when err is not nil); Listed counts the outline
+ *   *FillReport — what happened, also when err is not nil, except nil when the
+ *                 outlines could not be read or the fill stopped at one; Listed
+ *                 counts the outline
  *   error       — wraps toc.ErrNoOutline, fetch.ErrUnavailable or fetch.ErrForbidden
- *                 when the outline cannot be read; the context's error when
+ *                 when the outline cannot be read; fetch.ErrStopped when the
+ *                 fill stopped; the context's error when
  *                 cancelled; the first page error when some pages failed
  *
  * Example:
@@ -58,7 +62,10 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 	if f == nil {
 		f = page.Fetcher()
 	}
-	l, err := toc.NewFinderWith(f).Pages(ctx, tocURL, lim)
+	var run pubindex.Failures // outlines and pages are one run
+	finder := toc.NewFinderWith(f)
+	finder.Watch = run.Note
+	l, err := finder.Pages(ctx, tocURL, lim)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +78,6 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 		}
 	}
 	var pages []setPage
-	var run pubindex.Failures
 	for _, p := range l.Pages {
 		if err := ctx.Err(); err != nil {
 			rep.Complete = false
@@ -82,6 +88,7 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 			// nothing is written, so a held index set stays as it was
 			rep.Failed++
 			rep.Complete = false
+			rep.Stopped = true
 			return rep, stop
 		}
 		switch {

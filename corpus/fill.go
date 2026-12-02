@@ -46,13 +46,14 @@ type FillOptions struct {
  *                     outline link resolves to (FillLocal without a SiteURL)
  *   Complete (bool) — the outline was read in full; false when a limit cut it,
  *                     and then nothing is marked gone
+ *   Stopped (bool)  — the site's answers ended the fill and nothing was written (FillRemote)
  *
  * Example:
  *   fmt.Printf("%d added, %d updated\n", r.Added, r.Updated)
  */
 type FillReport struct {
 	Added, Updated, Unchanged, Gone, Missing, Failed, Forbidden, Skipped, Listed, Placeholder int
-	Complete                                                                                  bool
+	Complete, Stopped                                                                         bool
 }
 
 /** FillLocal reads the pages a site on disk lists in its table of contents

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -48,6 +49,9 @@ func TestBuildStoppedExits69(t *testing.T) {
 	r := do(t, "-db", dbPath(t), "indexer", "build", failing(t, map[string]int{"/b.md": 429}).URL)
 	if r.code != 69 || !strings.Contains(r.errOut, "429") {
 		t.Errorf("%+v", r)
+	}
+	if strings.Contains(r.out, "the index set holds the pages that were read") {
+		t.Errorf("a stopped build writes nothing: %q", r.out)
 	}
 	db := filled(t)
 	do(t, "-db", db, "indexer", "robots", "off")
@@ -119,5 +123,24 @@ func TestDiscoverStoppedExits69AndSaysWhy(t *testing.T) {
 	lines(t, r.out, "well-known toc.opml found", "stopped; nothing more was asked")
 	if strings.Contains(r.out, "documents ") {
 		t.Errorf("a stopped survey makes no estimate:\n%s", r.out)
+	}
+}
+
+func TestAStoppedOutlineExits69InBuildAndReplace(t *testing.T) {
+	for _, status := range []int{429, 503} {
+		st := map[string]int{}
+		srv := failing(t, st)
+		db := dbPath(t)
+		if r := do(t, "-db", db, "indexer", "build", srv.URL); r.code != 0 {
+			t.Fatalf("%+v", r)
+		}
+		name := setNames(t, db)[0]
+		st["/.well-known/toc.opml"] = status
+		for verb, arg := range map[string]string{"build": srv.URL, "replace": name} {
+			r := do(t, "-db", db, "indexer", verb, arg)
+			if r.code != 69 || !strings.Contains(r.errOut, fmt.Sprint(status)) {
+				t.Errorf("%s %d: %+v", verb, status, r)
+			}
+		}
 	}
 }

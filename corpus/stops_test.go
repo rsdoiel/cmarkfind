@@ -78,3 +78,87 @@ func TestABuildStopsAfterThreeFailuresInARow(t *testing.T) {
 		}
 	}
 }
+
+const emptyOutline = `<?xml version="1.0"?><opml version="2.0"><head/><body/></opml>`
+
+// included is a site whose outline lists an include for each answer, then the pages.
+func included(t *testing.T, includes, pages []string) (*webSite, []string) {
+	w := numbered(t, pages...)
+	var list []string
+	for i, b := range includes {
+		p := fmt.Sprintf("/i%d.opml", i)
+		w.set(p, b)
+		list = append(list, p)
+	}
+	for i := range pages {
+		list = append(list, fmt.Sprintf("/p%d.md", i))
+	}
+	return w, list
+}
+
+func (w *webSite) asked(format string, n int) (total int) {
+	for i := range n {
+		total += w.hit(fmt.Sprintf(format, i))
+	}
+	return total
+}
+
+func TestFailingIncludesStopABuildAndKeepTheHeldSet(t *testing.T) {
+	for status, want := range map[int]int{429: 1, 503: 1, 500: 3, 403: 3} {
+		db, _ := open(t)
+		b := fmt.Sprintf("status:%d", status)
+		w, list := included(t, []string{b, b, b, b, b}, []string{good})
+		w.list("/p0.md")
+		if _, err := fillRemote(t, db, w, fetch.Options{}, toc.Limits{}); err != nil {
+			t.Fatal(err)
+		}
+		w.set("/p0.md", "# Changed\n\nzebra\n")
+		w.list(list...)
+		before := w.hit("/p0.md")
+		_, err := fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
+		if !errors.Is(err, fetch.ErrStopped) || !errors.Is(err, fetch.ErrUnavailable) {
+			t.Errorf("%d: %v", status, err)
+		}
+		if n := w.asked("/i%d.opml", 5); n != want || w.hit("/p0.md") != before {
+			t.Errorf("%d: includes asked %d, pages asked %d", status, n, w.hit("/p0.md")-before)
+		}
+		if len(search(t, db, "zebra").Hits) != 0 || len(search(t, db, "otter").Hits) != 1 {
+			t.Errorf("%d: the held set changed", status)
+		}
+	}
+}
+
+func TestFailuresInOutlinesAndPagesCountAsOneRun(t *testing.T) {
+	db, _ := open(t)
+	w, list := included(t, []string{"status:500", "status:500"}, []string{"status:500", good})
+	w.list(list...)
+	_, err := fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
+	if !errors.Is(err, fetch.ErrStopped) || w.hit("/p0.md") != 1 || w.hit("/p1.md") != 0 {
+		t.Errorf("err %v, pages asked %d and %d", err, w.hit("/p0.md"), w.hit("/p1.md"))
+	}
+}
+
+func TestAMissingOrReadIncludeStartsTheCountAgain(t *testing.T) {
+	for name, middle := range map[string]string{"404": "status:404", "read": emptyOutline} {
+		db, _ := open(t)
+		w, list := included(t, []string{"status:500", "status:500", middle, "status:500", "status:500"}, []string{good})
+		w.list(list...)
+		_, err := fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
+		if err != nil || w.hit("/p0.md") != 1 {
+			t.Errorf("%s: err %v, page asked %d", name, err, w.hit("/p0.md"))
+		}
+	}
+}
+
+func TestAStartingOutlineThatSaysStopIsAStop(t *testing.T) {
+	for _, status := range []int{429, 503} {
+		db, _ := open(t)
+		w := numbered(t, good)
+		w.set("/.well-known/toc.opml", fmt.Sprintf("status:%d", status))
+		_, err := fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
+		var stop *fetch.StopError
+		if !errors.As(err, &stop) || stop.Status != status || errors.Is(err, toc.ErrNoOutline) {
+			t.Errorf("%d: %v", status, err)
+		}
+	}
+}

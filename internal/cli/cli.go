@@ -344,7 +344,10 @@ func (o *out) report(r *corpus.FillReport) {
 	}
 	fmt.Fprintf(o.stdout, "added %d, updated %d, unchanged %d, gone %d, missing %d, failed %d, forbidden %d, skipped %d\n",
 		r.Added, r.Updated, r.Unchanged, r.Gone, r.Missing, r.Failed, r.Forbidden, r.Skipped)
-	if !r.Complete {
+	switch {
+	case r.Stopped:
+		fmt.Fprintln(o.stdout, "stopped; nothing was written")
+	case !r.Complete:
 		fmt.Fprintln(o.stdout, "the table of contents was cut short by a limit: the index set holds the pages that were read")
 	}
 }

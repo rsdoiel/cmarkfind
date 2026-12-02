@@ -64,10 +64,17 @@ func (w *webSite) serve(rw http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(rw, w.robots)
 		return
 	case "/.well-known/toc.opml":
+		if _, ok := w.pages[r.URL.Path]; ok {
+			break // the test says how the outline answers
+		}
 		rw.Header().Set("Content-Type", "text/x-opml")
 		var b strings.Builder
 		for _, p := range w.outline {
-			fmt.Fprintf(&b, `<outline text="%s" url="http://%s%s"/>`, p, r.Host, p)
+			kind := ""
+			if strings.HasSuffix(p, ".opml") {
+				kind = ` type="include"`
+			}
+			fmt.Fprintf(&b, `<outline text="%s"%s url="http://%s%s"/>`, p, kind, r.Host, p)
 		}
 		fmt.Fprintf(rw, `<?xml version="1.0"?><opml version="2.0"><head/><body>%s</body></opml>`, b.String())
 		return
