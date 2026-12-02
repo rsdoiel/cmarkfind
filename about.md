@@ -10,7 +10,7 @@ authors:
 
 
 repository_code: https://github.com/rsdoiel/cmarkfind
-version: 0.0.2
+version: 0.0.3
 license_url: https://www.gnu.org/licenses/agpl-3.0.txt
 
 programming_language:
@@ -23,20 +23,18 @@ keywords:
   - front matter
   - Markdown Web
 
-date_released: 2026-11-28
+date_released: 2026-12-01
 ---
 
 About this software
 ===================
 
-## cmarkfind 0.0.2
+## cmarkfind 0.0.3
 
-- Search reads a partitioned index (BM25 ranking, phrases, field and date queries, Unicode and CJK aware) and no longer SQLite FTS5; the corpus schema is now 7 and older files are upgraded in place, so a cmarkbrowser from before this release exits 65 on the file: move to this cmarkfind first
-- every site or folder is an index set with its own index; search merges them, search-set reads one, set list, show, ignore, unignore and fields manage them; fill -name reads a folder of notes as a collection
-- published indexes: indexer discover, add (a mirror, or -reference for the manifest only) and refresh read a site's own index from /.well-known/cmarkfind.json or /cmarkfind/; server is a search service for this machine only (Markdown, HTML or JSON)
-- front matter is kept and searchable (author:doiel, date ranges), facets are opt-in, and pin, unpin, tag and untag curate results
-- fill -site-url, verbs, completion; Go callers get corpus.SearchIndex, SearchOptions.Extra and remote.OpenIndex
-- markdownweb v0.0.7
+- the verbs are regrouped, and the old names are gone with no aliases: fill is indexer build (a web build takes the site once, a folder takes its published address as the second argument), forget is indexer delete, indexer add is indexer download and -reference is indexer reference; new indexer replace, ignore, unignore, fields, robots and user-agent; discover SITE is a top-level verb that reports a site's well-known files, index, sitemaps, OpenSearch description, feeds and a document estimate; list replaces set list, set show, stats and verbs
+- nothing is stored but the index: schema 9 drops the pages, excluded, attempts and sites tables, a build reads the whole site every time (-batch, -every and -until-done are gone) and exclude, unexclude, pin, unpin, tag and untag are removed; an older cmarkfind or cmarkbrowser exits 65 on the file, so install cmarkfind and cmarkbrowser together
+- -json is a global option, completion install, uninstall and check are subverbs, and the help topics and pages use the index set vocabulary
+- RFC 822 dates are read in front matter and queries; the server's /sets and /stats pages write nothing
 
 ## Authors
 
@@ -69,7 +67,7 @@ cmarkfind is a personal search engine for the Markdown web. It builds an index s
 
 ## Software Suggestions
 
-- CMTools >= 0.0.45b
+- CMTools >= 0.0.46
 - Pandoc >= 3.9
 - GNU Make >= 3
 
