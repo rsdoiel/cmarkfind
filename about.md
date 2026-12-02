@@ -61,7 +61,7 @@ cmarkfind is a personal search engine for the Markdown web. It builds an index s
 ## Software Requirements
 
 - Go >= 1.27.4
-- github.com/rsdoiel/markdownweb >= 0.0.7
+- github.com/rsdoiel/markdownweb >= 0.0.8
 - github.com/glebarez/go-sqlite >= 1.23.0
 
 

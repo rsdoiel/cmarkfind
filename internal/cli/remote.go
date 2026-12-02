@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/rsdoiel/cmarkfind"
 	"github.com/rsdoiel/cmarkfind/corpus"
@@ -22,6 +23,24 @@ import (
 // program's User-Agent; remote forces same-origin redirects itself.
 func fetchOptions() fetch.Options {
 	return fetch.Options{UserAgent: appName + "/" + cmarkfind.Version}
+}
+
+// discoverPause is the wait between the requests of a discover, as long as a
+// build's default; a longer Crawl-delay raises it.
+const discoverPause = time.Second
+
+// discoverSleep waits; the tests replace it.
+var discoverSleep = time.Sleep
+
+// discoverSettings reads the stored robots and user-agent settings without
+// touching the index file; with a file that cannot be read it warns and gives
+// the defaults.
+func (o *out) discoverSettings(ctx context.Context, dbFile string) corpus.FetchSettings {
+	s, _, err := corpus.ReadStoredFetchSettings(ctx, dbFile)
+	if err != nil {
+		fmt.Fprintf(o.stderr, "%s: warning: cannot read the settings in %s: %v; using the defaults\n", appName, dbFile, err)
+	}
+	return s
 }
 
 // httpAddress reports whether s is an http or https address with a host.
@@ -39,8 +58,8 @@ func remoteError(err error) error {
 }
 
 /** indexDiscover is `discover SITE`: it reports where a site's
- * published index is and what its manifest says, and changes nothing (no
- * corpus is opened or made).
+ * published index is and what its manifest says, and changes nothing: the
+ * index file is read for the fetch settings only, and is never made or written.
  */
 func (o *out) indexDiscover(ctx context.Context, dbFile string, args []string) error {
 	fset, j := flags("discover", o)
@@ -54,10 +73,13 @@ func (o *out) indexDiscover(ctx context.Context, dbFile string, args []string) e
 	if !httpAddress(addr) {
 		return fmt.Errorf("%w: %q is not an http or https address", ErrUsage, addr)
 	}
+	fs := o.discoverSettings(ctx, dbFile)
+	opts := fetch.Options{UserAgent: userAgentOf(fs), Pause: discoverPause, Robots: fs.Robots, Sleep: func(d time.Duration) { discoverSleep(d) }}
 	if !remote.IsManifestAddress(addr) {
-		return o.discoverSite(ctx, addr)
+		return o.discoverSite(ctx, opts, addr)
 	}
-	f, err := remote.Discover(ctx, fetchOptions(), addr)
+	opts.Robots = false // a manifest is read whatever robots.txt says
+	f, err := remote.Discover(ctx, opts, addr)
 	if err != nil {
 		return remoteError(err)
 	}
@@ -294,20 +316,44 @@ func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) er
 // discoverSite is `discover SITE` for a site address: what the site offers (the
 // /.well-known/ files, a published index, sitemaps, an OpenSearch description,
 // feeds) and a guess at how many documents it has, with the source of the guess.
-// It exits 1 only when the site offers nothing to build from.
-func (o *out) discoverSite(ctx context.Context, addr string) error {
-	s, err := remote.Inspect(ctx, fetchOptions(), addr)
+// It exits 1 when the site offers nothing to build from, or its robots.txt
+// allows no way to build; the report is printed when anything was not asked for.
+func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string) error {
+	s, err := remote.Inspect(ctx, opts, addr, func(r *fetch.Rules) {
+		pause := opts.Pause
+		note := ""
+		if opts.Robots {
+			if r.CrawlDelay > 30*time.Second {
+				return // nothing else will be asked
+			}
+			pause = max(pause, r.CrawlDelay)
+		} else {
+			note = "; robots.txt is not obeyed (stored setting)"
+		}
+		fmt.Fprintf(o.stderr, "%s: waiting at least %s between requests%s\n", appName, pause, note)
+	})
 	if err != nil {
 		return remoteError(err)
 	}
-	if s.Nothing() {
-		return negative("%s", s.IndexNote)
+	var answer error
+	switch {
+	case s.Blocked():
+		answer = negative("robots.txt of %s allows no way to build", s.SiteRoot)
+	case s.Nothing():
+		if len(s.NotAsked) == 0 {
+			return negative("%s", s.IndexNote)
+		}
+		answer = negative("%s", s.IndexNote)
 	}
 	if o.json {
 		m := map[string]any{"site": s.SiteRoot, "opensearch": s.OpenSearch}
 		wk := []map[string]any{}
 		for _, w := range s.WellKnown {
-			wk = append(wk, map[string]any{"name": w.Name, "address": w.Address, "found": w.Found})
+			m := map[string]any{"name": w.Name, "address": w.Address, "found": w.Found}
+			if w.NotAsked {
+				m["not_asked"] = true
+			}
+			wk = append(wk, m)
 		}
 		m["well_known"] = wk
 		if f := s.Index; f != nil {
@@ -329,14 +375,30 @@ func (o *out) discoverSite(ctx context.Context, addr string) error {
 		}
 		m["sitemaps"], m["feeds"] = listing(s.Sitemaps), listing(s.Feeds)
 		m["documents"] = map[string]any{"count": s.Documents.Count, "source": s.Documents.Source, "at_least": s.Documents.AtLeast}
+		if len(s.NotAsked) > 0 {
+			m["not_asked"] = s.NotAsked
+		}
+		if s.TooSlow {
+			m["too_slow"], m["crawl_delay_seconds"] = true, s.Robots.CrawlDelay.Seconds()
+		}
+		if answer != nil {
+			m["blocked"] = s.Blocked()
+		}
 		b, _ := json.Marshal(m)
 		fmt.Fprintf(o.stdout, "%s\n", b)
-		return nil
+		return answer
 	}
 	fmt.Fprintf(o.stdout, "site %s\n", s.SiteRoot)
+	if s.TooSlow {
+		fmt.Fprintf(o.stdout, "robots.txt asks for a Crawl-delay of %s, longer than a build waits; nothing else was asked\n", s.Robots.CrawlDelay)
+		return answer
+	}
 	for _, w := range s.WellKnown {
 		state := "found"
-		if !w.Found {
+		switch {
+		case w.NotAsked:
+			state = "not asked (robots.txt)"
+		case !w.Found:
 			state = "not found"
 		}
 		fmt.Fprintf(o.stdout, "well-known %s %s\n", w.Name, state)
@@ -372,6 +434,11 @@ func (o *out) discoverSite(ctx context.Context, addr string) error {
 	for _, l := range s.Feeds {
 		fmt.Fprintf(o.stdout, "feed %s, %s\n", l.Address, count(l.Count, l.AtLeast))
 	}
+	for _, a := range s.NotAsked {
+		if !strings.Contains(a, "/.well-known/") { // those have their own lines
+			fmt.Fprintf(o.stdout, "not asked (robots.txt) %s\n", a)
+		}
+	}
 	if d := s.Documents; d.Source != "" {
 		least := ""
 		if d.AtLeast {
@@ -381,5 +448,5 @@ func (o *out) discoverSite(ctx context.Context, addr string) error {
 	} else {
 		fmt.Fprintf(o.stdout, "documents unknown\n")
 	}
-	return nil
+	return answer
 }

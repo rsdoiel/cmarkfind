@@ -54,6 +54,7 @@ type Source struct {
 	f    *fetch.Fetcher
 	base *url.URL // the folder of the manifest, with a trailing slash
 
+	skipRobots    bool         // read whatever robots.txt says (a survey of a site)
 	manifestBytes atomic.Int64 // the size of manifest.json once it has been read
 }
 
@@ -72,6 +73,13 @@ type Source struct {
  *   src, err := remote.NewSource(ctx, fetch.Options{}, "https://example.org/cmarkfind/manifest.json")
  */
 func NewSource(ctx context.Context, opts fetch.Options, manifestURL string) (*Source, error) {
+	opts.SameOrigin = true
+	return newSource(ctx, fetch.New(opts), manifestURL)
+}
+
+// newSource is NewSource with a fetcher that is already made, which refuses a
+// redirect off the origin.
+func newSource(ctx context.Context, f *fetch.Fetcher, manifestURL string) (*Source, error) {
 	u, err := url.Parse(manifestURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil ||
 		path.Base(u.Path) != "manifest.json" {
@@ -79,8 +87,7 @@ func NewSource(ctx context.Context, opts fetch.Options, manifestURL string) (*So
 	}
 	u.Path = strings.TrimSuffix(u.Path, "manifest.json")
 	u.RawPath = ""
-	opts.SameOrigin = true
-	return &Source{ctx: ctx, f: fetch.New(opts), base: u}, nil
+	return &Source{ctx: ctx, f: f, base: u}, nil
 }
 
 /** Open is fs.FS: it fetches the file and returns it whole.
@@ -100,7 +107,7 @@ func (s *Source) Open(name string) (fs.File, error) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
 	}
 	href := s.base.String() + name
-	res, err := s.f.Get(s.ctx, href, "")
+	res, err := s.f.Do(s.ctx, href, fetch.Request{SkipRobots: s.skipRobots})
 	if err != nil {
 		return nil, classify(err)
 	}

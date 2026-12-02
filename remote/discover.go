@@ -122,16 +122,17 @@ func IsManifestAddress(addr string) bool {
  *   ix, err := remote.OpenIndex(ctx, fetch.Options{}, "https://example.org/cmarkfind/manifest.json")
  */
 func OpenIndex(ctx context.Context, opts fetch.Options, manifestURL string) (*index.Index, error) {
-	ix, _, err := open(ctx, opts, manifestURL)
+	ix, _, err := open(ctx, newReader(opts), manifestURL)
 	return ix, err
 }
 
 // open is OpenIndex that also returns the source, which knows the manifest's size.
-func open(ctx context.Context, opts fetch.Options, manifestURL string) (*index.Index, *Source, error) {
-	src, err := NewSource(ctx, opts, manifestURL)
+func open(ctx context.Context, r reader, manifestURL string) (*index.Index, *Source, error) {
+	src, err := newSource(ctx, r.f, manifestURL)
 	if err != nil {
 		return nil, nil, err
 	}
+	src.skipRobots = r.skipRobots
 	ix, err := index.OpenSource(src)
 	if err != nil {
 		return nil, nil, err
@@ -161,6 +162,25 @@ func open(ctx context.Context, opts fetch.Options, manifestURL string) (*index.I
  *   f, err := remote.Discover(ctx, fetch.Options{}, "https://example.org/")
  */
 func Discover(ctx context.Context, opts fetch.Options, addr string) (*Found, error) {
+	f, _, err := discover(ctx, newReader(opts), addr)
+	return f, err
+}
+
+// reader is the fetcher that reads a pointer file and a manifest, and whether
+// it reads them whatever robots.txt says.
+type reader struct {
+	f          *fetch.Fetcher
+	skipRobots bool
+}
+
+func newReader(opts fetch.Options) reader {
+	opts.SameOrigin = true
+	return reader{f: fetch.New(opts)}
+}
+
+// discover is Discover with a fetcher already made. pointer is true when the
+// site served a cmarkfind.json, so that it is not asked for again.
+func discover(ctx context.Context, r reader, addr string) (_ *Found, pointer bool, _ error) {
 	var found Found
 	var manifest string
 	if IsManifestAddress(addr) {
@@ -168,12 +188,13 @@ func Discover(ctx context.Context, opts fetch.Options, addr string) (*Found, err
 	} else {
 		root, err := SiteRoot(addr)
 		if err != nil {
-			return nil, err
+			return nil, pointer, err
 		}
 		found.SiteRoot = root
-		pointed, offersSearch, err := readPointer(ctx, opts, root)
+		pointed, offersSearch, there, err := readPointer(ctx, r, root)
+		pointer = there
 		if err != nil {
-			return nil, err
+			return nil, pointer, err
 		}
 		found.offersSearch = offersSearch
 		if pointed != "" {
@@ -182,52 +203,51 @@ func Discover(ctx context.Context, opts fetch.Options, addr string) (*Found, err
 			manifest, found.Via = root+DefaultManifestPath, "default"
 		}
 	}
-	ix, src, err := open(ctx, opts, manifest)
+	ix, src, err := open(ctx, r, manifest)
 	if err != nil {
 		if index.IsMissing(err) {
 			if found.Via == "default" {
 				if found.offersSearch {
-					return nil, fmt.Errorf("%w at %s: the site offers a search service but no published index (%s names no index, and nothing is at %s)", ErrNoIndex, found.SiteRoot, PointerPath, DefaultManifestPath)
+					return nil, pointer, fmt.Errorf("%w at %s: the site offers a search service but no published index (%s names no index, and nothing is at %s)", ErrNoIndex, found.SiteRoot, PointerPath, DefaultManifestPath)
 				}
-				return nil, fmt.Errorf("%w at %s (no %s, and nothing at %s)", ErrNoIndex, found.SiteRoot, PointerPath, DefaultManifestPath)
+				return nil, pointer, fmt.Errorf("%w at %s (no %s, and nothing at %s)", ErrNoIndex, found.SiteRoot, PointerPath, DefaultManifestPath)
 			}
-			return nil, fmt.Errorf("%w: %s is not there (named by %s)", ErrNoIndex, manifest, found.Via)
+			return nil, pointer, fmt.Errorf("%w: %s is not there (named by %s)", ErrNoIndex, manifest, found.Via)
 		}
-		return nil, err
+		return nil, pointer, err
 	}
 	found.Manifest, found.Generation, found.Pages, found.Built = manifest, ix.Generation(), ix.Count(), ix.Built()
 	listed, bytes := ix.Listed()
 	found.Files, found.Bytes = listed+ix.Count(), bytes // a page-text file for each page, and the sizes the manifest lists
 	found.ManifestBytes = src.ManifestBytes()
-	return &found, nil
+	return &found, pointer, nil
 }
 
-// readPointer reads root's cmarkfind.json: "" when there is none (a 404) or it
+// readPointer reads root's cmarkfind.json (there says the site served one): "" when there is none (a 404) or it
 // names no manifest (a good file with no "index"), the manifest address it
 // names otherwise. offersSearch is true when the file has a "search" string.
-func readPointer(ctx context.Context, opts fetch.Options, root string) (pointed string, offersSearch bool, err error) {
-	opts.SameOrigin, opts.MaxBody = true, maxPointerSize
+func readPointer(ctx context.Context, r reader, root string) (pointed string, offersSearch, there bool, err error) {
 	href := root + PointerPath
-	res, err := fetch.New(opts).Get(ctx, href, "application/json")
+	res, err := r.f.Do(ctx, href, fetch.Request{Accept: "application/json", MaxBody: maxPointerSize, SkipRobots: r.skipRobots})
 	if err != nil {
-		return "", false, classify(err)
+		return "", false, false, classify(err)
 	}
 	switch {
 	case res.Status == 404 || res.Status == 410:
-		return "", false, nil
+		return "", false, false, nil
 	case res.Status < 200 || res.Status > 299:
-		return "", false, fmt.Errorf("%w: %s answered HTTP %d", fetch.ErrUnavailable, href, res.Status)
+		return "", false, false, fmt.Errorf("%w: %s answered HTTP %d", fetch.ErrUnavailable, href, res.Status)
 	}
 	ref, search, err := pointerIndex(res.Body)
 	if err != nil {
-		return "", false, fmt.Errorf("%w (%s)", err, href)
+		return "", false, true, fmt.Errorf("%w (%s)", err, href)
 	}
 	if ref == "" {
-		return "", search, nil // a good file that names no manifest, as if it were absent
+		return "", search, true, nil // a good file that names no manifest, as if it were absent
 	}
 	base, _ := url.Parse(href)
 	pointed, err = resolvePointer(base, ref)
-	return pointed, search, err
+	return pointed, search, true, err
 }
 
 // pointerIndex reads a cmarkfind.json: an object with no repeated key, whose

@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/rsdoiel/markdownweb/fetch"
 	"github.com/rsdoiel/markdownweb/toc"
@@ -25,6 +26,8 @@ const (
 	maxSmall    = 1 << 20  // a feed, a description, robots.txt, the home page
 	maxSitemap  = 50 << 20 // a sitemap, as sent and as decompressed: the protocol's limit
 	maxChildren = 10       // the sitemaps of a sitemap index that are read
+
+	defaultMaxCrawlDelay = 30 * time.Second // fetch's, for opts that name none
 )
 
 /** WellKnownFile is one file under /.well-known/ that Inspect looked for.
@@ -33,11 +36,13 @@ const (
  *   Name (string)    — the file name, such as toc.opml
  *   Address (string) — where it was looked for
  *   Found (bool)     — whether the site served it
+ *   NotAsked (bool)  — robots.txt does not allow it, so it was not asked for
  */
 type WellKnownFile struct {
-	Name    string
-	Address string
-	Found   bool
+	Name     string
+	Address  string
+	Found    bool
+	NotAsked bool
 }
 
 /** Listing is a sitemap or a feed and how many documents it lists.
@@ -84,6 +89,10 @@ type Estimate struct {
  *   OpenSearch (string)      — the address of an OpenSearch description, "" when there is none
  *   Feeds ([]Listing)        — the RSS, Atom and JSON feeds found
  *   Documents (Estimate)     — how many documents there are, from the outline, else a sitemap, else the feeds
+ *   Robots (*fetch.Rules)    — what the host's robots.txt says to the program, obeyed or not
+ *   TooSlow (bool)           — robots.txt is obeyed and asks for a longer Crawl-delay than a
+ *                              build waits, so nothing else was asked and the rest is empty
+ *   NotAsked ([]string)      — the addresses robots.txt does not allow, which were not asked for
  */
 type Survey struct {
 	SiteRoot   string
@@ -94,6 +103,31 @@ type Survey struct {
 	OpenSearch string
 	Feeds      []Listing
 	Documents  Estimate
+	Robots     *fetch.Rules
+	TooSlow    bool
+	NotAsked   []string
+}
+
+/** Blocked reports whether robots.txt leaves no way to build: it asks for too
+ * long a Crawl-delay, or the site has no published index to download and its
+ * outline may not be read.
+ *
+ * Returns:
+ *   bool — true when neither a download nor a build can be done
+ *
+ * Example:
+ *   if s.Blocked() { os.Exit(1) }
+ */
+func (s *Survey) Blocked() bool {
+	if s.TooSlow {
+		return true
+	}
+	for _, w := range s.WellKnown {
+		if w.Name == "toc.opml" && w.NotAsked {
+			return s.Index == nil
+		}
+	}
+	return false
 }
 
 // Nothing reports a site with no way to build from: no index, no outline, no
@@ -114,22 +148,29 @@ func (s *Survey) Nothing() bool {
  * index, sitemaps (named by the host's robots.txt, else sitemap.xml or sitemap.xml.gz
  * in the folder, then at the host root), an OpenSearch
  * description (a Link header or a link on the home page, else /opensearch.xml),
- * feeds (links on the home page, else the usual paths), and a guess at the
- * number of documents. It only reads, and only the site's own origin.
+ * feeds (links on the home page, else, when there is neither an outline nor a
+ * sitemap, the usual paths), and a guess at the number of documents. It only
+ * reads, and only the site's own origin.
+ *
+ * One fetcher serves the whole survey, so opts.Pause is kept between all its
+ * requests and robots.txt is read first and once. With opts.Robots on, a path it
+ * does not allow is not asked for and is listed as not asked; cmarkfind.json and
+ * the manifest are read whatever it says, as a download reads them.
  *
  * Parameters:
- *   ctx (context.Context) — cancels the requests
- *   opts (fetch.Options)  — the fetcher's options; SameOrigin is always on
- *   addr (string)         — a site address
+ *   ctx (context.Context)   — cancels the requests
+ *   opts (fetch.Options)    — the fetcher's options; SameOrigin is always on
+ *   addr (string)           — a site address
+ *   watch (...func(*fetch.Rules)) — each is told the rules once they are read, before the next request
  *
  * Returns:
- *   *Survey — what was found; Nothing says when that is no way to build from
+ *   *Survey — what was found; Nothing says when that is no way to build from, Blocked when robots.txt is why
  *   error   — a data error (index.IsDataError) for a cmarkfind.json or manifest that is wrong; a wrapped fetch.ErrUnavailable when the site cannot be reached
  *
  * Example:
- *   s, err := remote.Inspect(ctx, fetch.Options{}, "https://example.org/")
+ *   s, err := remote.Inspect(ctx, fetch.Options{Pause: time.Second, Robots: true}, "https://example.org/")
  */
-func Inspect(ctx context.Context, opts fetch.Options, addr string) (*Survey, error) {
+func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func(*fetch.Rules)) (*Survey, error) {
 	root, err := SiteRoot(addr)
 	if err != nil {
 		return nil, err
@@ -137,9 +178,25 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string) (*Survey, err
 	s := &Survey{SiteRoot: root}
 	opts.SameOrigin = true
 	base, _ := url.Parse(root)
+	v := &visit{ctx: ctx, f: fetch.New(opts), s: s}
 
-	// the index first: it is the one answer that can be a data error or "cannot be reached"
-	f, err := Discover(ctx, opts, root)
+	if s.Robots, err = v.f.Rules(ctx, root); err != nil {
+		return nil, err
+	}
+	for _, w := range watch {
+		w(s.Robots)
+	}
+	bound := opts.MaxCrawlDelay
+	if bound == 0 {
+		bound = defaultMaxCrawlDelay
+	}
+	if opts.Robots && s.Robots.CrawlDelay > bound {
+		s.TooSlow = true
+		return s, nil
+	}
+
+	// the index first: it is the one answer that can be a data error
+	f, pointer, err := discover(ctx, reader{f: v.f, skipRobots: true}, root)
 	switch {
 	case err == nil:
 		s.Index = f
@@ -152,23 +209,23 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string) (*Survey, err
 	var tocCount int
 	for _, name := range wellKnownFiles {
 		w := WellKnownFile{Name: name, Address: root + ".well-known/" + name}
-		body, ok := get(ctx, opts, w.Address, maxSmall)
-		w.Found = ok
-		if ok && name == "toc.opml" {
-			if doc, err := toc.Parse(body, w.Address); err == nil {
-				tocCount = len(doc.Entries())
+		if name == "cmarkfind.json" {
+			w.Found = pointer // already read to find the index
+		} else {
+			body, state := v.get(w.Address)
+			w.Found, w.NotAsked = state == found, state == notAsked
+			if w.Found && name == "toc.opml" {
+				if doc, err := toc.Parse(body, w.Address); err == nil {
+					tocCount = len(doc.Entries())
+				}
 			}
 		}
 		s.WellKnown = append(s.WellKnown, w)
 	}
 
-	home, links, hasHome := getPage(ctx, opts, root)
+	home, links := v.getPage(root)
 	var feedHrefs []string
-	if hasHome {
-		for _, l := range pageLinks(home) {
-			links = append(links, l)
-		}
-	}
+	links = append(links, pageLinks(home)...)
 	for _, l := range links {
 		target := resolve(base, l.href)
 		if target == "" || !sameHost(base, target) {
@@ -182,14 +239,20 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string) (*Survey, err
 		}
 	}
 	if s.OpenSearch == "" {
-		if b, ok := get(ctx, opts, root+"opensearch.xml", maxSmall); ok && bytes.Contains(b, []byte("OpenSearchDescription")) {
+		if b, state := v.get(root + "opensearch.xml"); state == found && bytes.Contains(b, []byte("OpenSearchDescription")) {
 			s.OpenSearch = root + "opensearch.xml"
 		}
 	}
 
-	s.Sitemaps = sitemaps(ctx, opts, root)
+	s.Sitemaps = v.sitemaps(root)
+	total, atLeast := 0, false
+	for _, m := range s.Sitemaps {
+		total += m.Count
+		atLeast = atLeast || m.AtLeast || m.Problem != ""
+	}
 
-	if len(feedHrefs) == 0 {
+	// the usual feed paths are guesses, not worth asking when there is another source
+	if len(feedHrefs) == 0 && tocCount == 0 && total == 0 {
 		for _, p := range []string{"feed.xml", "rss.xml", "atom.xml", "index.xml", "feed.json"} {
 			feedHrefs = append(feedHrefs, root+p)
 		}
@@ -200,18 +263,13 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string) (*Survey, err
 			continue
 		}
 		seen[h] = true
-		if b, ok := get(ctx, opts, h, maxSmall); ok {
+		if b, state := v.get(h); state == found {
 			if n, isFeed := countFeed(b); isFeed {
 				s.Feeds = append(s.Feeds, Listing{Address: h, Count: n, AtLeast: true})
 			}
 		}
 	}
 
-	total, atLeast := 0, false
-	for _, m := range s.Sitemaps {
-		total += m.Count
-		atLeast = atLeast || m.AtLeast || m.Problem != ""
-	}
 	switch {
 	case tocCount > 0:
 		s.Documents = Estimate{Count: tocCount, Source: "toc.opml"}
@@ -227,22 +285,47 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string) (*Survey, err
 	return s, nil
 }
 
-// get reads one address: its body, and false for anything but a 2xx.
-func get(ctx context.Context, opts fetch.Options, href string, limit int64) ([]byte, bool) {
-	opts.MaxBody = limit
-	res, err := fetch.New(opts).Get(ctx, href, "*/*")
-	if err != nil || res.Status < 200 || res.Status > 299 {
-		return nil, false
-	}
-	return res.Body, true
+// visit is one survey's fetcher and what it learns.
+type visit struct {
+	ctx context.Context
+	f   *fetch.Fetcher
+	s   *Survey
 }
 
-// getPage reads the home page and the Link headers of the answer.
-func getPage(ctx context.Context, opts fetch.Options, root string) ([]byte, []pageLink, bool) {
-	opts.MaxBody = maxSmall
-	res, err := fetch.New(opts).Get(ctx, root, "text/html,*/*")
+// answer is what came of asking for one address.
+type answer int
+
+const (
+	absent   answer = iota // anything but a 2xx that can be read
+	found                  // a 2xx
+	notAsked               // robots.txt does not allow it
+)
+
+// skipped notes an address robots.txt does not allow.
+func (v *visit) skipped(href string) { v.s.NotAsked = append(v.s.NotAsked, href) }
+
+// get reads one address, at most maxSmall bytes.
+func (v *visit) get(href string) ([]byte, answer) {
+	res, err := v.f.Do(v.ctx, href, fetch.Request{Accept: "*/*", MaxBody: maxSmall})
+	switch {
+	case errors.Is(err, fetch.ErrForbidden):
+		v.skipped(href)
+		return nil, notAsked
+	case err != nil || res.Status < 200 || res.Status > 299:
+		return nil, absent
+	}
+	return res.Body, found
+}
+
+// getPage reads the home page and the Link headers of the answer; nothing when
+// it cannot be read.
+func (v *visit) getPage(root string) ([]byte, []pageLink) {
+	res, err := v.f.Do(v.ctx, root, fetch.Request{Accept: "text/html,*/*", MaxBody: maxSmall})
+	if errors.Is(err, fetch.ErrForbidden) {
+		v.skipped(root)
+	}
 	if err != nil || res.Status < 200 || res.Status > 299 {
-		return nil, nil, false
+		return nil, nil
 	}
 	var ls []pageLink
 	for _, l := range res.Links {
@@ -250,7 +333,7 @@ func getPage(ctx context.Context, opts fetch.Options, root string) ([]byte, []pa
 			ls = append(ls, pageLink{rel: strings.ToLower(r), typ: strings.ToLower(l.Type), href: l.Target})
 		}
 	}
-	return res.Body, ls, true
+	return res.Body, ls
 }
 
 type pageLink struct{ rel, typ, href string }
@@ -307,29 +390,30 @@ func sameHost(base *url.URL, addr string) bool {
 // sitemaps finds the sitemaps the host's robots.txt names (RFC 9309: it is at
 // the host root), else the first of sitemap.xml and sitemap.xml.gz in the
 // folder, then at the host root, and counts the addresses in the folder.
-func sitemaps(ctx context.Context, opts fetch.Options, root string) []Listing {
+func (v *visit) sitemaps(root string) []Listing {
 	folder, _ := url.Parse(root)
 	host := folder.ResolveReference(&url.URL{Path: "/"})
 	var named []string
-	if b, ok := get(ctx, opts, host.String()+"robots.txt", maxSmall); ok {
-		for _, line := range strings.Split(string(b), "\n") {
-			if k, v, found := strings.Cut(strings.TrimSpace(line), ":"); found && strings.EqualFold(strings.TrimSpace(k), "sitemap") {
-				if t := resolve(host, strings.TrimSpace(v)); t != "" && sameHost(host, t) {
-					named = append(named, t)
-				}
-			}
+	for _, line := range v.s.Robots.Sitemaps {
+		if t := resolve(host, strings.TrimSpace(line)); t != "" && sameHost(host, t) {
+			named = append(named, t)
 		}
 	}
-	r := &sitemapReader{ctx: ctx, opts: opts, folder: folder, seen: map[string]bool{}}
+	r := &sitemapReader{v: v, folder: folder, seen: map[string]bool{}}
 	if len(named) > 0 {
 		for _, c := range named {
 			r.read(c, true)
 		}
-		return r.out
+	} else {
+		for _, c := range []string{root + "sitemap.xml", root + "sitemap.xml.gz", host.String() + "sitemap.xml", host.String() + "sitemap.xml.gz"} {
+			if r.read(c, false); len(r.out) > 0 {
+				break
+			}
+		}
 	}
-	for _, c := range []string{root + "sitemap.xml", root + "sitemap.xml.gz", host.String() + "sitemap.xml", host.String() + "sitemap.xml.gz"} {
-		if r.read(c, false); len(r.out) > 0 {
-			break
+	if r.skipped { // what was not read may list more
+		for i := range r.out {
+			r.out[i].AtLeast = r.out[i].AtLeast || r.out[i].Count > 0
 		}
 	}
 	return r.out
@@ -337,11 +421,11 @@ func sitemaps(ctx context.Context, opts fetch.Options, root string) []Listing {
 
 // sitemapReader collects the listings of the sitemaps of one folder.
 type sitemapReader struct {
-	ctx    context.Context
-	opts   fetch.Options
-	folder *url.URL
-	seen   map[string]bool
-	out    []Listing
+	v       *visit
+	folder  *url.URL
+	seen    map[string]bool
+	out     []Listing
+	skipped bool // a sitemap was not asked for
 }
 
 // read adds the listing of the sitemap at addr, and one for each of its
@@ -372,7 +456,10 @@ func (r *sitemapReader) read(addr string, named bool) {
 			l.AtLeast = true
 			continue
 		}
-		c, _ := r.load(t, true)
+		c, there := r.load(t, true)
+		if !there {
+			continue
+		}
 		n, outside := r.count(c.urls)
 		l.Count += n
 		l.Outside += outside
@@ -389,11 +476,13 @@ func (r *sitemapReader) read(addr string, named bool) {
 // load fetches and reads one sitemap. there is false when nothing is to be
 // said about addr.
 func (r *sitemapReader) load(addr string, named bool) (m sitemap, there bool) {
-	opts := r.opts
-	opts.MaxBody = maxSitemap
 	tooLarge := sitemap{problem: fmt.Sprintf("over %d MiB", maxSitemap>>20)}
-	res, err := fetch.New(opts).Get(r.ctx, addr, "*/*")
+	res, err := r.v.f.Do(r.v.ctx, addr, fetch.Request{Accept: "*/*", MaxBody: maxSitemap})
 	switch {
+	case errors.Is(err, fetch.ErrForbidden):
+		r.v.skipped(addr)
+		r.skipped = true
+		return sitemap{}, false
 	case errors.Is(err, fetch.ErrTooLarge):
 		return tooLarge, true
 	case err != nil:
