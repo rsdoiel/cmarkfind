@@ -36,13 +36,17 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 
 ## GitHub
 
+- [ ] issue #12 The output from `indexer build` need to be more verbose to indicate what the last request made was and the document counts for total estimated documents, documents indexed so far and documents remaining. The progress can be expressed as a progress bar.
+- [ ] issue #8 The discover verb doesn't return the document count from sitemaps available at the URL provided
+- [ ] issue #9 The discovery verb isn't identifying when a robots.txt is found or summarize the contraints required to remain polite
+- [ ] issue #10 The HTTP headers often will indicate the frequency a user agent can make requests before the requests are refused, this should be in the discover stats if the response headers provide the information, other wise it should be indicate that this is not available from the response headers
+- [ ] issue #11 The discovery results should also estimate
 - [x] issue #1 command line completion
       Built 2026-11-27 (`completion` verb, Bash and PowerShell). Remaining: completion of corpus values (pinned addresses, tags, sites).
 - [ ] issue #2 TUI needed
       The cmarkfind cli needs a TUI structured around its command line DSL similar to CL's clasm tool.
 - [ ] issue #3 Indexing remote site issue.
       When I was unable to index https://dave.writersweb.org/scripting/ as a site.  No `./well-known/toc.opml` would found in discovery.
-      2026-12-01: not reproduced. `discover` finds the outline of that site (3449 entries) and `indexer build -max-pages 3` of it works; the cause of the original failure is unknown.
 - [x] issue #4 Improve discovery results
       Built 2026-12-01: `discover SITE` reports the /.well-known/ files, the published index, sitemaps, the OpenSearch description, feeds and an estimate of the document count with its source.
       There are several methods of discovering pages to be indexed on the Markdown Web
@@ -55,3 +59,7 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
       The discovery results should indicate if any of these are available. If they are then a crawl can be kicked off using a specific one. A traditional crawl should be possible too, but that option should be the last resort and probably not integrated into the browsers (unknown time and network costs). 
 - [ ] issue #5 Add support to designate a URL to listen on. This could be done as an optional parametere following `cmarkfind server` and also designated in the cmarkfind's YAML configuration file.
 - [ ] issue #6 If the content indexes is available as HTML then the HTML link should be used when the list is returned as HTML
+- [ ] issue #7 Review and track Scripts' reference docs on BonBon
+      BonBon is a bit of a moving target. There's been revisions to some behaviors recently with feed back from the BonBon community.
+
+      On each release of cmarkfind we need to double check against the BonBon web reference at https://raw.githubusercontent.com/scripting/BonBon/main/docs/readme.md
