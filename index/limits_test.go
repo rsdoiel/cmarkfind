@@ -129,7 +129,7 @@ func TestCompressionBombStopsAtTheLimit(t *testing.T) {
 		t.Fatalf("bomb with size 0: %v", err)
 	}
 	// reading stops at the limit: far less than the 64 MiB the file expands to
-	if grew := after.TotalAlloc - before.TotalAlloc; grew > 40<<20 {
+	if grew := after.TotalAlloc - before.TotalAlloc; grew > bombLimit {
 		t.Fatalf("a bomb made the reader allocate %d MiB", grew>>20)
 	}
 	// and with a small honest-looking size: more bytes than the manifest says
