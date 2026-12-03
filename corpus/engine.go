@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/rsdoiel/cmarkfind/index"
+	pubindex "github.com/rsdoiel/cmarkfind/remote"
 )
 
 // ErrIndex says the index could not be written (exit class cant_create, 73).
@@ -197,7 +198,23 @@ const rrfK = 60
 // address; the lists are merged by reciprocal rank fusion, then ordered by the fused
 // score, tier and address; cut at limit, with a bracketed snippet each. With aggregate,
 // a set whose analyzer this program does not read is left out with a warning.
-func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, query string, limit int, opts SearchOptions) ([]Hit, int, []FacetField, error) {
+// With opts.KeptOnly a referenced set that lacked a file is named in missed, and
+// the rest of the answer is then not to be used.
+func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, query string, limit int, opts SearchOptions) (_ []Hit, _ int, _ []FacetField, missed []string, _ error) {
+	kept := map[string]*pubindex.Kept{} // the referenced sets of a search that fetches nothing
+	var warnings []string               // said only for an answer that is used
+	defer func() {
+		for _, site := range sites {
+			if k := kept[site]; k != nil && k.Missed() {
+				missed = append(missed, site)
+			}
+		}
+		if len(missed) == 0 && len(warnings) > 0 {
+			d.mu.Lock()
+			d.warnings = append(d.warnings, warnings...)
+			d.mu.Unlock()
+		}
+	}()
 	// open each set's index first: a query's field clauses are parsed for the
 	// union of the fields the sets offer, and a set that lacks one matches nothing for it
 	type opened struct {
@@ -207,13 +224,14 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 	}
 	sources, err := d.sourcesOf(ctx)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, nil, err
 	}
 	var firstFail error // the first mirror or reference that could not be read (DR-0017 item 4)
 	leftOut := func(site string, err error) {
-		d.mu.Lock()
-		d.warnings = append(d.warnings, fmt.Sprintf("set %s left out of the search: %v", site, err))
-		d.mu.Unlock()
+		if errors.Is(err, pubindex.ErrNotKept) {
+			return // not a failure: the answer names it
+		}
+		warnings = append(warnings, fmt.Sprintf("set %s left out of the search: %v", site, err))
 		if firstFail == nil {
 			firstFail = err
 		}
@@ -236,13 +254,19 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 			}
 		}
 	}
+	run := d.published().Run() // a search is a run: what stops it does not stop the next
 	for _, site := range sites {
-		ix, err := d.currentSet(ctx, site)
+		read := func(manifestURL, dir string) (index.Source, error) {
+			if !opts.KeptOnly {
+				return run.NewReference(ctx, manifestURL, dir)
+			}
+			kept[site] = pubindex.NewKept(dir)
+			return kept[site], nil
+		}
+		ix, err := d.currentSet(ctx, site, read)
 		if aggregate && index.IsAnalyzerError(err) {
 			// never mixed: a set in another word rule is left out, and said so
-			d.mu.Lock()
-			d.warnings = append(d.warnings, fmt.Sprintf("set %v; left out of the search (search-set reads it only when this program knows its analyzer)", err))
-			d.mu.Unlock()
+			warnings = append(warnings, fmt.Sprintf("set %v; left out of the search (search-set reads it only when this program knows its analyzer)", err))
 			continue
 		}
 		if err != nil && aggregate && (sources[site] != "local" || errors.Is(err, ErrNeedsBuild)) {
@@ -250,7 +274,7 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 			continue
 		}
 		if err != nil {
-			return nil, 0, nil, err
+			return nil, 0, nil, nil, err
 		}
 		sets = append(sets, opened{site, sources[site], ix})
 		addFields(ix)
@@ -261,14 +285,14 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 		addFields(e.Index)
 	}
 	if len(sets) == 0 && firstFail != nil {
-		return nil, 0, nil, firstFail
+		return nil, 0, nil, nil, firstFail
 	}
 	node, err := index.ParseQueryFields(query, fields, dateFields)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, nil, err
 	}
 	if node == nil {
-		return nil, 0, nil, nil
+		return nil, 0, nil, nil, nil
 	}
 	readable := 0
 	type cand struct {
@@ -312,7 +336,7 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 			continue
 		}
 		if err != nil {
-			return nil, 0, nil, err
+			return nil, 0, nil, nil, err
 		}
 		readable++
 		if set.source != "local" {
@@ -335,7 +359,7 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 		finish(mine, set.site, ix)
 	}
 	if readable == 0 && firstFail != nil {
-		return nil, 0, nil, firstFail
+		return nil, 0, nil, nil, firstFail
 	}
 	sort.SliceStable(all, func(i, j int) bool {
 		a, b := all[i], all[j]
@@ -350,7 +374,7 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 	})
 	facets, err := d.facetsOf(ctx, found4facets, query)
 	if err != nil {
-		return nil, 0, nil, err
+		return nil, 0, nil, nil, err
 	}
 	total := len(all) // every match, whatever page is asked for
 	from := min(max(opts.Offset, 0), total)
@@ -360,7 +384,7 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 		m := meta[c.h.Address]
 		snip, anchor, err := snippet(c.ix, node, c.h.Doc)
 		if err != nil {
-			return nil, 0, nil, err
+			return nil, 0, nil, nil, err
 		}
 		title := m.title
 		if c.fromIndex {
@@ -370,7 +394,7 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 		}
 		hits = append(hits, Hit{Address: c.h.Address, Title: title, Site: m.site, Tier: m.tier, Snippet: snip, Anchor: anchor})
 	}
-	return hits, total, facets, nil
+	return hits, total, facets, nil, nil
 }
 
 // snippetWords is the length of a snippet window.

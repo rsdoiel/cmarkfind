@@ -3,6 +3,7 @@ package corpus
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -63,6 +64,7 @@ type FacetField struct {
 /** Results is the answer to a search.
  *
  * Fields:
+ *   LeftOut ([]string) — referenced index sets a KeptOnly search did not read, because it wanted a file of theirs that is not kept
  *   Hits ([]Hit)    — best first
  *   Searched (int)  — pages the corpus holds that could have matched
  *
@@ -71,6 +73,7 @@ type FacetField struct {
  */
 type Results struct {
 	Facets   []FacetField
+	LeftOut  []string
 	Hits     []Hit
 	Searched int
 	Total    int // every match of the sets searched, after curation, whatever Offset and Limit cut (a query search; 0 for a filter listing)
@@ -80,6 +83,7 @@ type Results struct {
  *
  * Fields:
  *   Limit (int)     — the most hits to return; 0 means 20
+ *   KeptOnly (bool) — ask no site for anything: a referenced set is read from the files it has kept, and one that lacks a file the search wants is left out whole and named in Results.LeftOut
  *
  * Example:
  *   o := corpus.SearchOptions{Limit: 10}
@@ -87,6 +91,8 @@ type Results struct {
 type SearchOptions struct {
 	Limit int
 	Set   string // search only this set (a site key as ResolveSet returns it); empty searches every set not ignored
+
+	KeptOnly bool // fetch nothing; see Results.LeftOut
 
 	Offset int // hits to skip before the Limit hits returned (a query search); 0 starts at the best
 
@@ -164,22 +170,30 @@ func (d *DB) SearchWith(ctx context.Context, query string, opts SearchOptions) (
 	}
 	opts.Extra = extras
 	res := &Results{}
-	res.Searched = d.indexedPages(sites)
-	for _, e := range extras {
-		res.Searched += e.Index.Count()
+	searched := func() int {
+		n := d.indexedPages(sites)
+		for _, e := range extras {
+			n += e.Index.Count()
+		}
+		return n
 	}
-	var hits []Hit
-	switch {
-	case strings.TrimSpace(query) != "":
-		hits, res.Total, res.Facets, err = d.searchSets(ctx, sites, opts.Set == "", query, limit, opts)
-	default:
+	if strings.TrimSpace(query) == "" {
+		res.Searched = searched()
 		return res, nil
 	}
-	if err != nil {
-		return nil, classify(err)
+	for {
+		hits, total, facets, missed, err := d.searchSets(ctx, sites, opts.Set == "", query, limit, opts)
+		if len(missed) > 0 { // search again without the sets that could not be read whole
+			res.LeftOut = append(res.LeftOut, missed...)
+			sites = slices.DeleteFunc(sites, func(s string) bool { return slices.Contains(missed, s) })
+			continue
+		}
+		if err != nil {
+			return nil, classify(err)
+		}
+		res.Hits, res.Total, res.Facets, res.Searched = hits, total, facets, searched()
+		return res, nil
 	}
-	res.Hits = hits
-	return res, nil
 }
 
 /** SearchIndex searches one opened index with no corpus at all, such as a site's

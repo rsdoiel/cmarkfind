@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/rsdoiel/cmarkfind/index"
+	"github.com/rsdoiel/markdownweb/fetch"
 )
 
 // cmarkfind DR-0020: a search can include index sets that are not stored, an
@@ -101,6 +102,7 @@ func TestAnExtraSetIsRankedWithTheStoredSetsAsIfItWereStored(t *testing.T) {
 			t.Fatalf("%q: %v", q, err)
 		}
 		stored := filledDBAt(t, root)
+		stored.SetFetchOptions(fetch.Options{}) // no pause: the site is the test's own
 		if _, err := stored.AddRemoteSet(ctx, extraName, "reference", manifest); err != nil {
 			t.Fatal(err)
 		}
@@ -162,6 +164,7 @@ func TestAnExtraSetWithAStoredSetsNameIsIgnoredAndNotCountedTwice(t *testing.T) 
 	dir, _ := builtIndex(t, 1)
 	manifest := serveDir(t, dir)
 	db := filledDB(t)
+	db.SetFetchOptions(fetch.Options{})
 	if _, err := db.AddRemoteSet(ctx, extraName, "mirror", manifest); err != nil {
 		t.Fatal(err)
 	}

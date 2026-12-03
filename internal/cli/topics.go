@@ -216,9 +216,11 @@ download and reference make an index set from the index a site publishes, so
 that a site can be searched without reading its pages. download makes a
 downloaded set: the index's files are fetched, checked against the digests in
 its manifest and kept in the set's folder, and the set searches offline.
-reference makes a referenced set: only the manifest is kept (checked first), and
-every search fetches the files it reads, checking each one against the
-manifest, so it needs the site to be reachable and always reads the stored
+reference makes a referenced set: only the manifest is stored at first (checked
+first). A search fetches the files it reads that are not kept yet, one request a
+second or slower, checks each one against the manifest and keeps it, so a first
+search can take many seconds, a repeated one asks for nothing, and a search that
+needs a new file needs the site to be reachable. It always reads the stored
 generation. Either way no page of the site is read: a hit shows the title and
 snippet the index holds, and its tier is the set's source (mirror or
 reference). The set is named as a build of the same site would name it, by the
@@ -427,6 +429,14 @@ relative links such as ?q=oberon&startIndex=101&count=100). Markdown and HTML
 say Hits 101 to 200 of 250. A facet is a link like any other: relative, so it
 runs the narrowed search in the same format, at its first page.
 
+A search that has to fetch from a published index never holds up one that does
+not. Without set, a search fetches nothing: a referenced set that lacks a file
+it wants is left out, named on the page (leftOut in JSON) with a link to the
+search of that set alone. A search that names a referenced set fetches what it
+lacks, one request a second or slower, and is waited for however long it takes;
+what it fetches is kept, so the set then answers in searches without set that
+want the same files. cmarkfind indexer download keeps all of a set instead.
+
 Unless the info setting is off, /version says the program's name, version,
 release date and hash; /stats says the settings (and which are stored), how long
 the server has run, how many requests it answered by class, how many searches
@@ -436,8 +446,8 @@ pages and whether they are ignored or built. A set's name is its site key, which
 for a folder you built is the folder's path: turn info off if other users of
 this machine should not see it.
 
-Searches are limited: concurrency of them at once (a further one is 503 with
-Retry-After), a request line of 8 KiB, headers of 16 KiB, and time to send a
+Searches are limited: concurrency of them at once and, beside those, 2 that
+have to fetch (a further one of either is 503 with Retry-After), a request line of 8 KiB, headers of 16 KiB, and time to send a
 request. The HTML pages have no style of their own, so the browser's applies;
 the css setting adds one stylesheet link.
 

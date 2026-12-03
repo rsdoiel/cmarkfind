@@ -464,7 +464,7 @@ func (d *DB) noteBuild(rep *index.BuildReport, words []string, previous string) 
 
 // currentSet opens a set's index. It never builds: a set whose index is not
 // there, or is not the one this corpus last built, is ErrNeedsBuild.
-func (d *DB) currentSet(ctx context.Context, site string) (*index.Index, error) {
+func (d *DB) currentSet(ctx context.Context, site string, read referenceReader) (*index.Index, error) {
 	if err := d.checkOwner(ctx); err != nil {
 		return nil, err
 	}
@@ -478,7 +478,7 @@ func (d *DB) currentSet(ctx context.Context, site string) (*index.Index, error) 
 		return nil, classify(err)
 	}
 	if source != "local" {
-		return d.openRemoteSet(ctx, site, source)
+		return d.openRemoteSet(site, source, read)
 	}
 	ix, oerr := index.Open(d.SetIndexDir(site))
 	if oerr == nil && int(ix.Generation()) == gen && gen > 0 {

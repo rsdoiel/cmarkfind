@@ -21,6 +21,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync/atomic"
 	"testing/fstest"
 	"time"
@@ -374,16 +375,21 @@ func swap(stage, dir string) error {
 }
 
 // Reference is a Source whose manifest is a file on disk and whose every other
-// file is fetched; see NewReference.
+// file is fetched once and kept beside it; see NewReference.
 type Reference struct {
-	remote *Source
-	dir    string
+	remote   *Source
+	dir      string
+	manifest []byte // as this Reference read it
 }
 
 /** NewReference makes the Source of a reference: manifest.json is read from dir
- * (where StoreManifest put it) and every other file is fetched from the
- * manifest's address each time it is read. The index reader checks each against
- * the digest the stored manifest gives, so a server cannot swap a shard.
+ * (where StoreManifest put it) and every other file is read from dir when it is
+ * there and matches its digest, else fetched from the manifest's address and,
+ * when it matches, kept in dir. A folder that cannot be written costs only the
+ * requests of the next search. Once every document table of the manifest is
+ * kept, the files it does not name are removed. The index reader checks each
+ * file against the digest the stored manifest gives, so a server cannot swap a
+ * shard.
  *
  * Parameters:
  *   ctx (context.Context)  — cancels every request
@@ -406,9 +412,31 @@ func NewReference(ctx context.Context, opts fetch.Options, manifestURL, dir stri
 // Open is fs.FS.
 func (r *Reference) Open(name string) (fs.File, error) {
 	if name == "manifest.json" {
-		return os.Open(filepath.Join(r.dir, "manifest.json"))
+		b, err := os.ReadFile(filepath.Join(r.dir, name))
+		if err != nil {
+			return nil, err
+		}
+		r.manifest = b
+		return &file{name: name, r: bytes.NewReader(b), size: int64(len(b))}, nil
 	}
-	return r.remote.Open(name)
+	if b, _ := onDisk(name, r.dir); b != nil {
+		return &file{name: name, r: bytes.NewReader(b), size: int64(len(b))}, nil
+	}
+	f, err := r.remote.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	b, err := io.ReadAll(f)
+	if err != nil {
+		return nil, err
+	}
+	if index.NamedBy(name, b) { // what does not match is for the index reader to refuse
+		keepFile(r.dir, name, b)
+		if strings.HasPrefix(name, "d/") {
+			r.drop()
+		}
+	}
+	return &file{name: name, r: bytes.NewReader(b), size: int64(len(b))}, nil
 }
 
 /** StoreManifest keeps the manifest of the index at manifestURL in dir as

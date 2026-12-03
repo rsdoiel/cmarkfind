@@ -202,11 +202,7 @@ func openExisting(path string) (*corpus.DB, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("no index sets at %s: %w", path, err)
 	}
-	db, err := corpus.Open(path)
-	if err == nil {
-		db.SetFetchOptions(fetchOptions()) // a reference is read over the web at each search
-	}
-	return db, err
+	return corpus.Open(path)
 }
 
 func (o *out) build(ctx context.Context, dbFile string, args []string) error {
@@ -302,7 +298,7 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 	if err != nil {
 		return err
 	}
-	f := fetch.New(fetch.Options{UserAgent: userAgentOf(fs), Pause: *pause, Robots: fs.Robots, StrictRobots: true, Sleep: sleeper})
+	f := fetch.New(fetch.Options{UserAgent: userAgentOf(fs), Pause: *pause, Robots: fs.Robots, StrictRobots: true, Sleep: pauseSleep})
 	rep, err := db.FillRemote(ctx, f, tocURL, lim)
 	if errors.Is(err, corpus.ErrRemoteSet) { // the set is made from a published index; a fill is not for it
 		return negative("%v", err)
@@ -387,6 +383,7 @@ func (o *out) runSearch(ctx context.Context, dbFile string, args []string, verb 
 		return err
 	}
 	defer db.Close()
+	db.SetClient(o.pacedClient(ctx, dbFile)) // a reference may have files to fetch
 	opts := corpus.SearchOptions{Limit: *limit}
 	if oneSet {
 		if opts.Set, err = db.ResolveSet(ctx, name); err != nil {

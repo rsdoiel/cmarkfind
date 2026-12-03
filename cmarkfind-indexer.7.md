@@ -58,9 +58,11 @@ download and reference make an index set from the index a site publishes, so
 that a site can be searched without reading its pages. download makes a
 downloaded set: the index's files are fetched, checked against the digests in
 its manifest and kept in the set's folder, and the set searches offline.
-reference makes a referenced set: only the manifest is kept (checked first), and
-every search fetches the files it reads, checking each one against the
-manifest, so it needs the site to be reachable and always reads the stored
+reference makes a referenced set: only the manifest is stored at first (checked
+first). A search fetches the files it reads that are not kept yet, one request a
+second or slower, checks each one against the manifest and keeps it, so a first
+search can take many seconds, a repeated one asks for nothing, and a search that
+needs a new file needs the site to be reachable. It always reads the stored
 generation. Either way no page of the site is read: a hit shows the title and
 snippet the index holds, and its tier is the set's source (mirror or
 reference). The set is named as a build of the same site would name it, by the

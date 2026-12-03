@@ -2,8 +2,8 @@ package corpus
 
 // Mirror and reference sets (cmarkfind DR-0017): a set whose index is a
 // published one. A mirror keeps a verified copy of the index in the set's
-// folder; a reference keeps only the manifest and fetches the rest at each
-// search. Neither has pages in the corpus.
+// folder; a reference keeps the manifest, and the files its searches have
+// fetched. Neither has pages in the corpus.
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/rsdoiel/cmarkfind/index"
 	pubindex "github.com/rsdoiel/cmarkfind/remote"
@@ -53,21 +54,25 @@ type RemoteSet struct {
 	Files      int
 }
 
-/** SetFetchOptions sets the options of the fetcher a reference, an add and a
- * refresh reach the web with (the User-Agent, mainly). Redirects stay on the
- * same origin whatever is set.
+/** SetFetchOptions sets the options of the fetcher a reference, an add, a
+ * refresh and a search reach the web with. Redirects stay on the same origin
+ * whatever is set. What is set replaces the pace a DB given nothing keeps, so
+ * a program that talks to other people's sites sets Pause, Robots and
+ * StrictRobots too.
  *
  * Parameters:
- *   o (fetch.Options) — the options; the zero value is usable
+ *   o (fetch.Options) — the options
  *
  * Example:
- *   db.SetFetchOptions(fetch.Options{UserAgent: "cmarkfind/0.1"})
+ *   db.SetFetchOptions(fetch.Options{UserAgent: "cmarkfind/0.1", Pause: time.Second, Robots: true, StrictRobots: true})
  */
 func (d *DB) SetFetchOptions(o fetch.Options) { d.client = pubindex.NewClient(o) }
 
 /** SetClient sets the client that reaches published indexes, so that a caller
  * that has already asked a site for its index shares the pause and the one read
- * of robots.txt with what the corpus asks next.
+ * of robots.txt with what an add or refresh asks next. Each search is a run of
+ * its own (remote.Client.Run) that shares the client's pace. Set it before the
+ * DB is used from more than one goroutine.
  *
  * Parameters:
  *   c (*remote.Client) — the client
@@ -79,10 +84,13 @@ func (d *DB) SetFetchOptions(o fetch.Options) { d.client = pubindex.NewClient(o)
  */
 func (d *DB) SetClient(c *pubindex.Client) { d.client = c }
 
-// published is the client, one with no options when none was set.
+// published is the client; when none was set, one that asks a site no faster
+// than a second apart and heeds its robots.txt and its answers.
 func (d *DB) published() *pubindex.Client {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	if d.client == nil {
-		d.client = pubindex.NewClient(fetch.Options{})
+		d.client = pubindex.NewClient(fetch.Options{Pause: time.Second, Robots: true, StrictRobots: true})
 	}
 	return d.client
 }
@@ -199,9 +207,14 @@ func readSource(dir string) (sourceFile, error) {
 	return sf, nil
 }
 
+// referenceReader makes the source of the reference whose manifest address and
+// folder are given.
+type referenceReader func(manifestURL, dir string) (index.Source, error)
+
 // openRemoteSet opens the index of a mirror (from its folder) or a reference
-// (its stored manifest, the rest fetched). A published index is never built here.
-func (d *DB) openRemoteSet(ctx context.Context, site, source string) (*index.Index, error) {
+// (its stored manifest, the rest as read makes it). A published index is never
+// built here.
+func (d *DB) openRemoteSet(site, source string, read referenceReader) (*index.Index, error) {
 	dir := d.SetIndexDir(site)
 	if source == "mirror" {
 		ix, err := index.Open(dir)
@@ -214,7 +227,7 @@ func (d *DB) openRemoteSet(ctx context.Context, site, source string) (*index.Ind
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", site, err)
 	}
-	src, err := d.published().NewReference(ctx, sf.Manifest, dir)
+	src, err := read(sf.Manifest, dir)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", site, err)
 	}

@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/rsdoiel/cmarkfind/corpus"
 	"github.com/rsdoiel/cmarkfind/index"
@@ -272,23 +273,48 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, f format) {
 		set = key
 	}
 
-	select { // at most Concurrency searches at once (item 12)
-	case s.sem <- struct{}{}:
-	default:
+	busy := func() {
 		s.busy.Add(1)
 		w.Header().Set("Retry-After", "1")
 		fail(w, http.StatusServiceUnavailable, "busy: try again")
+	}
+	select { // at most Concurrency searches at once (item 12)
+	case s.sem <- struct{}{}:
+	default:
+		busy()
 		return
 	}
-	defer func() { <-s.sem }()
+	place := s.sem
+	defer func() { <-place }()
 	s.flight.Add(1)
 	defer s.flight.Add(-1)
 	s.searches.Add(1)
+	// a search may have to fetch a published index's files, one a second: it is
+	// waited for, and a client that closes the connection ends it
+	deadline := http.NewResponseController(w)
+	deadline.SetWriteDeadline(time.Time{})
 	if s.BeforeSearch != nil {
 		s.BeforeSearch()
 	}
 
-	res, err := s.db.SearchWith(r.Context(), query, corpus.SearchOptions{Limit: count, Offset: start - 1, Set: set})
+	// a search that has to fetch never delays one that does not: every search is
+	// first answered from what is kept, and only one that names a referenced set
+	// goes on to fetch, in a place of its own kind
+	opts := corpus.SearchOptions{Limit: count, Offset: start - 1, Set: set, KeptOnly: true}
+	res, err := s.db.SearchWith(r.Context(), query, opts)
+	if err == nil && set != "" && len(res.LeftOut) > 0 {
+		select {
+		case s.fetches <- struct{}{}:
+		default:
+			busy()
+			return
+		}
+		<-place
+		place = s.fetches
+		opts.KeptOnly = false
+		res, err = s.db.SearchWith(r.Context(), query, opts)
+	}
+	deadline.SetWriteDeadline(time.Now().Add(s.writeTimeout()))
 	for _, warn := range s.db.IndexWarnings() { // the log, never the response
 		s.logf("warning: %s", warn)
 	}
@@ -304,6 +330,10 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, f format) {
 	case errors.Is(err, fetch.ErrUnavailable):
 		s.logf("a published index could not be reached: %v", err)
 		fail(w, http.StatusBadGateway, "a published index could not be reached")
+		return
+	case errors.Is(err, fetch.ErrForbidden):
+		s.logf("a published index may not be read: %v", err)
+		fail(w, http.StatusBadGateway, "a published index may not be read now")
 		return
 	case index.IsDataError(err):
 		s.logf("a published index is damaged: %v", err)
@@ -321,6 +351,9 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, f format) {
 		m := render.JSON(res)
 		m["totalResults"], m["startIndex"], m["itemsPerPage"] = res.Total, start, count
 		m["previous"], m["next"] = nilIfEmpty(pg.Prev), nilIfEmpty(pg.Next)
+		if len(res.LeftOut) > 0 {
+			m["leftOut"] = res.LeftOut
+		}
 		replyJSON(w, m)
 	case formatHTML:
 		s.writeHTML(w, htmlResults(s.set.CSS, pg, res, set))

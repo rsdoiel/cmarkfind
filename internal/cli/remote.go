@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rsdoiel/cmarkfind"
 	"github.com/rsdoiel/cmarkfind/corpus"
 	"github.com/rsdoiel/cmarkfind/index"
 	"github.com/rsdoiel/cmarkfind/remote"
@@ -19,28 +18,22 @@ import (
 	"github.com/rsdoiel/markdownweb/toc"
 )
 
-// fetchOptions are the options of the fetcher the remote verbs use: the
-// program's User-Agent; remote forces same-origin redirects itself.
-func fetchOptions() fetch.Options {
-	return fetch.Options{UserAgent: appName + "/" + cmarkfind.Version}
-}
-
 // minPause is the least wait between requests to a site, whichever verb asks; a
 // longer Crawl-delay raises it.
 const minPause = time.Second
 
-// pauseSleep waits; the tests replace it.
-var pauseSleep = time.Sleep
+// pauseSleep replaces the fetcher's wait in the tests; nil is the real one,
+// which a cancelled context ends.
+var pauseSleep func(time.Duration)
 
-func sleeper(d time.Duration) { pauseSleep(d) }
-
-// pacedClient is the client of the verbs that read a published index: the
+// pacedClient is the client of the verbs that read a published index, searches
+// and the server among them: the
 // stored user-agent, the least pause, the Crawl-delay whatever the robots
 // setting, and the answers that stop a run. It says on standard error what a
 // download is about to take.
 func (o *out) pacedClient(ctx context.Context, dbFile string) *remote.Client {
 	fs := o.storedSettings(ctx, dbFile)
-	c := remote.NewClient(fetch.Options{UserAgent: userAgentOf(fs), Pause: minPause, Robots: true, StrictRobots: true, Sleep: sleeper})
+	c := remote.NewClient(fetch.Options{UserAgent: userAgentOf(fs), Pause: minPause, Robots: true, StrictRobots: true, Sleep: pauseSleep})
 	c.Plan = func(_ string, files int, pause time.Duration) {
 		fmt.Fprintf(o.stderr, "%s: downloading %d %s, one at a time, at least %s apart: at least %s\n", appName, files, plural(files, "file", "files"), pause, time.Duration(files)*pause)
 	}
@@ -90,7 +83,7 @@ func (o *out) indexDiscover(ctx context.Context, dbFile string, args []string) e
 	}
 	if !remote.IsManifestAddress(addr) {
 		fs := o.storedSettings(ctx, dbFile)
-		return o.discoverSite(ctx, fetch.Options{UserAgent: userAgentOf(fs), Pause: minPause, Robots: fs.Robots, StrictRobots: true, Sleep: sleeper}, addr)
+		return o.discoverSite(ctx, fetch.Options{UserAgent: userAgentOf(fs), Pause: minPause, Robots: fs.Robots, StrictRobots: true, Sleep: pauseSleep}, addr)
 	}
 	f, err := o.pacedClient(ctx, dbFile).Discover(ctx, addr)
 	if err != nil {

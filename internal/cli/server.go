@@ -180,6 +180,7 @@ func (o *out) serverRun(ctx context.Context, dbFile string, args []string, mode 
 		return err
 	}
 	defer db.Close()
+	db.SetClient(o.pacedClient(ctx, dbFile)) // one pace for all the server's searches
 	settings, stored, err := server.ReadSettings(ctx, db)
 	if err != nil {
 		return err

@@ -4,10 +4,14 @@ package remote
 // held copy already has, and the manifest a Discover has just read.
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 
 	"github.com/rsdoiel/cmarkfind/index"
 )
@@ -145,3 +149,125 @@ func discard(stage string) {
 		os.RemoveAll(stage)
 	}
 }
+
+// keepFile puts a file of a reference in its folder, whole or not at all. A
+// failure is not reported: the file is fetched again when it is wanted. The
+// folder itself is never made, so a set deleted during a search stays deleted.
+func keepFile(dir, name string, b []byte) {
+	dst := filepath.Join(dir, filepath.FromSlash(name))
+	os.Mkdir(filepath.Dir(dst), 0o755)
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".keep-")
+	if err != nil {
+		return
+	}
+	defer os.Remove(tmp.Name()) // nothing to remove once it is renamed
+	_, werr := tmp.Write(b)
+	cerr := tmp.Close()
+	if werr == nil && cerr == nil && os.Chmod(tmp.Name(), 0o644) == nil {
+		os.Rename(tmp.Name(), dst)
+	}
+}
+
+// drop removes the kept files the stored manifest does not name. Which page-text
+// files it names is known only from its document tables, so nothing is removed
+// until all of them are kept; and nothing when the stored manifest is no longer
+// the one this Reference read.
+func (r *Reference) drop() {
+	held, err := os.ReadFile(filepath.Join(r.dir, "manifest.json"))
+	if err != nil || !bytes.Equal(held, r.manifest) {
+		return
+	}
+	ix, err := index.OpenSource(os.DirFS(r.dir)) // the kept files alone: no request
+	if err != nil {
+		return
+	}
+	names, err := ix.FileNames()
+	if err != nil {
+		return // a document table is not here yet
+	}
+	named := make(map[string]bool, len(names))
+	for _, n := range names {
+		named[n] = true
+	}
+	for _, kind := range []string{"w", "d", "x", "f"} {
+		ents, err := os.ReadDir(filepath.Join(r.dir, kind))
+		if err != nil {
+			continue
+		}
+		for _, e := range ents {
+			if !e.IsDir() && !strings.HasPrefix(e.Name(), ".") && !named[kind+"/"+e.Name()] {
+				os.Remove(filepath.Join(r.dir, kind, e.Name()))
+			}
+		}
+	}
+}
+
+/** ErrNotKept says a file of a referenced index is wanted that is not kept, from
+ * a Source that fetches nothing.
+ */
+var ErrNotKept = errors.New("a file of the index is not kept")
+
+/** Kept is a reference read from its folder alone, for a search that must not
+ * wait: it asks no site for anything.
+ */
+type Kept struct {
+	dir    string
+	missed atomic.Bool
+}
+
+/** NewKept makes the Source of a reference that reads only what its folder
+ * holds: the stored manifest, and the files searches have kept that match their
+ * digests.
+ *
+ * Parameters:
+ *   dir (string) — the reference's folder
+ *
+ * Returns:
+ *   *Kept — an index.Source; a file that is not kept is ErrNotKept
+ *
+ * Example:
+ *   ix, err := index.OpenSource(remote.NewKept(dir))
+ */
+func NewKept(dir string) *Kept { return &Kept{dir: dir} }
+
+/** Open is fs.FS.
+ *
+ * Parameters:
+ *   name (string) — "manifest.json" or "kind/digest.cbor[.gz]"
+ *
+ * Returns:
+ *   fs.File — the file's bytes
+ *   error   — fs.ErrNotExist without a manifest; fs.ErrInvalid for another name; ErrNotKept for a file that is not kept or is damaged
+ *
+ * Example:
+ *   f, err := k.Open("manifest.json")
+ */
+func (k *Kept) Open(name string) (fs.File, error) {
+	var b []byte
+	switch {
+	case name == "manifest.json":
+		var err error
+		if b, err = os.ReadFile(filepath.Join(k.dir, name)); err != nil {
+			return nil, err
+		}
+	case !fs.ValidPath(name) || !fileName.MatchString(name):
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
+	default:
+		if b, _ = onDisk(name, k.dir); b == nil {
+			k.missed.Store(true)
+			return nil, ErrNotKept
+		}
+	}
+	return &file{name: name, r: bytes.NewReader(b), size: int64(len(b))}, nil
+}
+
+/** Missed reports whether a file was wanted that is not kept, so that what was
+ * read from this Source is not the whole of what was asked.
+ *
+ * Returns:
+ *   bool — true once any Open has answered ErrNotKept
+ *
+ * Example:
+ *   if k.Missed() { leaveOut(site) }
+ */
+func (k *Kept) Missed() bool { return k.missed.Load() }

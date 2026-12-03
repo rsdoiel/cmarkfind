@@ -59,12 +59,14 @@ type Version struct{ Name, Version, ReleaseDate, Hash string }
  * Fields:
  *   BeforeSearch (func())          — a test seam, called after a search was admitted and before it runs
  *   ReadHeaderTimeout (time.Duration) — how long a client has to send its headers; zero is 5 s
+ *   WriteTimeout (time.Duration)   — how long writing a response may take, not counting a search; zero is 60 s
  *   Stored (map[string]bool)       — which settings were stored and not defaulted, for /stats
  *   Log (io.Writer)                — where warnings and internal errors go; nil is standard error
  */
 type Server struct {
 	BeforeSearch      func()
 	ReadHeaderTimeout time.Duration
+	WriteTimeout      time.Duration
 	Stored            map[string]bool
 	Log               io.Writer
 
@@ -75,7 +77,8 @@ type Server struct {
 
 	port    atomic.Int64
 	started time.Time
-	sem     chan struct{}
+	sem     chan struct{} // searches that fetch nothing
+	fetches chan struct{} // searches that have to fetch
 
 	logMu                  sync.Mutex
 	c2xx, c4xx, c5xx       atomic.Int64
@@ -105,7 +108,7 @@ func New(db *corpus.DB, s Settings, v Version) *Server {
 	if s.Title == "" {
 		s.Title = DefaultTitle
 	}
-	return &Server{db: db, set: s, ver: v, started: time.Now(), sem: make(chan struct{}, s.Concurrency),
+	return &Server{db: db, set: s, ver: v, started: time.Now(), sem: make(chan struct{}, s.Concurrency), fetches: make(chan struct{}, fetchPlaces),
 		link: `</opensearch.xml>; rel="search"; type="application/opensearchdescription+xml"; title="` + s.Title + `"`}
 }
 
@@ -150,7 +153,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 		Handler:           s.Handler(),
 		ReadHeaderTimeout: rht,
 		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      60 * time.Second,
+		WriteTimeout:      s.writeTimeout(),
 		IdleTimeout:       30 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 		ErrorLog:          log.New(io.Discard, "", 0),
@@ -173,6 +176,17 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 }
 
 // logf writes one line to the log.
+// fetchPlaces is how many searches that have to fetch a published index's files
+// run at once, beside the Concurrency places of those that fetch nothing.
+const fetchPlaces = 2
+
+func (s *Server) writeTimeout() time.Duration {
+	if s.WriteTimeout == 0 {
+		return 60 * time.Second
+	}
+	return s.WriteTimeout
+}
+
 func (s *Server) logf(format string, a ...any) {
 	s.logMu.Lock()
 	defer s.logMu.Unlock()
@@ -195,6 +209,9 @@ func (r *statusRecorder) WriteHeader(code int) {
 	}
 	r.ResponseWriter.WriteHeader(code)
 }
+
+// Unwrap lets http.ResponseController reach the connection's deadlines.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func (r *statusRecorder) Write(b []byte) (int, error) {
 	if r.status == 0 {

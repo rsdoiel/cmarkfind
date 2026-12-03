@@ -15,7 +15,8 @@ import (
 )
 
 /** Client reads published indexes through one fetcher, so that one pause per
- * host and one read of robots.txt serve everything a run asks of a site.
+ * host and one read of robots.txt serve everything a run asks of a site. A
+ * program that answers many searches makes a run of each with Run.
  *
  * A published index is not subject to the Disallow lines of robots.txt. With
  * Options.Robots or Options.StrictRobots the host's Crawl-delay applies to it,
@@ -55,6 +56,21 @@ type Client struct {
 func NewClient(opts fetch.Options) *Client {
 	opts.SameOrigin = true
 	return &Client{opts: opts, f: fetch.New(opts), stopped: map[string]error{}}
+}
+
+/** Run returns a Client for one run of a program that makes many, such as one
+ * search of a service. It has read no robots.txt and has not been stopped, and
+ * it shares c's pace: the pause is measured from the last request of either, and
+ * a host is asked one request at a time by all of them.
+ *
+ * Returns:
+ *   *Client — with c's options and Plan; no request has been made
+ *
+ * Example:
+ *   ix, err := c.Run().OpenIndex(ctx, manifestURL)
+ */
+func (c *Client) Run() *Client {
+	return &Client{Plan: c.Plan, opts: c.opts, f: c.f.NewRun(), stopped: map[string]error{}}
 }
 
 func (c *Client) maxDelay() time.Duration {
@@ -172,6 +188,26 @@ func (c *Client) source(ctx context.Context, manifestURL string) (*Source, error
 func (c *Client) Discover(ctx context.Context, addr string) (*Found, error) {
 	f, _, err := discover(ctx, reader{c: c}, addr)
 	return f, err
+}
+
+/** OpenIndex is the function OpenIndex through the Client: the index is read at
+ * the Client's pace, now and at each search, and a stop of the Client is one for
+ * the index too. Nothing is stored.
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels the requests the index makes, now and at each search
+ *   manifestURL (string)  — an http or https address ending in /manifest.json
+ *
+ * Returns:
+ *   *index.Index — the index, to search
+ *   error        — as OpenIndex, and as Client.Discover for a refusal or a stop
+ *
+ * Example:
+ *   ix, err := c.OpenIndex(ctx, "https://example.org/cmarkfind/manifest.json")
+ */
+func (c *Client) OpenIndex(ctx context.Context, manifestURL string) (*index.Index, error) {
+	ix, _, err := open(ctx, reader{c: c}, manifestURL, false)
+	return ix, err
 }
 
 /** NewReference is the function NewReference through the Client.

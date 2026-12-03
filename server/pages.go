@@ -63,11 +63,22 @@ func (p paging) position() string {
 	return fmt.Sprintf("Hits %s to %s of %s", withCommas(p.Start), withCommas(p.Start+p.Shown-1), withCommas(p.Total))
 }
 
+// notSearched is why a result names a set it did not read, and aloneRef the
+// search of that set alone, which fetches what it lacks.
+const notSearched = "Not searched, its files are not all fetched yet"
+
+func aloneRef(query, set string) string {
+	return "?q=" + url.QueryEscape(query) + "&set=" + url.QueryEscape(set)
+}
+
 // markdownResults is the Markdown of a page of results: the position line, what
 // `cmarkfind search` prints, and the links to the neighbouring pages.
 func markdownResults(p paging, res *corpus.Results, set string) string {
 	var b strings.Builder
 	b.WriteString(p.position() + "\n\n")
+	for _, name := range res.LeftOut {
+		fmt.Fprintf(&b, "%s: %s ([search it alone](%s))\n\n", notSearched, render.Text(name), aloneRef(p.Query, name))
+	}
 	if len(res.Hits) > 0 {
 		render.Body(&b, res, set)
 		b.WriteString("\n")
@@ -115,12 +126,15 @@ type htmlFacet struct {
 	Values []htmlFacetValue
 }
 
+type htmlLeftOut struct{ Why, Name, Href string }
+
 type htmlPage struct {
 	Title, SiteTitle, CSS, Q, Set, Position, Prev, Next string
 	Info                                                bool
 	Root                                                bool
 	Start                                               int
 	Facets                                              []htmlFacet
+	LeftOut                                             []htmlLeftOut
 	Hits                                                []htmlHit
 	Rows                                                [][]string // a table, for /stats and /sets
 	Head                                                []string
@@ -151,6 +165,7 @@ var pageTemplate = template.Must(template.New("page").Parse(`<!doctype html>
 <li><a href="/sets.html">index sets</a></li>
 </ul>
 {{end}}{{end}}{{if .Position}}<p>{{.Position}}</p>
+{{end}}{{range .LeftOut}}<p>{{.Why}}: {{.Name}} (<a href="{{.Href}}">search it alone</a>)</p>
 {{end}}{{if .Lines}}<dl>
 {{range .Lines}}<dd>{{.}}</dd>
 {{end}}</dl>
@@ -236,6 +251,9 @@ func htmlResults(css string, p paging, res *corpus.Results, set string) htmlPage
 			hf.Values = append(hf.Values, htmlFacetValue{Value: render.Clean(v.Value), Href: href, Count: v.Count})
 		}
 		pg.Facets = append(pg.Facets, hf)
+	}
+	for _, name := range res.LeftOut {
+		pg.LeftOut = append(pg.LeftOut, htmlLeftOut{Why: notSearched, Name: render.Clean(name), Href: aloneRef(p.Query, name)})
 	}
 	for _, h := range res.Hits {
 		hh := htmlHit{Title: strings.TrimSpace(render.Clean(h.Title)), Address: render.Clean(h.Address), Snippet: markedSnippet(h.Snippet)}
