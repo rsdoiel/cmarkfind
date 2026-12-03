@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/glebarez/go-sqlite v1.23.0
-	github.com/rsdoiel/markdownweb v0.0.11-0.20261203144003-fde1c326330e
+	github.com/rsdoiel/markdownweb v0.0.11-0.20261203192017-a711533554f6
 	github.com/yuin/goldmark v1.8.7
 	golang.org/x/text v0.44.0
 )
