@@ -198,6 +198,12 @@ func (d *DB) CollectionFile(ctx context.Context, address string) (string, error)
 func walkCollection(root, name string, max int, warn func(string, ...any)) (l *toc.Listing, skipped, failed int, first error) {
 	l = &toc.Listing{Complete: true}
 	links := 0
+	// root may itself be a link, or pass through one: walk the folder it names,
+	// and give paths under root as it was given
+	given := root
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real
+	}
 	err := filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
 		if err != nil {
 			failed++
@@ -249,7 +255,7 @@ func walkCollection(root, name string, max int, warn func(string, ...any)) (l *t
 		}
 		l.Pages = append(l.Pages, toc.Page{
 			URL:   collectionAddress(name, filepath.ToSlash(rel)),
-			Path:  path,
+			Path:  filepath.Join(given, rel),
 			Title: strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())),
 		})
 		return nil
@@ -258,7 +264,7 @@ func walkCollection(root, name string, max int, warn func(string, ...any)) (l *t
 		first = err
 	}
 	if links > 0 {
-		warn("%d symbolic %s under %s not followed", links, map[bool]string{true: "link", false: "links"}[links == 1], root)
+		warn("%d symbolic %s under %s not followed", links, map[bool]string{true: "link", false: "links"}[links == 1], given)
 	}
 	return l, skipped, failed, first
 }

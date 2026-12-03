@@ -3,6 +3,7 @@
 
 ## v0.0.4, unreleased
 
+- A folder reached through a symbolic link is built: `indexer build FOLDER` refused its table of contents as outside the site root, and `indexer build -name NAME FOLDER` of a folder that is itself a link read nothing. On macOS every temporary folder is such a path. Links inside a collection folder are still not followed.
 - For a program that embeds cmarkfind: `remote.Client.Fetcher` is the fetcher of the client's run, so that what else the program asks of a site keeps the same pace and obeys the same `robots.txt`.
 - `indexer delete -all` also removes the unfinished downloads that belong to no index set, and says how many (`-dry-run` says it would; `"unfinished_downloads"` in JSON). `corpus.DB.Leftovers` lists them.
 - A web build of a site whose `robots.txt` allows none of the pages its `toc.opml` lists exits 1 and says so; it exited 0. An index set already there is removed, as before, and the message now says that too (`indexer build` and `indexer replace`). `corpus.DB.FillRemote` returns an error matching `fetch.ErrForbidden`. `discover SITE` reports such a build as refused, unless the outline includes another, and exits 1 when there is no published index either.
