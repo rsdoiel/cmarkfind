@@ -114,7 +114,8 @@ type Survey struct {
 	TOCEntries    int
 	TOCDisallowed int
 
-	bound time.Duration // the longest Crawl-delay a build waits
+	bound       time.Duration // the longest Crawl-delay a build waits
+	noneAllowed bool          // robots.txt is obeyed and allows no page of a toc.opml with no includes
 }
 
 /** BuildRefused says why robots.txt would refuse a build of the site.
@@ -138,6 +139,12 @@ func (s *Survey) BuildRefused() string {
 			return "robots.txt disallows " + u.Path
 		}
 	}
+	if s.noneAllowed {
+		if s.TOCEntries == 1 {
+			return "robots.txt disallows the only toc.opml entry"
+		}
+		return fmt.Sprintf("robots.txt disallows all %d toc.opml entries", s.TOCEntries)
+	}
 	return ""
 }
 
@@ -159,6 +166,9 @@ func (s *Survey) Blocked() bool {
 		if w.Name == "toc.opml" && w.NotAsked {
 			return s.Index == nil
 		}
+	}
+	if s.noneAllowed {
+		return s.Index == nil
 	}
 	return false
 }
@@ -276,6 +286,9 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 					entries := doc.Entries()
 					tocCount = len(entries)
 					s.TOCEntries, s.TOCDisallowed = tocCount, disallowed(s.Robots, base, entries)
+					// an include may list pages that are allowed, and is not followed here
+					all := doc.AllPages()
+					s.noneAllowed = opts.Robots && tocCount > 0 && len(doc.Includes()) == 0 && disallowed(s.Robots, base, all) == len(all)
 				}
 			}
 		}

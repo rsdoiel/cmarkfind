@@ -47,7 +47,9 @@ import (
  *                 counts the outline
  *   error       — wraps toc.ErrNoOutline, fetch.ErrUnavailable or fetch.ErrForbidden
  *                 when the outline cannot be read; fetch.ErrStopped when the
- *                 fill stopped; the context's error when
+ *                 fill stopped; fetch.ErrForbidden also when robots.txt allows
+ *                 none of the listed pages, and then a held index set has been
+ *                 removed; the context's error when
  *                 cancelled; the first error when some pages or includes failed
  *
  * Example:
@@ -141,8 +143,32 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 	if err := d.replaceSet(ctx, tocURL, pages, rep, true); err != nil {
 		return rep, err
 	}
+	if firstErr == nil && rep.Listed > 0 && rep.Forbidden == rep.Listed {
+		// with no page read, replaceSet has dropped a held index set: its pages are gone
+		return rep, &noneAllowedError{listed: rep.Listed, removed: rep.Gone > 0}
+	}
 	return rep, firstErr
 }
+
+// noneAllowedError is a fill of a site whose robots.txt allows none of the
+// pages its outline lists.
+type noneAllowedError struct {
+	listed  int
+	removed bool // an index set was held
+}
+
+func (e *noneAllowedError) Error() string {
+	s := fmt.Sprintf("robots.txt allows none of the %d pages toc.opml lists", e.listed)
+	if e.listed == 1 {
+		s = "robots.txt does not allow the only page toc.opml lists"
+	}
+	if e.removed {
+		s += "; the index set was removed"
+	}
+	return s
+}
+
+func (e *noneAllowedError) Unwrap() error { return fetch.ErrForbidden }
 
 // includeAnswer is what came of asking for an outline.
 type includeAnswer struct {

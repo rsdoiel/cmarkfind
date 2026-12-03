@@ -23,7 +23,8 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 
 1
 : The answer is no: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET
-  had nothing to act on; robots.txt forbids the table of contents; completion
+  had nothing to act on; robots.txt forbids the table of contents, or every page
+  it lists; completion
   completion uninstall found nothing, or completion check found a problem; discover found
   no published index; indexer replace of a downloaded or referenced set.
 

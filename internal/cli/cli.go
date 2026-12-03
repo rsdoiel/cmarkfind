@@ -490,6 +490,12 @@ func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error
 			}
 		}
 	}
+	var leftovers []string // unfinished downloads of no set, which -all removes too
+	if *all {
+		if leftovers, err = db.Leftovers(ctx); err != nil {
+			return err
+		}
+	}
 	var n int
 	switch {
 	case *dry && *all:
@@ -509,10 +515,20 @@ func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error
 	if err != nil {
 		return err
 	}
+	if !*dry {
+		for _, dir := range leftovers {
+			if err := os.RemoveAll(dir); err != nil {
+				return fmt.Errorf("%w: %w", ErrIO, err)
+			}
+		}
+	}
 	if o.json {
 		res := map[string]any{"deleted": n, "dry_run": *dry}
 		if unfinished {
 			res["unfinished"] = true
+		}
+		if len(leftovers) > 0 {
+			res["unfinished_downloads"] = len(leftovers)
 		}
 		b, _ := json.Marshal(res)
 		fmt.Fprintf(o.stdout, "%s\n", b)
@@ -524,6 +540,13 @@ func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error
 		fmt.Fprintf(o.stdout, "would delete %d %s\n", n, plural(n, "page", "pages"))
 	} else {
 		fmt.Fprintf(o.stdout, "deleted %d %s\n", n, plural(n, "page", "pages"))
+	}
+	if k := len(leftovers); k > 0 && !o.json {
+		done := "removed"
+		if *dry {
+			done = "would remove"
+		}
+		fmt.Fprintf(o.stdout, "%s %d unfinished %s\n", done, k, plural(k, "download", "downloads"))
 	}
 	if n == 0 && !*all && !unfinished {
 		o.note("no pages from %s", site)

@@ -77,8 +77,9 @@ indexer robots [on|off|default] | user-agent [TEXT|default]
 
 discover SITE
 : Say what a site offers (its /.well-known/ files, published index, sitemaps,
-  OpenSearch description and feeds) and how many documents it has; nothing is
-  changed. See cmarkfind-discover(7).
+  OpenSearch description and feeds), what its robots.txt says and whether that
+  refuses a build, and how many documents it has; nothing is changed. See
+  cmarkfind-discover(7).
 
 server | server port N | server set NAME VALUE | server show
 : Run a search service for this machine only (127.0.0.1): Markdown, HTML and
@@ -90,9 +91,10 @@ server | server port N | server set NAME VALUE | server show
 
 indexer delete [OPTIONS] INDEX-SET
 indexer delete -all
-: Delete an index set (named as for indexer build) with its index, or every
-  index set. -dry-run says how many pages would go and deletes nothing. Exit 1
-  when INDEX-SET names nothing.
+: Delete an index set (named as for indexer build, or as list shows it) with
+  its index, or every index set. It also removes what a first download of
+  INDEX-SET left unfinished. -dry-run says what would go and deletes nothing.
+  Exit 1 when INDEX-SET names nothing.
 
 completion bash|powershell | install SHELL | uninstall SHELL | check SHELL
 : Write a tab-completion script for bash or PowerShell, or install it, remove it
@@ -125,7 +127,8 @@ help [TOPIC]
 
 1
 : search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET had nothing to
-  act on; robots.txt forbids the table of contents; completion uninstall found
+  act on; robots.txt forbids the table of contents, or every page
+  it lists; completion uninstall found
   nothing, or completion check found a problem.
 
 2

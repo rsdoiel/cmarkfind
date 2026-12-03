@@ -52,7 +52,8 @@ A build reads the whole site every time. Every listed page is asked for in full
 (there is no If-None-Match), so a page the table of contents no longer lists is
 not in the index set. A run that reads the same pages as the last build changes
 nothing. A big site is one long run; the index set already there is kept if the
-run fails.
+run fails. When robots.txt allows none of the listed pages the build exits 1 and
+says so, and an index set already there is removed.
 
 A folder of Markdown files that is not a web site and has no outline (your notes,
 a project's documents) is built with -name: every .md and .markdown file under
@@ -531,7 +532,8 @@ Only the site's own origin is asked.
 Before those it says what the host's robots.txt says to cmarkfind: found or not,
 the Crawl-delay, each disallowed path (the first 20, then how many more), how
 many toc.opml entries on the site are disallowed, and, when it would refuse a
-build, why: the toc.opml is disallowed, or the Crawl-delay is over 30s. With
+build, why: the toc.opml is disallowed, every entry of a toc.opml with no
+includes is disallowed, or the Crawl-delay is over 30s. With
 indexer robots off the rules are reported and said not to be obeyed.
 
 For the index, discover reads /.well-known/cmarkfind.json at the
@@ -558,7 +560,8 @@ count and build time the manifest declares.
 
 1 when the site offers nothing to build from (no index, no toc.opml, no sitemap
 and no feed; a site that offers only a search service is one, and so is one
-whose cmarkfind.json names a manifest that is missing), 2 for a missing or
+whose cmarkfind.json names a manifest that is missing), or when robots.txt
+allows no way to build or download, 2 for a missing or
 bad address, 65 when its cmarkfind.json or manifest is wrong (another origin, an
 "index" that is empty or not a string, not a manifest.json, a repeated key, over
 64 KiB, a format or analyzer this program does not know), and 69 when the site
@@ -646,7 +649,8 @@ not read or changed.
 A first download of an index set that failed or was cancelled leaves its
 verified files, so that the next one need not fetch them. delete INDEX-SET
 removes them, named by the address that was downloaded, and says so. -all
-removes only what belongs to an index set.
+removes every unfinished download too, those of no index set included, and says
+how many. It leaves them in an index folder another index file owns.
 
 # OPTIONS
 
@@ -658,7 +662,8 @@ removes only what belongs to an index set.
 
 -json
 : Write {"deleted": N, "dry_run": false}, with "unfinished": true when what was
-  removed was an unfinished download.
+  removed was an unfinished download. With -all, "unfinished_downloads": N counts
+  the ones removed that belonged to no index set.
 
 # EXIT STATUS
 
@@ -872,7 +877,8 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 
 1
 : The answer is no: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET
-  had nothing to act on; robots.txt forbids the table of contents; completion
+  had nothing to act on; robots.txt forbids the table of contents, or every page
+  it lists; completion
   completion uninstall found nothing, or completion check found a problem; discover found
   no published index; indexer replace of a downloaded or referenced set.
 

@@ -32,7 +32,8 @@ A build reads the whole site every time. Every listed page is asked for in full
 (there is no If-None-Match), so a page the table of contents no longer lists is
 not in the index set. A run that reads the same pages as the last build changes
 nothing. A big site is one long run; the index set already there is kept if the
-run fails.
+run fails. When robots.txt allows none of the listed pages the build exits 1 and
+says so, and an index set already there is removed.
 
 A folder of Markdown files that is not a web site and has no outline (your notes,
 a project's documents) is built with -name: every .md and .markdown file under

@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
 
 	pubindex "github.com/rsdoiel/cmarkfind/remote"
 )
@@ -61,6 +64,66 @@ func (d *DB) Unfinished(site string) (bool, error) {
 		return false, fmt.Errorf("%w: %w", ErrIndex, err)
 	}
 	return true, nil
+}
+
+// partialName is what PartialDir makes of a folder SetIndexDir names.
+var partialName = regexp.MustCompile(`^\..+-[0-9a-f]{8}\.partial$`)
+
+/** Leftovers lists the unfinished downloads that belong to no index set: the
+ * folders that hold the verified files of a first download that failed or was
+ * cancelled. ForgetAll leaves them, since they are not named for a set that is
+ * held. None are listed in an index folder this corpus does not own. It changes
+ * nothing.
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels the query
+ *
+ * Returns:
+ *   []string — the folders; remove one with os.RemoveAll
+ *   error    — from the database or the file system
+ *
+ * Example:
+ *   left, err := db.Leftovers(ctx)
+ *   for _, dir := range left { os.RemoveAll(dir) }
+ */
+func (d *DB) Leftovers(ctx context.Context) ([]string, error) {
+	owner, err := os.ReadFile(filepath.Join(d.IndexDir(), ownerFile))
+	if errors.Is(err, fs.ErrNotExist) { // a download claims the folder before it writes
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrIndex, err)
+	}
+	id, err := d.corpusID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(string(owner)) != id {
+		return nil, nil
+	}
+	sets, err := d.Sets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	held := map[string]bool{}
+	for _, s := range sets {
+		held[pubindex.PartialDir(d.SetIndexDir(s.Name))] = true
+	}
+	dir := filepath.Join(d.IndexDir(), "sets")
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrIndex, err)
+	}
+	var left []string
+	for _, e := range entries {
+		if p := filepath.Join(dir, e.Name()); e.IsDir() && partialName.MatchString(e.Name()) && !held[p] {
+			left = append(left, p)
+		}
+	}
+	return left, nil
 }
 
 /** ForgetAll deletes every index set and every collection record.

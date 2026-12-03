@@ -3,6 +3,8 @@
 
 ## v0.0.4, unreleased
 
+- `indexer delete -all` also removes the unfinished downloads that belong to no index set, and says how many (`-dry-run` says it would; `"unfinished_downloads"` in JSON). `corpus.DB.Leftovers` lists them.
+- A web build of a site whose `robots.txt` allows none of the pages its `toc.opml` lists exits 1 and says so; it exited 0. An index set already there is removed, as before, and the message now says that too (`indexer build` and `indexer replace`). `corpus.DB.FillRemote` returns an error matching `fetch.ErrForbidden`. `discover SITE` reports such a build as refused, unless the outline includes another, and exits 1 when there is no published index either.
 - `discover SITE` reports the host's `robots.txt` (#9): found or not, the `Crawl-delay`, each disallowed path (the first 20; all in `-json`, under the new `robots` key), how many `toc.opml` entries are disallowed, and why a build would be refused. With `indexer robots off` it reports the rules and says they are not obeyed. `remote.Survey` gains `Obeyed`, `TOCEntries`, `TOCDisallowed` and `BuildRefused`.
 - `indexer delete` takes an index set by the name `list` shows, so a set downloaded or referenced by its manifest address can be deleted (it answered `no pages from ...`).
 - `indexer delete NAME` says that it removed an unfinished download when a first download of NAME failed or was cancelled and left its verified files (exit 0; `-dry-run` says it would; `"unfinished": true` in JSON). Under a manifest address nothing removed them. `corpus.DB.Unfinished` is the library call.

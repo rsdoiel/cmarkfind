@@ -28,7 +28,8 @@ not read or changed.
 A first download of an index set that failed or was cancelled leaves its
 verified files, so that the next one need not fetch them. delete INDEX-SET
 removes them, named by the address that was downloaded, and says so. -all
-removes only what belongs to an index set.
+removes every unfinished download too, those of no index set included, and says
+how many. It leaves them in an index folder another index file owns.
 
 # OPTIONS
 
@@ -40,7 +41,8 @@ removes only what belongs to an index set.
 
 -json
 : Write {"deleted": N, "dry_run": false}, with "unfinished": true when what was
-  removed was an unfinished download.
+  removed was an unfinished download. With -all, "unfinished_downloads": N counts
+  the ones removed that belonged to no index set.
 
 # EXIT STATUS
 

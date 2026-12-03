@@ -39,7 +39,7 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 - [x] (built 2026-12-03, uncommitted) `remote.Client.Progress`: tell a program that embeds cmarkfind what a download has done, file by file (done, total, bytes, name). `Client.Plan` only gives the count once, before a mirror fetches. For cmarkbrowser; cmarkfind DR-0030 (proposed), for v0.0.4; build progress (issue #12) is designed separately.
 
 - [x] (built 2026-12-03, uncommitted) `indexer delete NAME` removes, and says it removes, the `.partial` folder of a first download that failed or was cancelled. Found on the way: a set downloaded or referenced by its manifest address could not be deleted; fixed too.
-- [ ] `indexer delete -all` leaves the unfinished downloads that belong to no index set.
+- [x] (built 2026-12-03) `indexer delete -all` removes the unfinished downloads that belong to no index set, and says how many.
 
 ## GitHub
 
