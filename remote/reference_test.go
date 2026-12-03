@@ -3,6 +3,7 @@ package remote_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -170,5 +171,43 @@ func TestOpenIndexThroughAClientIsPaced(t *testing.T) {
 	reqs := s.requests()
 	if reqs[0] != "/robots.txt" || len(slept()) != len(reqs)-1 {
 		t.Errorf("requests %q, waits %v", reqs, slept())
+	}
+}
+
+// a program that keeps an opened index sets what it reads from for each search
+type switched struct{ src fs.FS }
+
+func (s *switched) Open(name string) (fs.File, error) { return s.src.Open(name) }
+
+func TestNewSourceGivesAKeptIndexEachRunAtTheSharedPace(t *testing.T) {
+	s := serve(t, buildIndex(t, 1))
+	opts, slept := paced()
+	c := remote.NewClient(opts)
+	first, cancel := context.WithCancel(context.Background())
+	src, err := c.Run().NewSource(first, s.manifest())
+	if err != nil || len(s.requests()) != 0 {
+		t.Fatal(err, s.requests())
+	}
+	kept := &switched{src}
+	ix, err := index.OpenSource(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	if kept.src, err = c.Run().NewSource(context.Background(), s.manifest()); err != nil {
+		t.Fatal(err)
+	}
+	search(t, ix, "tomatoes")
+	reqs := s.requests()
+	count := map[string]int{}
+	for _, r := range reqs {
+		count[r]++
+	}
+	// a run reads robots.txt again; the manifest is not asked for twice
+	if count["/robots.txt"] != 2 || count["/cmarkfind/manifest.json"] != 1 || len(slept()) != len(reqs)-1 {
+		t.Errorf("requests %q, waits %v", reqs, slept())
+	}
+	if _, err := c.NewSource(context.Background(), "ftp://example.org/manifest.json"); !index.IsDataError(err) {
+		t.Error(err)
 	}
 }

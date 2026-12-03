@@ -210,6 +210,26 @@ func (c *Client) OpenIndex(ctx context.Context, manifestURL string) (*index.Inde
 	return ix, err
 }
 
+/** NewSource is the function NewSource through the Client. A program that
+ * keeps an opened index for many searches gives it a source that reads from the
+ * NewSource of each search's run: what the index has read is kept, and the rest
+ * is asked for under that search's context.
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels every request the Source makes
+ *   manifestURL (string)  — an http or https address ending in /manifest.json
+ *
+ * Returns:
+ *   *Source — the source; no request has been made
+ *   error   — as NewSource
+ *
+ * Example:
+ *   src, err := c.Run().NewSource(ctx, manifestURL)
+ */
+func (c *Client) NewSource(ctx context.Context, manifestURL string) (*Source, error) {
+	return c.source(ctx, manifestURL)
+}
+
 /** NewReference is the function NewReference through the Client.
  *
  * Parameters:
