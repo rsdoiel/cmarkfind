@@ -1,6 +1,11 @@
 
 # Change log
 
+## v0.0.4, unreleased
+
+- For a program that embeds cmarkfind: `remote.Client.Progress` is told of each file a mirror has had (`remote.Progress`: files done and total, how many were fetched, bytes read), and `Run` copies it. A mirror reads the document tables before the other files, so that the total is soon exact.
+- A download, refresh or replace cancelled with its context returns an error that matches `context.Canceled`, also while a file is being read (needs markdownweb after v0.0.10). Cancelled before the new copy is swapped in, the held copy is unchanged and verified files are kept; after that, the index set is recorded as it now is.
+
 ## v0.0.3, 2026-12-01
 
 - **Verbs renamed (experimental software: old names are gone, with no aliases):** `fill` is `indexer build`, `forget` is `indexer delete`, `indexer add` is `indexer download` and `indexer add -reference` is `indexer reference`. `indexer replace INDEX-SET` is new: it deletes an index set and makes it again from what it recorded (a downloaded or referenced one from its manifest, after asking the site; one built from a web site from its outline; one built from a named folder from that folder). `set list` and `set show` are `list` and `list INDEX-SET`; `set` keeps `ignore`, `unignore` and `fields`. The old `indexer build [SET]` (index files from stored pages) is gone: a build makes its index set, and a search builds a missing index. `-chunk` went with it. `list` says built, downloaded and referenced; JSON keeps `local`, `mirror` and `reference`. `delete` says `deleted N pages`.

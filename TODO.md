@@ -34,6 +34,12 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 - [x] v0.0.1 release review 2026-11-26: go.mod on markdownweb v0.0.5, README/INSTALL/CHANGES.md brought current, codemeta.json 0.0.1. `help index` and nine per-topic section 7 pages added.
 - [ ] Untried: `release.bash`, `publish.bash`, and the `.ps1` scripts; run `release.bash --dry-run` once the tree is committed.
 
+## Embedding: progress and cancel (2026-12-03)
+
+- [x] (built 2026-12-03, uncommitted) `remote.Client.Progress`: tell a program that embeds cmarkfind what a download has done, file by file (done, total, bytes, name). `Client.Plan` only gives the count once, before a mirror fetches. For cmarkbrowser; cmarkfind DR-0030 (proposed), for v0.0.4; build progress (issue #12) is designed separately.
+
+- [ ] A first download that fails or is cancelled leaves a `.partial` folder that `indexer delete` cannot name. Proposed 2026-12-03, not yet agreed: `indexer delete NAME` removes it, so verified files are not thrown away unasked (cmarkfind DR-0026 item 5).
+
 ## GitHub
 
 - [ ] issue #12 The output from `indexer build` need to be more verbose to indicate what the last request made was and the document counts for total estimated documents, documents indexed so far and documents remaining. The progress can be expressed as a progress bar.

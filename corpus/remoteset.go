@@ -166,7 +166,8 @@ func (d *DB) AddRemoteSet(ctx context.Context, name, source, manifestURL string)
 		os.RemoveAll(dir)
 		return nil, err
 	}
-	if _, err := d.sql.ExecContext(ctx, `INSERT INTO sets(site, source, generation, added_at) VALUES (?, ?, ?, ?)`, name, source, rep.Generation, stamp()); err != nil {
+	// the files are in place: a cancel that comes now is too late to leave them unrecorded
+	if _, err := d.sql.ExecContext(context.WithoutCancel(ctx), `INSERT INTO sets(site, source, generation, added_at) VALUES (?, ?, ?, ?)`, name, source, rep.Generation, stamp()); err != nil {
 		os.RemoveAll(dir)
 		return nil, classify(err)
 	}
@@ -389,7 +390,7 @@ func (d *DB) fetchAgain(ctx context.Context, name string, again bool) (*RemoteSe
 	if err := writeSource(dir, sourceFile{Manifest: sf.Manifest, CheckedAt: stamp(), Generation: rep.Generation}); err != nil {
 		return nil, err
 	}
-	if _, err := d.sql.ExecContext(ctx, `UPDATE sets SET generation = ? WHERE site = ?`, rep.Generation, name); err != nil {
+	if _, err := d.sql.ExecContext(context.WithoutCancel(ctx), `UPDATE sets SET generation = ? WHERE site = ?`, rep.Generation, name); err != nil {
 		return nil, classify(err)
 	}
 	return &RemoteSet{Name: name, Source: src, Manifest: sf.Manifest, Generation: rep.Generation, Changed: rep.Changed, Files: rep.Files}, nil

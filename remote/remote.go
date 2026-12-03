@@ -177,7 +177,45 @@ type recorder struct {
 	dir   string
 	held  string
 	cache map[string][]byte
-	n     int // files fetched
+	n     int // files fetched, the manifest included
+
+	manifest string
+	report   func(Progress) // nil when nothing follows the download
+	at       Progress       // what has been had
+}
+
+// had counts a file of the index and tells report. A file from the site that is
+// not what its name says is read but not had.
+func (r *recorder) had(name string, size int, fetched, good bool) {
+	if fetched {
+		r.at.Bytes += int64(size)
+	}
+	if name == "manifest.json" || !good {
+		return
+	}
+	r.at.Name = name
+	r.at.Done++
+	if fetched {
+		r.at.Fetched++
+	}
+	r.tell()
+}
+
+func (r *recorder) tell() {
+	if r.report != nil {
+		p := r.at
+		p.Manifest = r.manifest
+		r.report(p)
+	}
+}
+
+// total makes the number of files known. When they have all been had already,
+// that is told: no further file would.
+func (r *recorder) total(n int) {
+	r.at.Total = n
+	if n > 0 && r.at.Done == n {
+		r.tell()
+	}
 }
 
 func (r *recorder) Open(name string) (fs.File, error) {
@@ -186,7 +224,8 @@ func (r *recorder) Open(name string) (fs.File, error) {
 	}
 	b, from := onDisk(name, r.dir, r.held)
 	keep := from != r.dir
-	if b == nil {
+	fetched, good := b == nil, true
+	if fetched {
 		f, err := r.src.Open(name)
 		if err != nil {
 			return nil, err
@@ -198,7 +237,8 @@ func (r *recorder) Open(name string) (fs.File, error) {
 		}
 		r.n++
 		// what does not match is for the index reader to refuse, not to keep
-		keep = name == "manifest.json" || index.NamedBy(name, b)
+		good = name == "manifest.json" || index.NamedBy(name, b)
+		keep = good
 	}
 	if keep {
 		dst := filepath.Join(r.dir, filepath.FromSlash(name))
@@ -210,6 +250,7 @@ func (r *recorder) Open(name string) (fs.File, error) {
 		}
 	}
 	r.cache[name] = b
+	r.had(name, len(b), fetched, good)
 	return &file{name: name, r: bytes.NewReader(b), size: int64(len(b))}, nil
 }
 
@@ -237,7 +278,8 @@ type Report struct {
  * its digest, is not fetched. A failure leaves dir as it was and keeps the
  * files that matched in PartialDir(dir). dir must
  * not exist, be empty, or hold an index of this kind: other files are never
- * replaced (ErrNotAMirror).
+ * replaced (ErrNotAMirror). A context cancelled before the swap ends it as a
+ * failure does, with an error that matches context.Canceled.
  *
  * Parameters:
  *   ctx (context.Context) — cancels the fetches
@@ -276,7 +318,7 @@ func (c *Client) mirror(ctx context.Context, src *Source, manifestURL, dir strin
 		}
 	}()
 	kept := held != nil || !onlyManifest(stage)
-	rec := &recorder{src: src, dir: stage, held: dir, cache: map[string][]byte{}}
+	rec := &recorder{src: src, dir: stage, held: dir, cache: map[string][]byte{}, manifest: manifestURL, report: c.Progress}
 
 	ix, err := index.OpenSource(rec) // the manifest, checked
 	if err != nil {
@@ -313,6 +355,12 @@ func (c *Client) mirror(ctx context.Context, src *Source, manifestURL, dir strin
 			c.Plan(manifestURL, files, c.pause(ctx, manifestURL))
 		}
 	}
+	// the document tables name the page-text files: with them the number is known
+	all, err := ix.FileNames()
+	if err != nil {
+		return nil, err
+	}
+	rec.total(len(all))
 	if err := index.VerifySource(rec); err != nil { // every file, against its digest
 		return nil, err
 	}
@@ -321,6 +369,10 @@ func (c *Client) mirror(ctx context.Context, src *Source, manifestURL, dir strin
 	}
 	if err := index.Verify(stage); err != nil { // and again from what was stored
 		return nil, err
+	}
+	// the last moment a cancel leaves the held copy as it was
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("%w: %w", fetch.ErrUnavailable, err)
 	}
 	if err := swap(stage, dir); err != nil {
 		return nil, err

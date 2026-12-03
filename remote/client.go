@@ -27,12 +27,15 @@ import (
  * Fields:
  *   Plan (func(manifestURL string, files int, pause time.Duration)) — when set,
  *     told how many files a Mirror is about to fetch and the least pause between them
+ *   Progress (func(Progress)) — when set, told of each file a Mirror or MirrorAgain
+ *     has had; called on the downloading goroutine, in order. Cancel with the context
  *
  * Example:
  *   c := remote.NewClient(fetch.Options{Pause: time.Second, Robots: true, StrictRobots: true})
  */
 type Client struct {
-	Plan func(manifestURL string, files int, pause time.Duration)
+	Plan     func(manifestURL string, files int, pause time.Duration)
+	Progress func(Progress)
 
 	opts fetch.Options
 	f    *fetch.Fetcher
@@ -64,13 +67,13 @@ func NewClient(opts fetch.Options) *Client {
  * a host is asked one request at a time by all of them.
  *
  * Returns:
- *   *Client — with c's options and Plan; no request has been made
+ *   *Client — with c's options, Plan and Progress; no request has been made
  *
  * Example:
  *   ix, err := c.Run().OpenIndex(ctx, manifestURL)
  */
 func (c *Client) Run() *Client {
-	return &Client{Plan: c.Plan, opts: c.opts, f: c.f.NewRun(), stopped: map[string]error{}}
+	return &Client{Plan: c.Plan, Progress: c.Progress, opts: c.opts, f: c.f.NewRun(), stopped: map[string]error{}}
 }
 
 func (c *Client) maxDelay() time.Duration {

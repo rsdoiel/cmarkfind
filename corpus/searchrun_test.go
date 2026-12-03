@@ -21,6 +21,7 @@ import (
 // publisher serves an index folder, records what is asked and how much at once,
 // and answers status for every file when status is set.
 type publisher struct {
+	files http.Handler
 	*httptest.Server
 	mu        sync.Mutex
 	asked     []string
@@ -31,14 +32,13 @@ type publisher struct {
 func newPublisher(t *testing.T) *publisher {
 	t.Helper()
 	dir, _ := builtIndex(t, 1)
-	files := http.FileServer(http.Dir(dir))
-	p := &publisher{}
+	p := &publisher{files: http.FileServer(http.Dir(dir))}
 	p.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p.mu.Lock()
 		p.asked = append(p.asked, r.URL.Path)
 		p.now++
 		p.most = max(p.most, p.now)
-		st := p.status
+		st, files := p.status, p.files
 		p.mu.Unlock()
 		defer func() { p.mu.Lock(); p.now--; p.mu.Unlock() }()
 		time.Sleep(2 * time.Millisecond)
@@ -50,6 +50,15 @@ func newPublisher(t *testing.T) *publisher {
 	}))
 	t.Cleanup(p.Close)
 	return p
+}
+
+// serve publishes generation gen from now on.
+func (p *publisher) serve(t *testing.T, gen uint64) {
+	t.Helper()
+	dir, _ := builtIndex(t, gen)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.files = http.FileServer(http.Dir(dir))
 }
 
 func (p *publisher) set(status int) { p.mu.Lock(); p.status = status; p.mu.Unlock() }
