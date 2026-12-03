@@ -25,6 +25,11 @@ folder by its path). With -all, delete every index set. The pages themselves are
 not touched: a site's files, or the pages of a downloaded set's publisher, are
 not read or changed.
 
+A first download of an index set that failed or was cancelled leaves its
+verified files, so that the next one need not fetch them. delete INDEX-SET
+removes them, named by the address that was downloaded, and says so. -all
+removes only what belongs to an index set.
+
 # OPTIONS
 
 -all
@@ -34,7 +39,8 @@ not read or changed.
 : Say how many pages would go; delete nothing.
 
 -json
-: Write {"deleted": N, "dry_run": false}.
+: Write {"deleted": N, "dry_run": false}, with "unfinished": true when what was
+  removed was an unfinished download.
 
 # EXIT STATUS
 

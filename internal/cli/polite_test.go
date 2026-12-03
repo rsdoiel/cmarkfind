@@ -114,7 +114,7 @@ func TestDiscoverWithACrawlDelayOverTheBoundReportsOnlyThat(t *testing.T) {
 	if r.code != 1 {
 		t.Fatalf("%+v", r)
 	}
-	if want := "site " + s.root() + "\nrobots.txt asks for a Crawl-delay of 1h0m0s, longer than a build or download waits; nothing else was asked\n"; r.out != want {
+	if want := "site " + s.root() + "\nrobots.txt found\nrobots.txt crawl-delay 1h0m0s\nbuild refused: the Crawl-delay of 1h0m0s is over 30s\nrobots.txt asks for a Crawl-delay of 1h0m0s, longer than a build or download waits; nothing else was asked\n"; r.out != want {
 		t.Errorf("out %q", r.out)
 	}
 }

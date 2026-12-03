@@ -31,6 +31,12 @@ entries of toc.opml, else the URLs of the sitemaps, else the items of the feeds
 (at least that many, since a feed lists recent items only), saying which gave it.
 Only the site's own origin is asked.
 
+Before those it says what the host's robots.txt says to cmarkfind: found or not,
+the Crawl-delay, each disallowed path (the first 20, then how many more), how
+many toc.opml entries on the site are disallowed, and, when it would refuse a
+build, why: the toc.opml is disallowed, or the Crawl-delay is over 30s. With
+indexer robots off the rules are reported and said not to be obeyed.
+
 For the index, discover reads /.well-known/cmarkfind.json at the
 site's root, a small JSON object such as {"index": "/cmarkfind/manifest.json"}
 whose "index" is a path or address on the same site, ending in manifest.json
@@ -47,7 +53,9 @@ count and build time the manifest declares.
 
 -json
 : Write the result as JSON: the index keys as before, and well_known, sitemaps,
-  opensearch, feeds and documents.
+  opensearch, feeds, documents and robots (found, status, obeyed,
+  crawl_delay_seconds, allow, disallow with every path, toc_entries,
+  toc_disallowed, and build_refused when a build would be refused).
 
 # EXIT STATUS
 

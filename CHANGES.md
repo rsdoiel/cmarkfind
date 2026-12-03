@@ -3,6 +3,9 @@
 
 ## v0.0.4, unreleased
 
+- `discover SITE` reports the host's `robots.txt` (#9): found or not, the `Crawl-delay`, each disallowed path (the first 20; all in `-json`, under the new `robots` key), how many `toc.opml` entries are disallowed, and why a build would be refused. With `indexer robots off` it reports the rules and says they are not obeyed. `remote.Survey` gains `Obeyed`, `TOCEntries`, `TOCDisallowed` and `BuildRefused`.
+- `indexer delete` takes an index set by the name `list` shows, so a set downloaded or referenced by its manifest address can be deleted (it answered `no pages from ...`).
+- `indexer delete NAME` says that it removed an unfinished download when a first download of NAME failed or was cancelled and left its verified files (exit 0; `-dry-run` says it would; `"unfinished": true` in JSON). Under a manifest address nothing removed them. `corpus.DB.Unfinished` is the library call.
 - For a program that embeds cmarkfind: `remote.Client.Progress` is told of each file a mirror has had (`remote.Progress`: files done and total, how many were fetched, bytes read), and `Run` copies it. A mirror reads the document tables before the other files, so that the total is soon exact.
 - A download, refresh or replace cancelled with its context returns an error that matches `context.Canceled`, also while a file is being read (needs markdownweb after v0.0.10). Cancelled before the new copy is swapped in, the held copy is unchanged and verified files are kept; after that, the index set is recorded as it now is.
 

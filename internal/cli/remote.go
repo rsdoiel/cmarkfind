@@ -319,6 +319,65 @@ func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) er
 	return negative("%s was built from a folder that is not recorded; run cmarkfind indexer delete %s, then cmarkfind indexer build FOLDER", name, name)
 }
 
+// shownPaths is the disallowed paths the text report lists; -json has them all.
+const shownPaths = 20
+
+// robotsLines reports what the host's robots.txt says and what that means for a
+// build.
+func (o *out) robotsLines(s *remote.Survey) {
+	r := s.Robots
+	if r == nil { // the survey stopped before it was read
+		return
+	}
+	switch {
+	case r.AllForbidden:
+		fmt.Fprintf(o.stdout, "robots.txt answered HTTP %d, so nothing may be read\n", r.Status)
+	case r.Unparsable:
+		fmt.Fprintf(o.stdout, "robots.txt found, but it cannot be parsed and restricts nothing\n")
+	case r.Found:
+		fmt.Fprintf(o.stdout, "robots.txt found\n")
+	case r.Status == 404:
+		fmt.Fprintf(o.stdout, "robots.txt not found\n")
+	default:
+		fmt.Fprintf(o.stdout, "robots.txt not found (HTTP %d)\n", r.Status)
+	}
+	if !s.Obeyed {
+		fmt.Fprintf(o.stdout, "robots.txt is not obeyed (stored setting)\n")
+	}
+	if r.CrawlDelay > 0 {
+		fmt.Fprintf(o.stdout, "robots.txt crawl-delay %s\n", r.CrawlDelay)
+	}
+	for i, p := range r.Disallow {
+		if i == shownPaths {
+			n := len(r.Disallow) - i
+			fmt.Fprintf(o.stdout, "robots.txt disallows %d more %s\n", n, plural(n, "path", "paths"))
+			break
+		}
+		fmt.Fprintf(o.stdout, "robots.txt disallows %s\n", p)
+	}
+	if s.TOCDisallowed > 0 {
+		fmt.Fprintf(o.stdout, "toc.opml entries disallowed %d of %d\n", s.TOCDisallowed, s.TOCEntries)
+	}
+	if why := s.BuildRefused(); why != "" {
+		fmt.Fprintf(o.stdout, "build refused: %s\n", why)
+	}
+}
+
+// robotsJSON is robotsLines for -json, with every path.
+func robotsJSON(s *remote.Survey) map[string]any {
+	r := s.Robots
+	paths := func(p []string) []string { return append([]string{}, p...) }
+	m := map[string]any{"found": r.Found, "status": r.Status, "obeyed": s.Obeyed, "crawl_delay_seconds": r.CrawlDelay.Seconds(),
+		"allow": paths(r.Allow), "disallow": paths(r.Disallow), "toc_entries": s.TOCEntries, "toc_disallowed": s.TOCDisallowed}
+	if r.Unparsable {
+		m["unparsable"] = true
+	}
+	if why := s.BuildRefused(); why != "" {
+		m["build_refused"] = why
+	}
+	return m
+}
+
 // discoverSite is `discover SITE` for a site address: what the site offers (the
 // /.well-known/ files, a published index, sitemaps, an OpenSearch description,
 // feeds) and a guess at how many documents it has, with the source of the guess.
@@ -390,6 +449,9 @@ func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string)
 		if s.TooSlow {
 			m["too_slow"], m["crawl_delay_seconds"] = true, s.Robots.CrawlDelay.Seconds()
 		}
+		if s.Robots != nil {
+			m["robots"] = robotsJSON(s)
+		}
 		if stopped {
 			m["stopped"] = true
 			delete(m, "documents")
@@ -401,6 +463,7 @@ func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string)
 		return answer
 	}
 	fmt.Fprintf(o.stdout, "site %s\n", s.SiteRoot)
+	o.robotsLines(s)
 	if s.TooSlow {
 		fmt.Fprintf(o.stdout, "robots.txt asks for a Crawl-delay of %s, longer than a build or download waits; nothing else was asked\n", s.Robots.CrawlDelay)
 		return answer

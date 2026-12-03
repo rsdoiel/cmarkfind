@@ -436,6 +436,21 @@ func (o *out) note(format string, a ...any) {
 	fmt.Fprintf(o.stderr, "%s: %s\n", appName, fmt.Sprintf(format, a...))
 }
 
+// deleteName is the set indexer delete means by arg: a set of that very name,
+// as list shows it; else a download of that name left unfinished, which a
+// manifest address names; else the name indexer build gives arg.
+func deleteName(ctx context.Context, db *corpus.DB, arg string) (string, error) {
+	src, err := db.SetSource(ctx, arg)
+	if err != nil || src != "" {
+		return arg, err
+	}
+	if left, err := db.Unfinished(arg); err != nil || left {
+		return arg, err
+	}
+	_, key, err := source(arg)
+	return key, err
+}
+
 func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error {
 	fset, j := flags("indexer delete", o)
 	all := fset.Bool("all", false, "")
@@ -458,11 +473,21 @@ func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error
 		} else if isColl {
 			site = fset.Arg(0) // a collection is named by its name
 		} else {
-			_, key, err := source(fset.Arg(0))
-			if err != nil {
+			if site, err = deleteName(ctx, db, fset.Arg(0)); err != nil {
 				return err
 			}
-			site = key
+		}
+	}
+	unfinished := false // there is no set, only what a download of it left
+	if !*all {
+		src, err := db.SetSource(ctx, site)
+		if err != nil {
+			return err
+		}
+		if src == "" {
+			if unfinished, err = db.Unfinished(site); err != nil {
+				return err
+			}
 		}
 	}
 	var n int
@@ -485,14 +510,22 @@ func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error
 		return err
 	}
 	if o.json {
-		b, _ := json.Marshal(map[string]any{"deleted": n, "dry_run": *dry})
+		res := map[string]any{"deleted": n, "dry_run": *dry}
+		if unfinished {
+			res["unfinished"] = true
+		}
+		b, _ := json.Marshal(res)
 		fmt.Fprintf(o.stdout, "%s\n", b)
+	} else if unfinished && *dry {
+		fmt.Fprintln(o.stdout, "would remove an unfinished download")
+	} else if unfinished {
+		fmt.Fprintln(o.stdout, "removed an unfinished download")
 	} else if *dry {
 		fmt.Fprintf(o.stdout, "would delete %d %s\n", n, plural(n, "page", "pages"))
 	} else {
 		fmt.Fprintf(o.stdout, "deleted %d %s\n", n, plural(n, "page", "pages"))
 	}
-	if n == 0 && !*all {
+	if n == 0 && !*all && !unfinished {
 		o.note("no pages from %s", site)
 		return ErrNoMatch
 	}

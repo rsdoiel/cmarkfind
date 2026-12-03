@@ -528,6 +528,12 @@ entries of toc.opml, else the URLs of the sitemaps, else the items of the feeds
 (at least that many, since a feed lists recent items only), saying which gave it.
 Only the site's own origin is asked.
 
+Before those it says what the host's robots.txt says to cmarkfind: found or not,
+the Crawl-delay, each disallowed path (the first 20, then how many more), how
+many toc.opml entries on the site are disallowed, and, when it would refuse a
+build, why: the toc.opml is disallowed, or the Crawl-delay is over 30s. With
+indexer robots off the rules are reported and said not to be obeyed.
+
 For the index, discover reads /.well-known/cmarkfind.json at the
 site's root, a small JSON object such as {"index": "/cmarkfind/manifest.json"}
 whose "index" is a path or address on the same site, ending in manifest.json
@@ -544,7 +550,9 @@ count and build time the manifest declares.
 
 -json
 : Write the result as JSON: the index keys as before, and well_known, sitemaps,
-  opensearch, feeds and documents.
+  opensearch, feeds, documents and robots (found, status, obeyed,
+  crawl_delay_seconds, allow, disallow with every path, toc_entries,
+  toc_disallowed, and build_refused when a build would be refused).
 
 # EXIT STATUS
 
@@ -635,6 +643,11 @@ folder by its path). With -all, delete every index set. The pages themselves are
 not touched: a site's files, or the pages of a downloaded set's publisher, are
 not read or changed.
 
+A first download of an index set that failed or was cancelled leaves its
+verified files, so that the next one need not fetch them. delete INDEX-SET
+removes them, named by the address that was downloaded, and says so. -all
+removes only what belongs to an index set.
+
 # OPTIONS
 
 -all
@@ -644,7 +657,8 @@ not read or changed.
 : Say how many pages would go; delete nothing.
 
 -json
-: Write {"deleted": N, "dry_run": false}.
+: Write {"deleted": N, "dry_run": false}, with "unfinished": true when what was
+  removed was an unfinished download.
 
 # EXIT STATUS
 

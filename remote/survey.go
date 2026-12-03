@@ -90,6 +90,9 @@ type Estimate struct {
  *   Feeds ([]Listing)        — the RSS, Atom and JSON feeds found
  *   Documents (Estimate)     — how many documents there are, from the outline, else a sitemap, else the feeds
  *   Robots (*fetch.Rules)    — what the host's robots.txt says to the program, obeyed or not
+ *   Obeyed (bool)            — the program obeys it (Options.Robots)
+ *   TOCEntries (int)         — the pages toc.opml lists
+ *   TOCDisallowed (int)      — how many of those on this origin robots.txt does not allow, obeyed or not
  *   TooSlow (bool)           — robots.txt is obeyed and asks for a longer Crawl-delay than a
  *                              build waits, so nothing else was asked and the rest is empty
  *   NotAsked ([]string)      — the addresses robots.txt does not allow, which were not asked for
@@ -106,6 +109,36 @@ type Survey struct {
 	Robots     *fetch.Rules
 	TooSlow    bool
 	NotAsked   []string
+
+	Obeyed        bool
+	TOCEntries    int
+	TOCDisallowed int
+
+	bound time.Duration // the longest Crawl-delay a build waits
+}
+
+/** BuildRefused says why robots.txt would refuse a build of the site.
+ *
+ * Returns:
+ *   string — the reason; "" when robots.txt refuses none, or is not obeyed
+ *
+ * Example:
+ *   if why := s.BuildRefused(); why != "" { fmt.Println("build refused:", why) }
+ */
+func (s *Survey) BuildRefused() string {
+	if s.TooSlow {
+		return fmt.Sprintf("the Crawl-delay of %s is over %s", s.Robots.CrawlDelay, s.bound)
+	}
+	for _, w := range s.WellKnown {
+		if w.Name == "toc.opml" && w.NotAsked {
+			u, err := url.Parse(w.Address)
+			if err != nil {
+				return "robots.txt disallows " + w.Address
+			}
+			return "robots.txt disallows " + u.Path
+		}
+	}
+	return ""
 }
 
 /** Blocked reports whether robots.txt leaves no way to build: it asks for too
@@ -181,7 +214,7 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 	if err != nil {
 		return nil, err
 	}
-	s := &Survey{SiteRoot: root}
+	s := &Survey{SiteRoot: root, Obeyed: opts.Robots}
 	base, _ := url.Parse(root)
 	c := NewClient(opts)
 	v := &visit{ctx: ctx, f: c.f, s: s, strict: opts.StrictRobots}
@@ -199,6 +232,7 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 	if bound == 0 {
 		bound = defaultMaxCrawlDelay
 	}
+	s.bound = bound
 	if opts.Robots && s.Robots.CrawlDelay > bound {
 		s.TooSlow = true
 		return s, nil
@@ -239,7 +273,9 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 			w.Found, w.NotAsked = state == found, state == notAsked
 			if w.Found && name == "toc.opml" {
 				if doc, err := toc.Parse(body, w.Address); err == nil {
-					tocCount = len(doc.Entries())
+					entries := doc.Entries()
+					tocCount = len(entries)
+					s.TOCEntries, s.TOCDisallowed = tocCount, disallowed(s.Robots, base, entries)
 				}
 			}
 		}
@@ -317,6 +353,17 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 		s.Documents = Estimate{Count: most, Source: "feed", AtLeast: true}
 	}
 	return s, nil
+}
+
+// disallowed counts the entries on the site's origin that its robots.txt does
+// not allow; the rules of other origins are not read.
+func disallowed(r *fetch.Rules, base *url.URL, entries []toc.Entry) (n int) {
+	for _, e := range entries {
+		if u, err := url.Parse(e.URL); err == nil && sameHost(base, e.URL) && !r.Allows(u.RequestURI()) {
+			n++
+		}
+	}
+	return n
 }
 
 // visit is one survey's fetcher and what it learns.

@@ -1,6 +1,14 @@
 package corpus
 
-import "context"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+
+	pubindex "github.com/rsdoiel/cmarkfind/remote"
+)
 
 /** Forget deletes one index set: its row and its index folder. A collection's
  * folder record goes with it.
@@ -28,6 +36,31 @@ func (d *DB) Forget(ctx context.Context, site string) (int, error) {
 		return 0, classify(err)
 	}
 	return n, nil
+}
+
+/** Unfinished reports whether a download of the index set named site was left
+ * unfinished: the folder that holds its verified files is there. Forget removes
+ * it. It changes nothing.
+ *
+ * Parameters:
+ *   site (string) — the set's name, whether or not there is such a set
+ *
+ * Returns:
+ *   bool  — there is an unfinished download
+ *   error — from the file system
+ *
+ * Example:
+ *   left, err := db.Unfinished("https://example.org/.well-known/toc.opml")
+ */
+func (d *DB) Unfinished(site string) (bool, error) {
+	_, err := os.Stat(pubindex.PartialDir(d.SetIndexDir(site)))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", ErrIndex, err)
+	}
+	return true, nil
 }
 
 /** ForgetAll deletes every index set and every collection record.
