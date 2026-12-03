@@ -217,3 +217,28 @@ func TestDiscoverAsksNothingAfterAStoppingRobots(t *testing.T) {
 		t.Fatalf("%+v %v %q", s, err, f.requests())
 	}
 }
+
+// What else a program asks of a site goes at the same pace, under the same rules.
+func TestTheClientsFetcherSharesItsPaceAndRobots(t *testing.T) {
+	s := serve(t, buildIndex(t, 1))
+	withRobots(s, 200, "User-agent: *\nDisallow: /private\n")
+	opts, slept := paced()
+	c := remote.NewClient(opts)
+	ctx := context.Background()
+	if _, err := c.Discover(ctx, s.manifest()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Fetcher().Get(ctx, s.URL+"/other", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Fetcher().Get(ctx, s.URL+"/private", ""); !errors.Is(err, fetch.ErrForbidden) {
+		t.Errorf("a disallowed address: %v", err)
+	}
+	reqs := s.requests()
+	if reqs[0] != "/robots.txt" || slices.Index(reqs[1:], "/robots.txt") >= 0 {
+		t.Errorf("requests %q", reqs)
+	}
+	if w := slept(); len(w) != len(reqs)-1 {
+		t.Errorf("%d requests %q, waits %v", len(reqs), reqs, w)
+	}
+}

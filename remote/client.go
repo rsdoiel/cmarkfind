@@ -76,6 +76,23 @@ func (c *Client) Run() *Client {
 	return &Client{Plan: c.Plan, Progress: c.Progress, opts: c.opts, f: c.f.NewRun(), stopped: map[string]error{}}
 }
 
+/** Fetcher returns the fetcher this Client's run asks with, for what else a
+ * program asks of a site in the same run: it keeps the Client's pace, has read
+ * the same robots.txt, and refuses a redirect to another origin. A stop the
+ * Client noted from an answer is not the fetcher's: a program that was stopped
+ * asks nothing more.
+ *
+ * Returns:
+ *   *fetch.Fetcher — the run's own
+ *
+ * Example:
+ *   run := c.Run()
+ *   if _, err := run.Discover(ctx, site); !errors.Is(err, fetch.ErrStopped) {
+ *       res, err := run.Fetcher().Get(ctx, site+".well-known/bonbon.json", "")
+ *   }
+ */
+func (c *Client) Fetcher() *fetch.Fetcher { return c.f }
+
 func (c *Client) maxDelay() time.Duration {
 	if c.opts.MaxCrawlDelay != 0 {
 		return c.opts.MaxCrawlDelay
