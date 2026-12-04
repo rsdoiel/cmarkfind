@@ -123,7 +123,11 @@ func (v *buildView) line(now time.Time) string {
 
 // plainLine is the line written off a terminal.
 func plainLine(p corpus.BuildProgress) string {
-	return fmt.Sprintf("%d of %d pages, %s, %d left, last %s %s", p.Done, p.Total, strings.Join(outcomes(p), ", "), p.Total-p.Done, answerOf(p), clean(p.Address))
+	line := fmt.Sprintf("%d of %d pages, %s, %d left", p.Done, p.Total, strings.Join(outcomes(p), ", "), p.Total-p.Done)
+	if p.Address == "" { // nothing has been asked yet
+		return line
+	}
+	return line + fmt.Sprintf(", last %s %s", answerOf(p), clean(p.Address))
 }
 
 // outcomes counts the pages dealt with; read is always said, the others when

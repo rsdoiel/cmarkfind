@@ -44,8 +44,8 @@ An index is a folder of compressed files, made from the pages of one index set
 over HTTP). Each set has an index folder of its own and there is no index of
 all the sets. indexer build reads a site or folder and writes the index of that
 one set (cmarkfind-indexer-build(7)); indexer replace makes a built set again
-from the folder or web site it was built from, showing a web build's progress as
-indexer build does. Building again replaces an index: the
+from the folder, web site or document of links it was built from, showing a web
+build's progress as indexer build does. Building again replaces an index: the
 generation number grows by one and files the new manifest no longer names are
 removed once they are ten minutes old, so a search that began before the
 rebuild can finish. The same pages always give the same files, so a set's

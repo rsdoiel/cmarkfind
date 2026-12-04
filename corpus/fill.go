@@ -47,6 +47,12 @@ type FillOptions struct {
  *   Complete (bool) — the outline was read in full; false when a limit cut it,
  *                     and then nothing is marked gone
  *   Stopped (bool)  — the site's answers ended the fill and nothing was written (FillRemote)
+ *   FromLinks (bool) — the pages are the links of a document (FillLinks); Listed
+ *                     counts the links and Complete is false when a limit cut them
+ *   NothingRead (bool) — FillLinks read no page and some failed, so nothing was written
+ *   Kept (bool)     — with NothingRead, a held index set is still there
+ *   Failures ([]PageFailure) — each link that was not read, and why (FillLinks)
+ *   Dropped ([]DroppedHost) — the hosts FillLinks stopped asking
  *
  * Example:
  *   fmt.Printf("%d added, %d updated\n", r.Added, r.Updated)
@@ -54,6 +60,10 @@ type FillOptions struct {
 type FillReport struct {
 	Added, Updated, Unchanged, Gone, Missing, Failed, Forbidden, Skipped, Listed, Placeholder int
 	Complete, Stopped                                                                         bool
+
+	FromLinks, NothingRead, Kept bool
+	Failures                     []PageFailure
+	Dropped                      []DroppedHost
 }
 
 /** FillLocal reads the pages a site on disk lists in its table of contents

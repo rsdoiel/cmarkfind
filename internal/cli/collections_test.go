@@ -192,9 +192,6 @@ func TestCollectionNamesAndOptionsThatDoNotGoTogetherAreExit2(t *testing.T) {
 	if r := do(t, "-db", db, "indexer", "build", "-name", "w", filepath.Join(t.TempDir(), "missing")); r.code != 66 {
 		t.Errorf("a missing folder: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "build", "-name", "w", filepath.Join(root, "top.md")); r.code != 2 {
-		t.Errorf("a file is not a folder: %+v", r)
-	}
 }
 
 func TestOneFolderUnderTwoNamesIsTwoSetsAndAnotherFolderUnderATakenNameIsRefused(t *testing.T) {

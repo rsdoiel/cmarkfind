@@ -40,7 +40,9 @@ indexer build [OPTIONS] SOURCE | FOLDER SITE-URL
   -max-pages N. The build stops, and leaves a held index set as it was, when
   the site answers 429 or 503, or 3 requests in a row fail (exit 69).
   -name NAME builds the Markdown files of a folder that has no outline as the
-  index set NAME, with the addresses collection://NAME/path. A folder's second
+  index set NAME, with the addresses collection://NAME/path; given a file,
+  -name builds the pages that Markdown document links to, dropping only the host
+  that stops answering. A folder's second
   argument, SITE-URL, is the address the site is published at, such as
   https://example.org/ or https://example.org/blog/; every page is indexed under
   it, whatever the outline lists. Without it a relative link in the outline is

@@ -296,10 +296,17 @@ func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) er
 		}
 		fmt.Fprintf(o.stdout, "replaced %s %s\ngeneration %d\n", rs.Source, rs.Name, rs.Generation)
 		return nil
-	case info.Root != "": // a named folder of Markdown
+	case info.Root != "": // a named folder of Markdown, or a document of links
 		defer db.Close()
+		st, err := os.Stat(info.Root)
+		if err != nil {
+			return err
+		}
 		if err := db.Stale(ctx, name); err != nil {
 			return err
+		}
+		if st.Mode().IsRegular() {
+			return o.buildLinks(ctx, db, name, info.Root, toc.Limits{}, time.Second)
 		}
 		rep, err := db.FillCollection(ctx, name, info.Root, toc.Limits{})
 		if rep != nil {

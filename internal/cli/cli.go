@@ -252,13 +252,15 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 			return fmt.Errorf("%w: -name %q: 1 to 40 of a-z, 0-9, - and _, starting with a letter or digit", ErrUsage, *name)
 		}
 	}
+	links := false // with -name, a file is a document of links
 	if !remote {
 		st, err := os.Stat(src)
 		if err != nil {
 			return err
 		}
-		if !st.IsDir() {
-			return fmt.Errorf("%w: %s is not a folder; indexer build takes a site's folder or an address", ErrUsage, src)
+		links = named && st.Mode().IsRegular()
+		if !st.IsDir() && !links {
+			return fmt.Errorf("%w: %s is not a folder; indexer build takes a site's folder or an address, or with -name a folder or a Markdown file of links", ErrUsage, src)
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(dbFile), 0o755); err != nil {
@@ -275,6 +277,9 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 		return fmt.Errorf("%w: %v", ErrCantCreate, err)
 	}
 	defer db.Close()
+	if links {
+		return o.buildLinks(ctx, db, *name, src, lim, *pause)
+	}
 	if named {
 		rep, err := db.FillCollection(ctx, *name, src, lim)
 		if rep != nil {
@@ -313,6 +318,25 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 	return err
 }
 
+// buildLinks builds the index set name from the links of the document file,
+// over the web, with the settings and the pace of a web build.
+func (o *out) buildLinks(ctx context.Context, db *corpus.DB, name, file string, lim toc.Limits, pause time.Duration) error {
+	fs, _, err := db.ReadFetchSettings(ctx) // robots and user-agent are settings, not options
+	if err != nil {
+		return err
+	}
+	f := fetch.New(fetch.Options{UserAgent: userAgentOf(fs), Pause: pause, Robots: fs.Robots, StrictRobots: true, Sleep: pauseSleep})
+	view := o.newBuildView()
+	db.SetBuildProgress(view.show)
+	rep, err := db.FillLinks(ctx, f, name, file, lim)
+	view.end()
+	if rep != nil {
+		o.report(rep)
+	}
+	o.indexWarnings(db)
+	return err
+}
+
 // source says whether src names a site on the web, and gives the address of its
 // outline; for a folder it gives the absolute path, which is how a local site
 // is stored.
@@ -336,14 +360,39 @@ func source(src string) (remote bool, key string, err error) {
 
 func (o *out) report(r *corpus.FillReport) {
 	if o.json {
-		b, _ := json.Marshal(map[string]any{"added": r.Added, "updated": r.Updated, "unchanged": r.Unchanged, "gone": r.Gone,
-			"missing": r.Missing, "failed": r.Failed, "forbidden": r.Forbidden, "skipped": r.Skipped, "listed": r.Listed, "complete": r.Complete})
+		m := map[string]any{"added": r.Added, "updated": r.Updated, "unchanged": r.Unchanged, "gone": r.Gone,
+			"missing": r.Missing, "failed": r.Failed, "forbidden": r.Forbidden, "skipped": r.Skipped, "listed": r.Listed, "complete": r.Complete}
+		if r.FromLinks {
+			failures, dropped := []map[string]any{}, []map[string]any{}
+			for _, f := range r.Failures {
+				failures = append(failures, map[string]any{"address": f.Address, "why": f.Why})
+			}
+			for _, h := range r.Dropped {
+				dropped = append(dropped, map[string]any{"host": h.Host, "why": h.Why, "not_asked": append([]string{}, h.NotAsked...)})
+			}
+			m["failures"], m["dropped_hosts"], m["kept"] = failures, dropped, r.Kept
+		}
+		b, _ := json.Marshal(m)
 		fmt.Fprintf(o.stdout, "%s\n", b)
 		return
 	}
 	fmt.Fprintf(o.stdout, "added %d, updated %d, unchanged %d, gone %d, missing %d, failed %d, forbidden %d, skipped %d\n",
 		r.Added, r.Updated, r.Unchanged, r.Gone, r.Missing, r.Failed, r.Forbidden, r.Skipped)
+	for _, f := range r.Failures {
+		fmt.Fprintf(o.stdout, "failed %s: %s\n", clean(f.Address), clean(f.Why))
+	}
+	for _, h := range r.Dropped {
+		fmt.Fprintf(o.stdout, "dropped host %s: %s; %d %s not asked\n", clean(h.Host), clean(h.Why), len(h.NotAsked), plural(len(h.NotAsked), "link", "links"))
+	}
 	switch {
+	case r.FromLinks && r.Listed == 0:
+		fmt.Fprintln(o.stdout, "the document has no http or https links: there is no index set of it")
+	case r.NothingRead && r.Kept:
+		fmt.Fprintln(o.stdout, "no page was read: the index set already there is kept")
+	case r.NothingRead:
+		fmt.Fprintln(o.stdout, "no page was read: no index set was made")
+	case r.FromLinks && !r.Complete:
+		fmt.Fprintln(o.stdout, "the links were cut short by -max-pages: the index set holds the pages that were read")
 	case r.Stopped:
 		fmt.Fprintln(o.stdout, "stopped; nothing was written")
 	case !r.Complete:

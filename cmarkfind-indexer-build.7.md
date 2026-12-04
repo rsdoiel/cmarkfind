@@ -19,6 +19,8 @@ cmarkfind indexer build [OPTIONS] FOLDER SITE-URL
 
 cmarkfind indexer build -name NAME [OPTIONS] FOLDER
 
+cmarkfind indexer build -name NAME [OPTIONS] FILE.md
+
 # DESCRIPTION
 
 Build an index set from the pages a site's table of contents
@@ -48,6 +50,23 @@ indexer build -name NAME again, or indexer replace NAME, reads it again, and
 another folder under the same name is refused until indexer delete NAME. A
 relative link in a page resolves against its collection:// address.
 
+When -name is given a file, it is a Markdown document of links, such as a list
+of bookmarks, and the pages of the index set NAME are the pages it links to:
+every http and https link in it (a bare address is one; an image is not), each
+once, a #fragment left off. Only the linked page is read, its own links are not
+followed, and it keeps its own address. A page that is not Markdown, or that
+answers 406, is counted as skipped, one robots.txt keeps out as forbidden. The pause and robots.txt
+apply to each host. An answer that would stop the build of a site drops only
+the host that gave it: nothing more is asked of it, redirects to it included,
+and the other hosts go on. The report names each link that failed and each host
+dropped, and the exit status is that of the first failure. The set is what this
+run read, so a page that fails is missing until a later build reads it; when no
+page is read and some fail, the index set already there is kept. When
+robots.txt allows none of the links (exit 1), or the document has none, the set
+is removed. The document is at most 8 MiB. Its path is remembered while the set
+exists: indexer replace NAME reads it again, and another file or folder under
+the same name is refused until indexer delete NAME.
+
 The web build is polite. It waits between requests to one host, names itself in
 the User-Agent, and obeys robots.txt. The last two are settings kept in the
 index file, not options: indexer robots off stops obeying robots.txt, and
@@ -60,7 +79,8 @@ listed, how many were read (and missing, failed, forbidden or skipped), after 5
 page requests about how long is left, and the last answer and path. Elsewhere a
 plain line is written when the number of pages is known, then at most one every
 30s. The pages are in the index only when the build ends. While a Retry-After is
-waited out, up to 2 minutes, the line does not change. A build of a folder
+waited out, up to 2 minutes, the line does not change. A build from a document
+of links is a web build in this and in what follows. A build of a folder
 reports nothing.
 
 # ARGUMENTS
@@ -77,15 +97,16 @@ SITE-URL
 : Wait between requests to one host. Default 1s, which is also the least; a
   longer Crawl-delay in robots.txt raises it. A site that answers 429 or 503,
   or fails 3 requests in a row, stops the build (exit 69); a held index set
-  stays as it was.
+  stays as it was. From a document of links, only that host is dropped.
 
 -max-pages N
-: List at most N pages from the table of contents (with -name, read at most N files).
+: List at most N pages from the table of contents (with -name, read at most N
+  files of a folder, or N links of a document).
 
 -name NAME
-: Read FOLDER as the index set NAME (1 to 40 of a-z, 0-9, - and _, starting
-  with a letter or digit), whatever outline it holds. Exit 2 with a SITE-URL
-  or a web address.
+: Read FOLDER, or the pages FILE.md links to, as the index set NAME (1 to 40 of
+  a-z, 0-9, - and _, starting with a letter or digit); a folder's outline is not
+  read. Exit 2 with a SITE-URL or a web address.
 
 -json
 : Write the report as JSON.
@@ -94,6 +115,7 @@ SITE-URL
 
     cmarkfind indexer build ~/Sites/example.org https://example.org/
     cmarkfind indexer build https://rsdoiel.github.io
+    cmarkfind indexer build -name bookmarks bookmarks.md
 
 # EXIT STATUS
 
