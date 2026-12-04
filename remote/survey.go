@@ -96,6 +96,9 @@ type Estimate struct {
  *   TooSlow (bool)           — robots.txt is obeyed and asks for a longer Crawl-delay than a
  *                              build waits, so nothing else was asked and the rest is empty
  *   NotAsked ([]string)      — the addresses robots.txt does not allow, which were not asked for
+ *   RateLimits ([]RateLimit) — the rate limit headers of the answers, one for each name, the last sent;
+ *                              those of robots.txt, of a redirect and of an answer that was waited out are not seen
+ *   Answers (int)            — the answers whose headers were read
  */
 type Survey struct {
 	SiteRoot   string
@@ -116,6 +119,9 @@ type Survey struct {
 
 	bound       time.Duration // the longest Crawl-delay a build waits
 	noneAllowed bool          // robots.txt is obeyed and allows no page of a toc.opml with no includes
+
+	RateLimits []RateLimit
+	Answers    int
 }
 
 /** BuildRefused says why robots.txt would refuse a build of the site.
@@ -227,6 +233,7 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 	s := &Survey{SiteRoot: root, Obeyed: opts.Robots}
 	base, _ := url.Parse(root)
 	c := NewClient(opts)
+	c.saw = s.note
 	v := &visit{ctx: ctx, f: c.f, s: s, strict: opts.StrictRobots}
 
 	if s.Robots, err = v.f.Rules(ctx, root); err != nil {
@@ -396,6 +403,7 @@ func (v *visit) ask(href string, guessed bool, r fetch.Request) (*fetch.Result, 
 		return nil, v.stop
 	}
 	res, err := v.f.Do(v.ctx, href, r)
+	v.s.note(res)
 	if v.strict && !(guessed && err == nil && res.Status == 403) {
 		if v.stop = v.run.Note(href, res, err); v.stop != nil {
 			return nil, v.stop

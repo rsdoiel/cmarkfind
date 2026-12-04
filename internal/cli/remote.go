@@ -378,6 +378,27 @@ func robotsJSON(s *remote.Survey) map[string]any {
 	return m
 }
 
+// rateLimitLines writes the rate limit headers of the answers, or that none
+// stated one. longWait is a stop for a Retry-After too long to sit out, whose
+// headers were not seen: the error gives the wait.
+func (o *out) rateLimitLines(s *remote.Survey, longWait bool) {
+	for _, l := range s.RateLimits {
+		fmt.Fprintf(o.stdout, "rate limit %s: %s (HTTP %d from %s)\n", l.Name, clean(l.Value), l.Status, l.Address)
+	}
+	if len(s.RateLimits) == 0 && s.Answers > 0 && !longWait {
+		fmt.Fprintf(o.stdout, "rate limits not stated in the response headers\n")
+	}
+}
+
+// rateLimitJSON is rateLimitLines for -json.
+func rateLimitJSON(s *remote.Survey) []map[string]any {
+	out := []map[string]any{}
+	for _, l := range s.RateLimits {
+		out = append(out, map[string]any{"name": l.Name, "value": l.Value, "status": l.Status, "address": l.Address})
+	}
+	return out
+}
+
 // discoverSite is `discover SITE` for a site address: what the site offers (the
 // /.well-known/ files, a published index, sitemaps, an OpenSearch description,
 // feeds) and a guess at how many documents it has, with the source of the guess.
@@ -452,6 +473,9 @@ func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string)
 		if s.Robots != nil {
 			m["robots"] = robotsJSON(s)
 		}
+		if s.Answers > 0 {
+			m["rate_limits"] = rateLimitJSON(s)
+		}
 		if stopped {
 			m["stopped"] = true
 			delete(m, "documents")
@@ -514,6 +538,8 @@ func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string)
 			fmt.Fprintf(o.stdout, "not asked (robots.txt) %s\n", a)
 		}
 	}
+	var stop *fetch.StopError
+	o.rateLimitLines(s, errors.As(err, &stop) && stop.RetryAfter > 0)
 	if stopped {
 		fmt.Fprintf(o.stdout, "stopped; nothing more was asked\n")
 		return answer

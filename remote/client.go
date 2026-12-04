@@ -43,6 +43,8 @@ type Client struct {
 	mu        sync.Mutex // guards stopped and manifests
 	stopped   map[string]error
 	manifests map[string][]byte // read by a discovery, for what follows it
+
+	saw func(*fetch.Result) // told of each answer for a file of a published index; for a survey
 }
 
 /** NewClient makes a Client.
@@ -149,6 +151,9 @@ func (c *Client) sleep(ctx context.Context, d time.Duration) error {
 // answered gives the error of an answer that ends the run for its host, nil for
 // any other, and remembers it.
 func (c *Client) answered(href string, res *fetch.Result, err error) error {
+	if c.saw != nil {
+		c.saw(res)
+	}
 	if !c.opts.StrictRobots {
 		return nil
 	}

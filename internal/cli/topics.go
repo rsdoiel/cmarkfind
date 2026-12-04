@@ -545,6 +545,12 @@ entries of toc.opml, else the URLs of the sitemaps, else the items of the feeds
 (at least that many, since a feed lists recent items only), saying which gave it.
 Only the site's own origin is asked.
 
+It also reports the rate limit headers of the answers (Retry-After, RateLimit,
+RateLimit-... and X-RateLimit-...), one line to a name, with the value as sent
+and the last answer that sent it, and does not interpret them. With none it says
+rate limits are not stated in the response headers. The headers of robots.txt,
+of a redirect and of an answer that was waited out are not seen.
+
 Before those it says what the host's robots.txt says to cmarkfind: found or not,
 the Crawl-delay, each disallowed path (the first 20, then how many more), how
 many toc.opml entries on the site are disallowed, and, when it would refuse a
@@ -577,7 +583,8 @@ count and build time the manifest declares.
 : Write the result as JSON: the index keys as before, and well_known, sitemaps,
   opensearch, feeds, documents and robots (found, status, obeyed,
   crawl_delay_seconds, allow, disallow with every path, toc_entries,
-  toc_disallowed, and build_refused when a build would be refused).
+  toc_disallowed, and build_refused when a build would be refused). rate_limits lists
+  each rate limit header (name, value, status, address).
 
 # EXIT STATUS
 
