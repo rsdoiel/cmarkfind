@@ -4,6 +4,7 @@
 ## v0.0.4, 2026-12-03
 
 - **An index set from a document of links:** `indexer build -name NAME FILE.md` reads the pages every http and https link of a Markdown document names, each at its own address (a bookmarks file becomes searchable). The pause and `robots.txt` apply to each host; an answer that would stop the build of a site drops only that host, redirects to it included. The report names the failed links and dropped hosts (`failures`, `dropped_hosts` and `kept` in `-json`). A held set is kept when no page can be read and removed when `robots.txt` allows none. `indexer replace NAME` reads the document again. For a program that embeds cmarkfind: `corpus.DB.FillLinks`, and `corpus.FillReport` gains `FromLinks`, `NothingRead`, `Kept`, `Failures` and `Dropped`. A file given with `-name` was a usage error.
+- A page that is in more than one index set is a hit of each, and each hit now names its own set and tier; they all named one of them.
 - markdownweb is a commit after v0.0.11 (`fetch.Fetcher.Bar`), to be released before cmarkfind.
 - markdownweb is v0.0.11 (it was v0.0.7).
 - **A published index is read at the site's pace.** `indexer download`, `reference`, `replace`, `refresh` and searches of referenced sets read `robots.txt` first and make one request at a time, at least 1s apart, longer when `Crawl-delay` asks; a note on standard error says how many files and how long at least. `Disallow` does not keep a published index from being read; a `Crawl-delay` over 30s refuses it. `indexer build -pause` under 1s is now a usage error (exit 2).

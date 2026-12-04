@@ -299,11 +299,11 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 		h         index.Hit
 		ix        *index.Index
 		fused     float64
-		fromIndex bool // its title is the index's
+		fromIndex bool     // its title is the index's
+		m         pageMeta // of the set it came from: a page may be in more than one
 	}
 	var all []*cand
 	var found4facets []setHits
-	meta := map[string]pageMeta{}
 	// finish ranks one set's candidates among themselves and adds them to the
 	// whole (reciprocal rank fusion: each set is ranked alone, cmarkfind DR-0006 item 8)
 	finish := func(mine []*cand, site string, ix *index.Index) {
@@ -313,7 +313,7 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 			if score(a) != score(b) {
 				return score(a) > score(b)
 			}
-			if ra, rb := rankOf(meta[a.Address].tier), rankOf(meta[b.Address].tier); ra != rb {
+			if ra, rb := rankOf(mine[i].m.tier), rankOf(mine[j].m.tier); ra != rb {
 				return ra < rb
 			}
 			return a.Address < b.Address
@@ -340,21 +340,16 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 		}
 		readable++
 		if set.source != "local" {
-			mine := found
-			for _, c := range mine {
-				meta[c.Address] = pageMeta{site: set.site, tier: set.source}
-			}
-			cs := make([]*cand, len(mine))
-			for i, c := range mine {
-				cs[i] = &cand{h: c, ix: ix, fromIndex: true}
+			cs := make([]*cand, len(found))
+			for i, h := range found {
+				cs[i] = &cand{h: h, ix: ix, fromIndex: true, m: pageMeta{site: set.site, tier: set.source}}
 			}
 			finish(cs, set.site, ix)
 			continue
 		}
 		mine := make([]*cand, len(found))
 		for i, h := range found {
-			meta[h.Address] = pageMeta{site: set.site, tier: tierOf(set.site)}
-			mine[i] = &cand{h: h, ix: ix, fromIndex: true}
+			mine[i] = &cand{h: h, ix: ix, fromIndex: true, m: pageMeta{site: set.site, tier: tierOf(set.site)}}
 		}
 		finish(mine, set.site, ix)
 	}
@@ -363,11 +358,10 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 	}
 	sort.SliceStable(all, func(i, j int) bool {
 		a, b := all[i], all[j]
-		ma, mb := meta[a.h.Address], meta[b.h.Address]
 		if a.fused != b.fused {
 			return a.fused > b.fused
 		}
-		if ra, rb := rankOf(ma.tier), rankOf(mb.tier); ra != rb {
+		if ra, rb := rankOf(a.m.tier), rankOf(b.m.tier); ra != rb {
 			return ra < rb
 		}
 		return a.h.Address < b.h.Address
@@ -381,7 +375,7 @@ func (d *DB) searchSets(ctx context.Context, sites []string, aggregate bool, que
 	all = all[from:min(from+limit, total)]
 	hits := make([]Hit, 0, len(all))
 	for _, c := range all {
-		m := meta[c.h.Address]
+		m := c.m
 		snip, anchor, err := snippet(c.ix, node, c.h.Doc)
 		if err != nil {
 			return nil, 0, nil, nil, err

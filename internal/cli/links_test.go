@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -471,5 +472,32 @@ func TestAPageThatAnswers406IsSkippedAndNeverDropsItsHost(t *testing.T) {
 	r := buildLinks(t, dbPath(t), linkFile(t, a.URL+"/1", a.URL+"/2", a.URL+"/3", a.URL+"/ok.md"))
 	if r.code != 0 || !strings.Contains(r.out, "added 1,") || !strings.Contains(r.out, "failed 0, forbidden 0, skipped 3") {
 		t.Errorf("%+v", r)
+	}
+}
+
+// A page in two sets is a hit of each, and each says the set it came from.
+func TestAPageInTwoSetsIsTwoHitsEachWithItsOwnSet(t *testing.T) {
+	srv := webSite(t)
+	db := dbPath(t)
+	if r := do(t, "-db", db, "indexer", "build", srv.URL); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	// the name sorts after the site's, and then before it, so that neither order hides a mislabel
+	for _, name := range []string{"zz-bookmarks", "bookmarks"} {
+		if r := do(t, "-db", db, "indexer", "build", "-name", name, linkFile(t, srv.URL+"/b.md")); r.code != 0 {
+			t.Fatalf("%+v", r)
+		}
+	}
+	j := parseJSON(t, do(t, "-db", db, "search", "-json", "badgers").out)
+	got := map[string]int{}
+	for _, h := range j["hits"].([]any) {
+		m := h.(map[string]any)
+		if m["address"] == srv.URL+"/b.md" {
+			got[fmt.Sprintf("%v %v", m["site"], m["tier"])]++
+		}
+	}
+	want := map[string]int{srv.URL + "/.well-known/toc.opml toc": 1, "bookmarks own": 1, "zz-bookmarks own": 1}
+	if !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
