@@ -61,9 +61,11 @@ type DroppedHost struct {
 
 // documentLinks is the http and https addresses a Markdown document links to,
 // in its order, each once, a fragment left off. The document is read as GitHub
-// Flavored Markdown, as pages are, so a bare address is a link. Images are not.
+// Flavored Markdown, so a bare address is a link. Images are not. Task lists
+// are left out: goldmark's takes a link titled "x" or blank for a checkbox,
+// and a checkbox holds no link of its own.
 func documentLinks(body []byte) []string {
-	doc := goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser().Parse(text.NewReader(body))
+	doc := goldmark.New(goldmark.WithExtensions(extension.Linkify, extension.Table, extension.Strikethrough)).Parser().Parse(text.NewReader(body))
 	var out []string
 	seen := map[string]bool{}
 	add := func(dest string) {
