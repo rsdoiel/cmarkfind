@@ -87,10 +87,14 @@ is removed. The document is at most 8 MiB. Its path is remembered while the set
 exists: indexer replace NAME reads it again, and another file or folder under
 the same name is refused until indexer delete NAME.
 
-The web build is polite. It waits between requests to one host, names itself in
-the User-Agent, and obeys robots.txt. The last two are settings kept in the
+The web build is polite. It waits between requests to one host, names itself
+in the User-Agent, and obeys robots.txt. The last two are settings kept in the
 index file, not options: indexer robots off stops obeying robots.txt, and
-indexer user-agent TEXT changes the name (cmarkfind-indexer(7)).
+indexer user-agent TEXT changes the name (cmarkfind-indexer(7)). A longer
+Crawl-delay in robots.txt raises the wait; one over 30s refuses the build
+(exit 1), and so does a robots.txt that forbids the table of contents or every
+page it lists. cmarkfind discover SITE says beforehand what a build would meet
+and about how long it takes.
 
 A web build says how far it has come, on standard error only: the report on
 standard output, -json and the exit status are the same. On a terminal one line
@@ -281,7 +285,7 @@ Whatever asks a site for a published index (download, reference, replace,
 refresh and a search of a referenced set) reads the site's robots.txt first and
 makes one request at a time, a second or more apart, longer when Crawl-delay
 asks. Disallow does not keep a published index from being read, but a
-Crawl-delay over 30s refuses it, indexer robots off or not. A 429 or 503 is
+Crawl-delay over 30s refuses it (exit 1), indexer robots off or not. A 429 or 503 is
 waited out once when its Retry-After is two minutes or less; otherwise it, a
 robots.txt answer that is neither the file nor a sign there is none, or 3 other
 failures in a row stop the run (exit 69) and the set held stays as it was. A
@@ -400,15 +404,16 @@ and the page is left without it. list SET shows a set's facets.
 66 when SET is not a set or has no index (or there is no index file), 2 when SET
 fits more than one set, 65 when an index is damaged, 73 when an index cannot be
 written. validate checks every set and exits with the first failure's class.
-download and reference exit 2 for a missing or bad
+download, reference, refresh and replace exit 1 when the site's robots.txt
+Crawl-delay is over 30s. download and reference exit 2 for a missing or bad
 address, 66 when the site publishes no index, 65 when the index fails
-verification or needs a feature or analyzer this program lacks, 69 when the site
-cannot be reached, and 73 when the name is already a set; a failure leaves no
-set and no files behind. refresh tries every set and exits with the class of the
-first failure (65 for a rollback or a file that fails verification, 69 when a
-site cannot be reached), saying which set failed on standard error; a SET that is
-built here is exit 2, and one that does not exist is 66. See
-cmarkfind-exit-status(7).
+verification or needs a feature or analyzer this program lacks, 69 when the
+site cannot be reached, and 73 when the name is already a set; a failure
+leaves no set and no files behind. refresh tries every set and exits with the
+class of the first failure (65 for a rollback or a file that fails
+verification, 69 when a site cannot be reached), saying which set failed on
+standard error; a SET that is built here is exit 2, and one that does not
+exist is 66. See cmarkfind-exit-status(7).
 
 # EXAMPLES
 
@@ -957,7 +962,8 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 1
 : The answer is no: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET
   had nothing to act on; robots.txt forbids the table of contents, or every page
-  it lists; completion uninstall found nothing, or completion check found a
+  it lists; a Crawl-delay over 30s refuses a build or a published index;
+  completion uninstall found nothing, or completion check found a
   problem; discover found nothing to build from, or robots.txt allows no way to.
 
 2
@@ -974,7 +980,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 66
 : A folder, the index file (for search and list) or a table of contents is missing;
   a set is not known; an index is missing (no manifest.json in its folder), or
-  a site publishes none (indexer download).
+  a site publishes none (indexer download and reference).
 
 69
 : The site cannot be reached, or its answers stopped the run

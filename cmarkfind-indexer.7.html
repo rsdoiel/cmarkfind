@@ -88,14 +88,14 @@ held and when it was last checked.</p>
 replace, refresh and a search of a referenced set) reads the site’s
 robots.txt first and makes one request at a time, a second or more
 apart, longer when Crawl-delay asks. Disallow does not keep a published
-index from being read, but a Crawl-delay over 30s refuses it, indexer
-robots off or not. A 429 or 503 is waited out once when its Retry-After
-is two minutes or less; otherwise it, a robots.txt answer that is
-neither the file nor a sign there is none, or 3 other failures in a row
-stop the run (exit 69) and the set held stays as it was. A download that
-fails or is cancelled keeps the files that verified, and the next one
-asks only for the rest. A big index takes a while: about a second for
-each file.</p>
+index from being read, but a Crawl-delay over 30s refuses it (exit 1),
+indexer robots off or not. A 429 or 503 is waited out once when its
+Retry-After is two minutes or less; otherwise it, a robots.txt answer
+that is neither the file nor a sign there is none, or 3 other failures
+in a row stop the run (exit 69) and the set held stays as it was. A
+download that fails or is cancelled keeps the files that verified, and
+the next one asks only for the rest. A big index takes a while: about a
+second for each file.</p>
 <p>A downloaded or referenced set that cannot be read when searching
 (the site is down, or a file fails its digest) is left out of search
 with a warning on standard error, and the others are searched.
@@ -201,15 +201,17 @@ Write the result as JSON.
 <p>66 when SET is not a set or has no index (or there is no index file),
 2 when SET fits more than one set, 65 when an index is damaged, 73 when
 an index cannot be written. validate checks every set and exits with the
-first failure’s class. download and reference exit 2 for a missing or
-bad address, 66 when the site publishes no index, 65 when the index
-fails verification or needs a feature or analyzer this program lacks, 69
-when the site cannot be reached, and 73 when the name is already a set;
-a failure leaves no set and no files behind. refresh tries every set and
-exits with the class of the first failure (65 for a rollback or a file
-that fails verification, 69 when a site cannot be reached), saying which
-set failed on standard error; a SET that is built here is exit 2, and
-one that does not exist is 66. See cmarkfind-exit-status(7).</p>
+first failure’s class. download, reference, refresh and replace exit 1
+when the site’s robots.txt Crawl-delay is over 30s. download and
+reference exit 2 for a missing or bad address, 66 when the site
+publishes no index, 65 when the index fails verification or needs a
+feature or analyzer this program lacks, 69 when the site cannot be
+reached, and 73 when the name is already a set; a failure leaves no set
+and no files behind. refresh tries every set and exits with the class of
+the first failure (65 for a rollback or a file that fails verification,
+69 when a site cannot be reached), saying which set failed on standard
+error; a SET that is built here is exit 2, and one that does not exist
+is 66. See cmarkfind-exit-status(7).</p>
 <h1 id="examples">EXAMPLES</h1>
 <pre><code>cmarkfind indexer build https://rsdoiel.github.io
 cmarkfind indexer validate

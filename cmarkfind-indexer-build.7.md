@@ -67,10 +67,14 @@ is removed. The document is at most 8 MiB. Its path is remembered while the set
 exists: indexer replace NAME reads it again, and another file or folder under
 the same name is refused until indexer delete NAME.
 
-The web build is polite. It waits between requests to one host, names itself in
-the User-Agent, and obeys robots.txt. The last two are settings kept in the
+The web build is polite. It waits between requests to one host, names itself
+in the User-Agent, and obeys robots.txt. The last two are settings kept in the
 index file, not options: indexer robots off stops obeying robots.txt, and
-indexer user-agent TEXT changes the name (cmarkfind-indexer(7)).
+indexer user-agent TEXT changes the name (cmarkfind-indexer(7)). A longer
+Crawl-delay in robots.txt raises the wait; one over 30s refuses the build
+(exit 1), and so does a robots.txt that forbids the table of contents or every
+page it lists. cmarkfind discover SITE says beforehand what a build would meet
+and about how long it takes.
 
 A web build says how far it has come, on standard error only: the report on
 standard output, -json and the exit status are the same. On a terminal one line

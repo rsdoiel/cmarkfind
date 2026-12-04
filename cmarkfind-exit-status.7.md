@@ -24,7 +24,8 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 1
 : The answer is no: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET
   had nothing to act on; robots.txt forbids the table of contents, or every page
-  it lists; completion uninstall found nothing, or completion check found a
+  it lists; a Crawl-delay over 30s refuses a build or a published index;
+  completion uninstall found nothing, or completion check found a
   problem; discover found nothing to build from, or robots.txt allows no way to.
 
 2
@@ -41,7 +42,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 66
 : A folder, the index file (for search and list) or a table of contents is missing;
   a set is not known; an index is missing (no manifest.json in its folder), or
-  a site publishes none (indexer download).
+  a site publishes none (indexer download and reference).
 
 69
 : The site cannot be reached, or its answers stopped the run
