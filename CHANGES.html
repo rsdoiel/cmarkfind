@@ -22,6 +22,25 @@
 <h1 id="change-log">Change log</h1>
 <h2 id="v0.0.4-2026-12-03">v0.0.4, 2026-12-03</h2>
 <ul>
+<li><strong>An index set from a document of links:</strong>
+<code>indexer build -name NAME FILE.md</code> reads the pages every http
+and https link of a Markdown document names, each at its own address (a
+bookmarks file becomes searchable). The pause and
+<code>robots.txt</code> apply to each host; an answer that would stop
+the build of a site drops only that host, redirects to it included. The
+report names the failed links and dropped hosts (<code>failures</code>,
+<code>dropped_hosts</code> and <code>kept</code> in <code>-json</code>).
+A held set is kept when no page can be read and removed when
+<code>robots.txt</code> allows none. <code>indexer replace NAME</code>
+reads the document again. For a program that embeds cmarkfind:
+<code>corpus.DB.FillLinks</code>, and <code>corpus.FillReport</code>
+gains <code>FromLinks</code>, <code>NothingRead</code>,
+<code>Kept</code>, <code>Failures</code> and <code>Dropped</code>. A
+file given with <code>-name</code> was a usage error.</li>
+<li>A page that is in more than one index set is a hit of each, and each
+hit now names its own set and tier; they all named one of them.</li>
+<li>markdownweb is a commit after v0.0.11
+(<code>fetch.Fetcher.Bar</code>), to be released before cmarkfind.</li>
 <li>markdownweb is v0.0.11 (it was v0.0.7).</li>
 <li><strong>A published index is read at the site’s pace.</strong>
 <code>indexer download</code>, <code>reference</code>,
@@ -97,6 +116,33 @@ refused. With <code>indexer robots off</code> it reports the rules and
 says they are not obeyed. <code>remote.Survey</code> gains
 <code>Obeyed</code>, <code>TOCEntries</code>, <code>TOCDisallowed</code>
 and <code>BuildRefused</code>.</li>
+<li><code>discover SITE</code> reports the rate limit headers of the
+answers as the site sent them (<code>Retry-After</code>,
+<code>RateLimit</code>, <code>RateLimit-*</code>,
+<code>X-RateLimit-*</code>; #10), or says they are not stated;
+<code>-json</code> adds <code>rate_limits</code>.
+<code>remote.Survey</code> gains <code>RateLimits</code> and
+<code>Answers</code>.</li>
+<li><code>discover SITE</code> estimates what a build takes (requests
+and time at the default <code>-pause</code>; a lower bound when the
+outline includes others), what downloading a published index takes, and,
+with no <code>toc.opml</code>, what the pages of a sitemap or feed would
+take (#11). <code>-json</code> adds <code>build_estimate</code>,
+<code>download_estimate</code>, <code>pages_estimate</code> and
+<code>no_build</code>; <code>remote.Survey</code> gains
+<code>Build</code>, <code>Download</code>, <code>AsPages</code> and
+<code>NoBuild</code>, of type <code>remote.Cost</code>.</li>
+<li><code>discover SITE</code> reads a <code>toc.opml</code> up to 8
+MiB, as a build does; over 1 MiB it said not found.</li>
+<li><strong>A web build shows its progress</strong> (#12), on standard
+error: on a terminal one line with a bar, the pages done of those
+listed, counts, the time left and the last answer; elsewhere a line when
+the number of pages is known and then at most one every 30s.
+<code>indexer replace</code> of a set built from a web site too.
+Standard output, <code>-json</code> and exit statuses are unchanged.
+<code>corpus.DB.SetBuildProgress</code> and
+<code>corpus.BuildProgress</code> give the same to a program that embeds
+cmarkfind.</li>
 <li><code>indexer delete</code> takes an index set by the name
 <code>list</code> shows, so a set downloaded or referenced by its
 manifest address can be deleted (it answered

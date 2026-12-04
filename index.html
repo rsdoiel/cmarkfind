@@ -39,7 +39,9 @@ pages but the index. <code>search</code> reads every index set,
 <code>search-set NAME</code> reads one, and
 <code>indexer ignore NAME</code> leaves a near-duplicate copy out of a
 lookup. A folder of notes with no outline is built with
-<code>indexer build -name NAME FOLDER</code> and searched like any site.
+<code>indexer build -name NAME FOLDER</code> and searched like any site,
+and so are the pages a Markdown document links to, such as a bookmarks
+file: <code>indexer build -name bookmarks bookmarks.md</code>.
 <code>indexer delete NAME</code> removes an index set. A site can
 publish its own index (<code>discover SITE</code> says what it offers,
 <code>indexer download SITE</code> keeps a copy that searches offline,
