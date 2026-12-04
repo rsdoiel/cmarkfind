@@ -53,6 +53,16 @@ the User-Agent, and obeys robots.txt. The last two are settings kept in the
 index file, not options: indexer robots off stops obeying robots.txt, and
 indexer user-agent TEXT changes the name (cmarkfind-indexer(7)).
 
+A web build says how far it has come, on standard error only: the report on
+standard output, -json and the exit status are the same. On a terminal one line
+of at most 79 characters is redrawn: a bar, the pages dealt with out of those
+listed, how many were read (and missing, failed, forbidden or skipped), after 5
+page requests about how long is left, and the last answer and path. Elsewhere a
+plain line is written when the number of pages is known, then at most one every
+30s. The pages are in the index only when the build ends. While a Retry-After is
+waited out, up to 2 minutes, the line does not change. A build of a folder
+reports nothing.
+
 # ARGUMENTS
 
 SITE-URL

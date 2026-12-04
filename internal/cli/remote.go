@@ -399,6 +399,71 @@ func rateLimitJSON(s *remote.Survey) []map[string]any {
 	return out
 }
 
+// roundUp is d in whole units, rounded up, so that a short time is not shown as none.
+func roundUp(d, unit time.Duration) time.Duration { return (d + unit - 1) / unit * unit }
+
+// wholeSeconds is an estimated time as it is shown.
+func wholeSeconds(d time.Duration) string { return roundUp(d, time.Second).String() }
+
+// costWords are the time of an estimate and what it is made of.
+func costWords(c *remote.Cost, atBuild string) string {
+	about := "about"
+	if c.AtLeast {
+		about = "at least"
+	}
+	return fmt.Sprintf("%s %s (a %s wait and %s for each request%s)", about, wholeSeconds(c.Time), c.Pause, roundUp(c.Request, time.Millisecond), atBuild)
+}
+
+// estimateLines writes what a build and a download of the site take.
+func (o *out) estimateLines(s *remote.Survey) {
+	const atBuild = ", at the default -pause"
+	counted := func(n int, atLeast bool, one, many string) string {
+		w := fmt.Sprintf("%d %s", n, plural(n, one, many))
+		if atLeast {
+			w = "at least " + w
+		}
+		return w
+	}
+	if c := s.Build; c != nil {
+		fmt.Fprintf(o.stdout, "build %s for %s, %s\n", counted(c.Requests, c.AtLeast, "request", "requests"), counted(c.Pages, c.AtLeast, "page", "pages"), costWords(c, atBuild))
+	}
+	if s.NoBuild != "" {
+		fmt.Fprintf(o.stdout, "cannot build: indexer build cannot build this site today: %s\n", s.NoBuild)
+	}
+	if c := s.AsPages; c != nil {
+		least := ""
+		if c.AtLeast {
+			least = "at least "
+		}
+		fmt.Fprintf(o.stdout, "as many pages as the %s lists (%s%d) would take %s\n", s.Documents.Source, least, c.Pages, costWords(c, atBuild))
+	}
+	if c := s.Download; c != nil {
+		fmt.Fprintf(o.stdout, "download %s for %s, at least %d bytes, %s with indexer download\n", counted(c.Requests, false, "request", "requests"),
+			counted(c.Pages, false, "page", "pages"), s.Index.Bytes+s.Index.ManifestBytes, costWords(c, ""))
+	}
+}
+
+// estimateJSON adds estimateLines to the -json report.
+func estimateJSON(m map[string]any, s *remote.Survey) {
+	add := func(key string, c *remote.Cost) map[string]any {
+		if c == nil {
+			return nil
+		}
+		e := map[string]any{"pages": c.Pages, "requests": c.Requests, "pause_seconds": c.Pause.Seconds(),
+			"request_seconds": c.Request.Seconds(), "seconds": c.Time.Seconds(), "at_least": c.AtLeast}
+		m[key] = e
+		return e
+	}
+	add("build_estimate", s.Build)
+	add("pages_estimate", s.AsPages)
+	if e := add("download_estimate", s.Download); e != nil {
+		e["bytes"] = s.Index.Bytes + s.Index.ManifestBytes
+	}
+	if s.NoBuild != "" {
+		m["no_build"] = s.NoBuild
+	}
+}
+
 // discoverSite is `discover SITE` for a site address: what the site offers (the
 // /.well-known/ files, a published index, sitemaps, an OpenSearch description,
 // feeds) and a guess at how many documents it has, with the source of the guess.
@@ -476,6 +541,7 @@ func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string)
 		if s.Answers > 0 {
 			m["rate_limits"] = rateLimitJSON(s)
 		}
+		estimateJSON(m, s)
 		if stopped {
 			m["stopped"] = true
 			delete(m, "documents")
@@ -553,5 +619,6 @@ func (o *out) discoverSite(ctx context.Context, opts fetch.Options, addr string)
 	} else {
 		fmt.Fprintf(o.stdout, "documents unknown\n")
 	}
+	o.estimateLines(s)
 	return answer
 }

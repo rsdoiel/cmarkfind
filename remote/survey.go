@@ -99,6 +99,11 @@ type Estimate struct {
  *   RateLimits ([]RateLimit) — the rate limit headers of the answers, one for each name, the last sent;
  *                              those of robots.txt, of a redirect and of an answer that was waited out are not seen
  *   Answers (int)            — the answers whose headers were read
+ *   Build (*Cost)            — what a build takes at opts.Pause; nil when the survey did not finish,
+ *                              robots.txt refuses one, or there is no outline to build from
+ *   NoBuild (string)         — why there is no outline to build from, "" otherwise
+ *   AsPages (*Cost)          — with NoBuild, what as many pages as a sitemap or feed lists would take
+ *   Download (*Cost)         — what downloading the published index takes; nil with no index
  */
 type Survey struct {
 	SiteRoot   string
@@ -122,6 +127,11 @@ type Survey struct {
 
 	RateLimits []RateLimit
 	Answers    int
+
+	Build    *Cost
+	NoBuild  string
+	AsPages  *Cost
+	Download *Cost
 }
 
 /** BuildRefused says why robots.txt would refuse a build of the site.
@@ -232,9 +242,11 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 	}
 	s := &Survey{SiteRoot: root, Obeyed: opts.Robots}
 	base, _ := url.Parse(root)
-	c := NewClient(opts)
+	clock, timedOpts := newStopwatch(ctx, opts)
+	c := NewClient(timedOpts)
+	c.opts.Sleep = opts.Sleep // the client's own waits end with ctx
 	c.saw = s.note
-	v := &visit{ctx: ctx, f: c.f, s: s, strict: opts.StrictRobots}
+	v := &visit{ctx: ctx, f: c.f, s: s, clock: clock, strict: opts.StrictRobots}
 
 	if s.Robots, err = v.f.Rules(ctx, root); err != nil {
 		if errors.Is(err, fetch.ErrStopped) {
@@ -278,18 +290,25 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 	}
 
 	var tocCount int
+	var outline *outlineCount
 	for _, name := range wellKnownFiles {
 		w := WellKnownFile{Name: name, Address: root + ".well-known/" + name}
 		if name == "cmarkfind.json" {
 			w.Found = pointer // already read to find the index
 		} else {
-			body, state := v.get(w.Address, true)
+			limit := int64(maxSmall)
+			if name == "toc.opml" {
+				limit = maxOutline
+			}
+			body, state := v.get(w.Address, true, limit)
 			if state == unasked {
 				return s, v.stop
 			}
 			w.Found, w.NotAsked = state == found, state == notAsked
 			if w.Found && name == "toc.opml" {
 				if doc, err := toc.Parse(body, w.Address); err == nil {
+					n := countOutline(doc, base, s.Robots, opts.Robots)
+					outline = &n
 					entries := doc.Entries()
 					tocCount = len(entries)
 					s.TOCEntries, s.TOCDisallowed = tocCount, disallowed(s.Robots, base, entries)
@@ -321,7 +340,7 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 		}
 	}
 	if s.OpenSearch == "" {
-		if b, state := v.get(root+"opensearch.xml", true); state == found && bytes.Contains(b, []byte("OpenSearchDescription")) {
+		if b, state := v.get(root+"opensearch.xml", true, maxSmall); state == found && bytes.Contains(b, []byte("OpenSearchDescription")) {
 			s.OpenSearch = root + "opensearch.xml"
 		}
 	}
@@ -349,7 +368,7 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 			continue
 		}
 		seen[h] = true
-		b, state := v.get(h, guessed)
+		b, state := v.get(h, guessed, maxSmall)
 		if state == unasked {
 			return s, v.stop
 		}
@@ -372,6 +391,7 @@ func Inspect(ctx context.Context, opts fetch.Options, addr string, watch ...func
 		}
 		s.Documents = Estimate{Count: most, Source: "feed", AtLeast: true}
 	}
+	s.estimate(opts, outline, clock.median())
 	return s, nil
 }
 
@@ -391,6 +411,7 @@ type visit struct {
 	ctx    context.Context
 	f      *fetch.Fetcher
 	s      *Survey
+	clock  *stopwatch
 	strict bool     // answers can stop the survey
 	run    Failures // the failures in a row
 	stop   error    // why nothing more is asked
@@ -402,7 +423,7 @@ func (v *visit) ask(href string, guessed bool, r fetch.Request) (*fetch.Result, 
 	if v.stop != nil {
 		return nil, v.stop
 	}
-	res, err := v.f.Do(v.ctx, href, r)
+	res, err := v.clock.time(func() (*fetch.Result, error) { return v.f.Do(v.ctx, href, r) })
 	v.s.note(res)
 	if v.strict && !(guessed && err == nil && res.Status == 403) {
 		if v.stop = v.run.Note(href, res, err); v.stop != nil {
@@ -425,9 +446,9 @@ const (
 // skipped notes an address robots.txt does not allow.
 func (v *visit) skipped(href string) { v.s.NotAsked = append(v.s.NotAsked, href) }
 
-// get reads one address, at most maxSmall bytes.
-func (v *visit) get(href string, guessed bool) ([]byte, answer) {
-	res, err := v.ask(href, guessed, fetch.Request{Accept: "*/*", MaxBody: maxSmall})
+// get reads one address, at most limit bytes.
+func (v *visit) get(href string, guessed bool, limit int64) ([]byte, answer) {
+	res, err := v.ask(href, guessed, fetch.Request{Accept: "*/*", MaxBody: limit})
 	switch {
 	case v.stop != nil:
 		return nil, unasked

@@ -299,7 +299,10 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 		return err
 	}
 	f := fetch.New(fetch.Options{UserAgent: userAgentOf(fs), Pause: *pause, Robots: fs.Robots, StrictRobots: true, Sleep: pauseSleep})
+	view := o.newBuildView()
+	db.SetBuildProgress(view.show)
 	rep, err := db.FillRemote(ctx, f, tocURL, lim)
+	view.end()
 	if errors.Is(err, corpus.ErrRemoteSet) { // the set is made from a published index; a fill is not for it
 		return negative("%v", err)
 	}

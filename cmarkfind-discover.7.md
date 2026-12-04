@@ -39,6 +39,19 @@ and the last answer that sent it, and does not interpret them. With none it says
 rate limits are not stated in the response headers. The headers of robots.txt,
 of a redirect and of an answer that was waited out are not seen.
 
+Last it estimates the time. A build line gives the requests of an indexer build
+(robots.txt, toc.opml, the outlines it includes, and its pages on the site that
+may be asked for) and their time: for each, the 1s wait (or the Crawl-delay when
+longer and obeyed) and the median time a request of this discover took. It
+assumes the default -pause. With includes the figures are lower bounds, since
+what an include lists is not read. With no toc.opml it says that indexer build
+cannot build the site today, and gives the pages of a sitemap or feed only as
+what that many pages would take. A download line gives the same for indexer
+download of a published index: robots.txt, cmarkfind.json, the manifest and a
+request for each file, always at the Crawl-delay, with the least size. No build
+estimate is given when robots.txt refuses a build or the run was stopped.
+Redirects and retries are not counted. A manifest address gets no estimate.
+
 Before those it says what the host's robots.txt says to cmarkfind: found or not,
 the Crawl-delay, each disallowed path (the first 20, then how many more), how
 many toc.opml entries on the site are disallowed, and, when it would refuse a
@@ -72,7 +85,10 @@ count and build time the manifest declares.
   opensearch, feeds, documents and robots (found, status, obeyed,
   crawl_delay_seconds, allow, disallow with every path, toc_entries,
   toc_disallowed, and build_refused when a build would be refused). rate_limits lists
-  each rate limit header (name, value, status, address).
+  each rate limit header (name, value, status, address). build_estimate,
+  download_estimate and pages_estimate give pages, requests, pause_seconds,
+  request_seconds, seconds and at_least (download_estimate bytes too), and
+  no_build says why there is nothing to build from.
 
 # EXIT STATUS
 

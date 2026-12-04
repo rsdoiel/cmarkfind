@@ -63,6 +63,8 @@ type DB struct {
 	warnings []string
 	report   *index.BuildReport
 	client   *pubindex.Client // how published indexes are reached; see SetClient
+
+	progress func(BuildProgress) // told how far a web build has come; see SetBuildProgress
 }
 
 /** Open opens the corpus at path, creating it when the file does not exist.

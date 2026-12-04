@@ -41,6 +41,8 @@ import (
  *   tocURL (string)       — the outline's address, normally <site>/.well-known/toc.opml
  *   lim (toc.Limits)      — bounds on the outline walk; zero is the defaults
  *
+ * SetBuildProgress follows the fill.
+ *
  * Returns:
  *   *FillReport — what happened, also when err is not nil, except nil when the
  *                 outlines could not be read or the fill stopped at one; Listed
@@ -70,9 +72,15 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 	var run pubindex.Failures // outlines and pages are one run
 	finder := toc.NewFinderWith(f)
 	answers := map[string]includeAnswer{}
+	follow := &follower{tell: d.progress, p: BuildProgress{Phase: PhaseOutline}}
 	finder.Watch = func(addr string, res *fetch.Result, err error) error {
 		answers[addr] = includeAnswer{res, err}
-		return run.Note(addr, res, err)
+		stop := run.Note(addr, res, err)
+		if stop == nil && ctx.Err() == nil && !errors.Is(err, fetch.ErrForbidden) {
+			follow.asked(addr, res)
+			follow.say()
+		}
+		return stop
 	}
 	l, err := finder.Pages(ctx, tocURL, lim)
 	if err != nil {
@@ -95,6 +103,16 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 		}
 	}
 	var pages []setPage
+	// page counts one listed page as dealt with, by the outcome n points to
+	dealt := func(n *int) {
+		follow.p.Done++
+		*n++
+		follow.say()
+	}
+	follow.p.Phase, follow.p.Total = PhasePages, len(l.Pages)
+	if ctx.Err() == nil {
+		follow.say()
+	}
 	for _, p := range l.Pages {
 		if err := ctx.Err(); err != nil {
 			rep.Complete = false
@@ -108,37 +126,55 @@ func (d *DB) fillRemote(ctx context.Context, f *fetch.Fetcher, tocURL string, li
 			rep.Stopped = true
 			return rep, stop
 		}
+		if err := ctx.Err(); err != nil { // cancelled while asking: the page was not dealt with
+			rep.Complete = false
+			return rep, err
+		}
+		if !errors.Is(err, fetch.ErrForbidden) {
+			follow.asked(p.URL, res)
+		}
 		switch {
 		case errors.Is(err, fetch.ErrForbidden):
 			rep.Forbidden++
+			dealt(&follow.p.Forbidden)
 			continue
 		case err != nil:
 			fail(err)
+			dealt(&follow.p.Failed)
 			continue
 		}
 		switch {
 		case res.Status == 404 || res.Status == 410:
 			rep.Missing++
+			dealt(&follow.p.Missing)
 			continue
 		case res.Status < 200 || res.Status > 299:
 			fail(&statusError{p.URL, res.Status})
+			dealt(&follow.p.Failed)
 			continue
 		}
 		if !page.IsMarkdown(res.ContentType, pathOf(p.URL)) {
 			rep.Skipped++
+			dealt(&follow.p.Skipped)
 			continue
 		}
 		pg, err := page.Parse(res.Body)
 		if err != nil {
 			fail(err)
+			dealt(&follow.p.Failed)
 			continue
 		}
 		sum := sha256.Sum256(res.Body)
 		pages = append(pages, newSetPage(p.URL, p.Title, pg, hex.EncodeToString(sum[:])))
+		dealt(&follow.p.Read)
 	}
 	if err := ctx.Err(); err != nil {
 		rep.Complete = false
 		return rep, err
+	}
+	if rep.Failed == 0 && len(pages) > 0 { // otherwise replaceSet writes no index
+		follow.p.Phase = PhaseIndexing
+		follow.say()
 	}
 	if err := d.replaceSet(ctx, tocURL, pages, rep, true); err != nil {
 		return rep, err
