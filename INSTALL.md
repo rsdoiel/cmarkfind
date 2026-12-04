@@ -1,8 +1,8 @@
 Installation for development of **cmarkfind**
 ===========================================
 
-**cmarkfind** is a personal search engine for the Markdown web. It keeps the pages of the
-sites you read in one SQLite3 file and searches them locally.
+**cmarkfind** is a personal search engine for the Markdown web. It builds an index set for
+each site you read and searches them locally.
 
 Quick install with curl or irm
 ------------------------------
@@ -33,15 +33,19 @@ Installing from source
 
 ### Required software
 
+- Go >= 1.27.4
+- GNU Make >= 3
+- Pandoc >= 3.9
+- CMTools >= 0.0.46 (only to regenerate the files made from `codemeta.json`)
 
 ### Steps
 
-1. git clone https://github.com/Laboratory/cmarkfind
+1. git clone https://github.com/rsdoiel/cmarkfind
 2. Change directory into the `cmarkfind` directory
 3. Make to build, test and install
 
 ~~~shell
-git clone https://github.com/Laboratory/cmarkfind
+git clone https://github.com/rsdoiel/cmarkfind
 cd cmarkfind
 make
 make test

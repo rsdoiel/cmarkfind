@@ -39,7 +39,11 @@ in the index file (cmarkfind-db(7)).</p>
 for in full (there is no If-None-Match), so a page the table of contents
 no longer lists is not in the index set. A run that reads the same pages
 as the last build changes nothing. A big site is one long run; the index
-set already there is kept if the run fails.</p>
+set already there is kept if the run fails, and so when a table of
+contents it includes cannot be read (one that is answered 404 or 410 is
+gone, and so are its pages). When robots.txt allows none of the listed
+pages the build exits 1 and says so, and an index set already there is
+removed.</p>
 <p>A folder of Markdown files that is not a web site and has no outline
 (your notes, a project’s documents) is built with -name: every .md and
 .markdown file under the folder is a page of the index set NAME, under
@@ -71,7 +75,10 @@ own path. Needs an http or https address with no query or fragment; exit
 <dl>
 <dt>-pause DURATION</dt>
 <dd>
-Wait between requests to one host. Default 1s.
+Wait between requests to one host. Default 1s, which is also the least;
+a longer Crawl-delay in robots.txt raises it. A site that answers 429 or
+503, or fails 3 requests in a row, stops the build (exit 69); a held
+index set stays as it was.
 </dd>
 <dt>-max-pages N</dt>
 <dd>

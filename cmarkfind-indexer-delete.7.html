@@ -30,6 +30,12 @@ INDEX-SET is named as for cmarkfind-indexer(7) (the name list shows, or
 a site’s address; a folder by its path). With -all, delete every index
 set. The pages themselves are not touched: a site’s files, or the pages
 of a downloaded set’s publisher, are not read or changed.</p>
+<p>A first download of an index set that failed or was cancelled leaves
+its verified files, so that the next one need not fetch them. delete
+INDEX-SET removes them, named by the address that was downloaded, and
+says so. -all removes every unfinished download too, those of no index
+set included, and says how many. It leaves them in an index folder
+another index file owns.</p>
 <h1 id="options">OPTIONS</h1>
 <dl>
 <dt>-all</dt>
@@ -42,7 +48,10 @@ Say how many pages would go; delete nothing.
 </dd>
 <dt>-json</dt>
 <dd>
-Write {“deleted”: N, “dry_run”: false}.
+Write {“deleted”: N, “dry_run”: false}, with “unfinished”: true when
+what was removed was an unfinished download. With -all,
+“unfinished_downloads”: N counts the ones removed that belonged to no
+index set.
 </dd>
 </dl>
 <h1 id="exit-status">EXIT STATUS</h1>

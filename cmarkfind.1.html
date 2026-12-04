@@ -30,7 +30,8 @@ searches them locally. An index set is built from the Markdown pages a
 site’s table of contents (/.well-known/toc.opml) lists, read from a
 folder on disk or over the web, or it is the index a site publishes,
 downloaded or referenced. A search reads the index sets that are not
-ignored with a Lucene-style query language and nothing is sent anywhere.
+ignored with a Lucene-style query language and sends nothing anywhere; a
+referenced set only fetches the index files it lacks from its publisher.
 One SQLite file, the index file, records the index sets; the indexes are
 folders beside it.</p>
 <h1 id="verbs">VERBS</h1>
@@ -44,10 +45,12 @@ https:// address (the site’s address, or its toc.opml). Every page is
 read each time and the index set is built from what was read; a page the
 table of contents no longer lists is not in it, and nothing of the pages
 is kept afterwards. Options: -pause DURATION (between requests to one
-host, default 1s), -max-pages N. -name NAME builds the Markdown files of
-a folder that has no outline as the index set NAME, with the addresses
-collection://NAME/path. A folder’s second argument, SITE-URL, is the
-address the site is published at, such as https://example.org/ or
+host, default and least 1s), -max-pages N. The build stops, and leaves a
+held index set as it was, when the site answers 429 or 503, or 3
+requests in a row fail (exit 69). -name NAME builds the Markdown files
+of a folder that has no outline as the index set NAME, with the
+addresses collection://NAME/path. A folder’s second argument, SITE-URL,
+is the address the site is published at, such as https://example.org/ or
 https://example.org/blog/; every page is indexed under it, whatever the
 outline lists. Without it a relative link in the outline is read as
 under http://site.local/ and the build warns. Whether a web build obeys
@@ -90,8 +93,9 @@ cmarkfind-indexer(7).</p>
 <dt>discover SITE</dt>
 <dd>
 Say what a site offers (its /.well-known/ files, published index,
-sitemaps, OpenSearch description and feeds) and how many documents it
-has; nothing is changed. See cmarkfind-discover(7).
+sitemaps, OpenSearch description and feeds), what its robots.txt says
+and whether that refuses a build, and how many documents it has; nothing
+is changed. See cmarkfind-discover(7).
 </dd>
 <dt>server | server port N | server set NAME VALUE | server show</dt>
 <dd>
@@ -105,9 +109,10 @@ cmarkfind-server(7).
 </dd>
 </dl>
 <p>indexer delete <a href="#options">OPTIONS</a> INDEX-SET indexer
-delete -all : Delete an index set (named as for indexer build) with its
-index, or every index set. -dry-run says how many pages would go and
-deletes nothing. Exit 1 when INDEX-SET names nothing.</p>
+delete -all : Delete an index set (named as for indexer build, or as
+list shows it) with its index, or every index set. It also removes what
+a first download of INDEX-SET left unfinished. -dry-run says what would
+go and deletes nothing. Exit 1 when INDEX-SET names nothing.</p>
 <dl>
 <dt>completion bash|powershell | install SHELL | uninstall SHELL | check
 SHELL</dt>
@@ -151,8 +156,8 @@ Success.
 <dd>
 search or search-set found nothing, or every set is ignored; indexer
 delete’s INDEX-SET had nothing to act on; robots.txt forbids the table
-of contents; completion uninstall found nothing, or completion check
-found a problem.
+of contents, or every page it lists; completion uninstall found nothing,
+or completion check found a problem.
 </dd>
 <dt>2</dt>
 <dd>

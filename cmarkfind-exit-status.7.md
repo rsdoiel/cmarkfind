@@ -2,8 +2,8 @@
 title: cmarkfind-exit-status
 section: 7
 header: user manual
-footer: version 0.0.3 bb2f475
-date: 2026-12-01
+footer: version 0.0.4 fceec98
+date: 2026-12-03
 author: R. S. Doiel
 ---
 
@@ -24,9 +24,8 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 1
 : The answer is no: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET
   had nothing to act on; robots.txt forbids the table of contents, or every page
-  it lists; completion
-  completion uninstall found nothing, or completion check found a problem; discover found
-  no published index; indexer replace of a downloaded or referenced set.
+  it lists; completion uninstall found nothing, or completion check found a
+  problem; discover found nothing to build from, or robots.txt allows no way to.
 
 2
 : Bad command line: unknown verb, option or topic, missing argument, bad value;
@@ -45,7 +44,8 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
   a site publishes none (indexer download).
 
 69
-: The site cannot be reached.
+: The site cannot be reached, or its answers stopped the run
+  (cmarkfind-indexer(7)).
 
 70
 : A bug.

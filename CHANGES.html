@@ -20,6 +20,105 @@
 </nav>
 <section id="main-content">
 <h1 id="change-log">Change log</h1>
+<h2 id="v0.0.4-2026-12-03">v0.0.4, 2026-12-03</h2>
+<ul>
+<li>markdownweb is v0.0.11 (it was v0.0.7).</li>
+<li><strong>A published index is read at the site’s pace.</strong>
+<code>indexer download</code>, <code>reference</code>,
+<code>replace</code>, <code>refresh</code> and searches of referenced
+sets read <code>robots.txt</code> first and make one request at a time,
+at least 1s apart, longer when <code>Crawl-delay</code> asks; a note on
+standard error says how many files and how long at least.
+<code>Disallow</code> does not keep a published index from being read; a
+<code>Crawl-delay</code> over 30s refuses it.
+<code>indexer build -pause</code> under 1s is now a usage error (exit
+2).</li>
+<li><strong>A site’s answers stop a run.</strong> A 429 or 503 (after
+one wait for a <code>Retry-After</code> of at most 2 minutes), a
+<code>robots.txt</code> answer that is neither the file nor a sign there
+is none, or 3 other failures in a row end a <code>discover</code>,
+build, download, refresh, replace or search over the web (exit 69). A
+held index set stays as it was.</li>
+<li>A build in which an included table of contents cannot be read counts
+it as a failed page and keeps the held index set; one answered 404 or
+410 is gone. Before, its pages could drop out of a build that reported
+success.</li>
+<li><strong>No file is fetched twice without need:</strong> a failed
+download keeps the files that verified, a refresh fetches only the files
+the held copy lacks, <code>indexer replace</code> of a downloaded or
+referenced set keeps it until the new one is whole, and a referenced set
+keeps the files its searches fetched.</li>
+<li><code>server</code>: a search that has to fetch never delays one
+that does not. A search without <code>set=</code> fetches nothing and
+names the referenced sets it left out (<code>leftOut</code> in JSON); a
+<code>set=</code> search that fetches is waited for, 2 at a time. A
+published index with too long a <code>Crawl-delay</code> answers
+502.</li>
+<li><code>discover SITE</code> is as polite as a build: it obeys
+<code>robots.txt</code>, pauses, asks for less (feed paths are guessed
+only when there is neither an outline nor a sitemap with documents) and
+lists what it did not ask for. It looks for sitemaps at the host root
+and in the site’s folder, reads gzipped ones up to 50 MiB, counts only
+the addresses under the site and says when a sitemap cannot be
+read.</li>
+<li>For a program that embeds cmarkfind: <code>remote.Client.Run</code>
+and <code>remote.Client.NewSource</code> give each search its own run of
+a client that shares the pace.</li>
+<li>A folder reached through a symbolic link is built:
+<code>indexer build FOLDER</code> refused its table of contents as
+outside the site root, and <code>indexer build -name NAME FOLDER</code>
+of a folder that is itself a link read nothing. On macOS every temporary
+folder is such a path. Links inside a collection folder are still not
+followed.</li>
+<li>For a program that embeds cmarkfind:
+<code>remote.Client.Fetcher</code> is the fetcher of the client’s run,
+so that what else the program asks of a site keeps the same pace and
+obeys the same <code>robots.txt</code>.</li>
+<li><code>indexer delete -all</code> also removes the unfinished
+downloads that belong to no index set, and says how many
+(<code>-dry-run</code> says it would;
+<code>"unfinished_downloads"</code> in JSON).
+<code>corpus.DB.Leftovers</code> lists them.</li>
+<li>A web build of a site whose <code>robots.txt</code> allows none of
+the pages its <code>toc.opml</code> lists exits 1 and says so; it exited
+0. An index set already there is removed, as before, and the message now
+says that too (<code>indexer build</code> and
+<code>indexer replace</code>). <code>corpus.DB.FillRemote</code> returns
+an error matching <code>fetch.ErrForbidden</code>.
+<code>discover SITE</code> reports such a build as refused, unless the
+outline includes another, and exits 1 when there is no published index
+either.</li>
+<li><code>discover SITE</code> reports the host’s
+<code>robots.txt</code> (#9): found or not, the
+<code>Crawl-delay</code>, each disallowed path (the first 20; all in
+<code>-json</code>, under the new <code>robots</code> key), how many
+<code>toc.opml</code> entries are disallowed, and why a build would be
+refused. With <code>indexer robots off</code> it reports the rules and
+says they are not obeyed. <code>remote.Survey</code> gains
+<code>Obeyed</code>, <code>TOCEntries</code>, <code>TOCDisallowed</code>
+and <code>BuildRefused</code>.</li>
+<li><code>indexer delete</code> takes an index set by the name
+<code>list</code> shows, so a set downloaded or referenced by its
+manifest address can be deleted (it answered
+<code>no pages from ...</code>).</li>
+<li><code>indexer delete NAME</code> says that it removed an unfinished
+download when a first download of NAME failed or was cancelled and left
+its verified files (exit 0; <code>-dry-run</code> says it would;
+<code>"unfinished": true</code> in JSON). Under a manifest address
+nothing removed them. <code>corpus.DB.Unfinished</code> is the library
+call.</li>
+<li>For a program that embeds cmarkfind:
+<code>remote.Client.Progress</code> is told of each file a mirror has
+had (<code>remote.Progress</code>: files done and total, how many were
+fetched, bytes read), and <code>Run</code> copies it. A mirror reads the
+document tables before the other files, so that the total is soon
+exact.</li>
+<li>A download, refresh or replace cancelled with its context returns an
+error that matches <code>context.Canceled</code>, also while a file is
+being read (needs markdownweb after v0.0.10). Cancelled before the new
+copy is swapped in, the held copy is unchanged and verified files are
+kept; after that, the index set is recorded as it now is.</li>
+</ul>
 <h2 id="v0.0.3-2026-12-01">v0.0.3, 2026-12-01</h2>
 <ul>
 <li><strong>Verbs renamed (experimental software: old names are gone,

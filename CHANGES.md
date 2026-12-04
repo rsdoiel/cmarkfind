@@ -1,8 +1,16 @@
 
 # Change log
 
-## v0.0.4, unreleased
+## v0.0.4, 2026-12-03
 
+- markdownweb is v0.0.11 (it was v0.0.7).
+- **A published index is read at the site's pace.** `indexer download`, `reference`, `replace`, `refresh` and searches of referenced sets read `robots.txt` first and make one request at a time, at least 1s apart, longer when `Crawl-delay` asks; a note on standard error says how many files and how long at least. `Disallow` does not keep a published index from being read; a `Crawl-delay` over 30s refuses it. `indexer build -pause` under 1s is now a usage error (exit 2).
+- **A site's answers stop a run.** A 429 or 503 (after one wait for a `Retry-After` of at most 2 minutes), a `robots.txt` answer that is neither the file nor a sign there is none, or 3 other failures in a row end a `discover`, build, download, refresh, replace or search over the web (exit 69). A held index set stays as it was.
+- A build in which an included table of contents cannot be read counts it as a failed page and keeps the held index set; one answered 404 or 410 is gone. Before, its pages could drop out of a build that reported success.
+- **No file is fetched twice without need:** a failed download keeps the files that verified, a refresh fetches only the files the held copy lacks, `indexer replace` of a downloaded or referenced set keeps it until the new one is whole, and a referenced set keeps the files its searches fetched.
+- `server`: a search that has to fetch never delays one that does not. A search without `set=` fetches nothing and names the referenced sets it left out (`leftOut` in JSON); a `set=` search that fetches is waited for, 2 at a time. A published index with too long a `Crawl-delay` answers 502.
+- `discover SITE` is as polite as a build: it obeys `robots.txt`, pauses, asks for less (feed paths are guessed only when there is neither an outline nor a sitemap with documents) and lists what it did not ask for. It looks for sitemaps at the host root and in the site's folder, reads gzipped ones up to 50 MiB, counts only the addresses under the site and says when a sitemap cannot be read.
+- For a program that embeds cmarkfind: `remote.Client.Run` and `remote.Client.NewSource` give each search its own run of a client that shares the pace.
 - A folder reached through a symbolic link is built: `indexer build FOLDER` refused its table of contents as outside the site root, and `indexer build -name NAME FOLDER` of a folder that is itself a link read nothing. On macOS every temporary folder is such a path. Links inside a collection folder are still not followed.
 - For a program that embeds cmarkfind: `remote.Client.Fetcher` is the fetcher of the client's run, so that what else the program asks of a site keeps the same pace and obeys the same `robots.txt`.
 - `indexer delete -all` also removes the unfinished downloads that belong to no index set, and says how many (`-dry-run` says it would; `"unfinished_downloads"` in JSON). `corpus.DB.Leftovers` lists them.

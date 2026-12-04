@@ -6,13 +6,13 @@ import (
 
 const (
     // Version number of release
-    Version = "0.0.3"
+    Version = "0.0.4"
 
     // ReleaseDate, the date version.go was generated
-    ReleaseDate = "2026-12-01"
+    ReleaseDate = "2026-12-03"
 
     // ReleaseHash, the Git hash when version.go was generated
-    ReleaseHash = "bb2f475"
+    ReleaseHash = "fceec98"
     LicenseText = `
 cmarkfind is a Go module for implementing static site search using CommonMark documents
 Copyright (C) 2026 R. S. Doiel

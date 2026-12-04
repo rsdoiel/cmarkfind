@@ -2,8 +2,8 @@
 title: cmarkfind-indexer-build
 section: 7
 header: user manual
-footer: version 0.0.3 bb2f475
-date: 2026-12-01
+footer: version 0.0.4 fceec98
+date: 2026-12-03
 author: R. S. Doiel
 ---
 
@@ -32,7 +32,8 @@ A build reads the whole site every time. Every listed page is asked for in full
 (there is no If-None-Match), so a page the table of contents no longer lists is
 not in the index set. A run that reads the same pages as the last build changes
 nothing. A big site is one long run; the index set already there is kept if the
-run fails. When robots.txt allows none of the listed pages the build exits 1 and
+run fails, and so when a table of contents it includes cannot be read (one that
+is answered 404 or 410 is gone, and so are its pages). When robots.txt allows none of the listed pages the build exits 1 and
 says so, and an index set already there is removed.
 
 A folder of Markdown files that is not a web site and has no outline (your notes,

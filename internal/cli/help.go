@@ -33,8 +33,9 @@ locally. An index set is built from the Markdown pages a site's table of
 contents (/.well-known/toc.opml) lists, read from a folder on disk or over the
 web, or it is the index a site publishes, downloaded or referenced. A search
 reads the index sets that are not ignored with a Lucene-style query language and
-nothing is sent anywhere. One SQLite file, the index file, records the index
-sets; the indexes are folders beside it.
+sends nothing anywhere; a referenced set only fetches the index files it lacks
+from its publisher. One SQLite file, the index file, records the index sets; the
+indexes are folders beside it.
 
 # VERBS
 

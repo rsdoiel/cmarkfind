@@ -10,7 +10,7 @@ authors:
 
 
 repository_code: https://github.com/rsdoiel/cmarkfind
-version: 0.0.3
+version: 0.0.4
 license_url: https://www.gnu.org/licenses/agpl-3.0.txt
 
 programming_language:
@@ -23,18 +23,19 @@ keywords:
   - front matter
   - Markdown Web
 
-date_released: 2026-12-01
+date_released: 2026-12-03
 ---
 
 About this software
 ===================
 
-## cmarkfind 0.0.3
+## cmarkfind 0.0.4
 
-- the verbs are regrouped, and the old names are gone with no aliases: fill is indexer build (a web build takes the site once, a folder takes its published address as the second argument), forget is indexer delete, indexer add is indexer download and -reference is indexer reference; new indexer replace, ignore, unignore, fields, robots and user-agent; discover SITE is a top-level verb that reports a site's well-known files, index, sitemaps, OpenSearch description, feeds and a document estimate; list replaces set list, set show, stats and verbs
-- nothing is stored but the index: schema 9 drops the pages, excluded, attempts and sites tables, a build reads the whole site every time (-batch, -every and -until-done are gone) and exclude, unexclude, pin, unpin, tag and untag are removed; an older cmarkfind or cmarkbrowser exits 65 on the file, so install cmarkfind and cmarkbrowser together
-- -json is a global option, completion install, uninstall and check are subverbs, and the help topics and pages use the index set vocabulary
-- RFC 822 dates are read in front matter and queries; the server's /sets and /stats pages write nothing
+- a published index is read at the site's pace: downloads, refreshes, replaces and searches of referenced sets read robots.txt and ask at most once a second; a site's answers (429, 503, a failing robots.txt, 3 failures in a row) stop a run, which keeps the index set held (exit 69); indexer build -pause under 1s is now exit 2
+- no file is fetched twice without need: a failed download keeps what verified, refresh fetches only what is new, replace keeps the held set until the new one is whole; indexer delete removes unfinished downloads and takes a set by the name list shows
+- discover is as polite as a build, reads gzipped sitemaps and those at the host root, and reports robots.txt; a build that robots.txt allows no page of now exits 1
+- server: a search that has to fetch never delays one that does not
+- a folder reached through a symbolic link is built; programs that embed cmarkfind can follow and cancel a download; needs markdownweb v0.0.11
 
 ## Authors
 
@@ -61,7 +62,7 @@ cmarkfind is a personal search engine for the Markdown web. It builds an index s
 ## Software Requirements
 
 - Go >= 1.27.4
-- github.com/rsdoiel/markdownweb >= 0.0.10
+- github.com/rsdoiel/markdownweb >= 0.0.11
 - github.com/glebarez/go-sqlite >= 1.23.0
 
 

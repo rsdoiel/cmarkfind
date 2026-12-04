@@ -2,8 +2,8 @@
 title: cmarkfind-discover
 section: 7
 header: user manual
-footer: version 0.0.3 bb2f475
-date: 2026-12-01
+footer: version 0.0.4 fceec98
+date: 2026-12-03
 author: R. S. Doiel
 ---
 
@@ -23,10 +23,12 @@ file is fetched, only the manifest. SITE is a site address (https://example.org/
 or the address of a manifest.json; given a manifest address it reports the
 index alone. For a site it reports, one fact to a line, the files it looked for
 under /.well-known/ (toc.opml, cmarkfind.json and bonbon.json: found or not
-found), the published index, the sitemaps (named by robots.txt, else
-/sitemap.xml), an OpenSearch description (a Link header or a link on the home
-page, else /opensearch.xml), the RSS, Atom and JSON feeds (links on the home
-page, else the usual paths), and a guess at how many documents the site has: the
+found), the published index, the sitemaps (named by the host's robots.txt, else
+sitemap.xml or sitemap.xml.gz in the site's folder and then at the host root;
+gzipped ones are read), an OpenSearch description (a Link header or a link on
+the home page, else /opensearch.xml), the RSS, Atom and JSON feeds (links on the
+home page; else, when there is neither an outline nor a sitemap with documents,
+the usual paths), and a guess at how many documents the site has: the
 entries of toc.opml, else the URLs of the sitemaps, else the items of the feeds
 (at least that many, since a feed lists recent items only), saying which gave it.
 Only the site's own origin is asked.
@@ -37,6 +39,13 @@ many toc.opml entries on the site are disallowed, and, when it would refuse a
 build, why: the toc.opml is disallowed, every entry of a toc.opml with no
 includes is disallowed, or the Crawl-delay is over 30s. With
 indexer robots off the rules are reported and said not to be obeyed.
+
+discover is as polite as a build: it reads robots.txt first, waits a second or
+more between requests, and does not ask for what the rules disallow, which it
+lists as not asked (cmarkfind.json and the manifest are read whatever Disallow
+says). With a Crawl-delay over 30s it asks for nothing more. An answer that
+stops a run (cmarkfind-indexer(7)) ends it: what was found so far is printed and
+the exit status is 69.
 
 For the index, discover reads /.well-known/cmarkfind.json at the
 site's root, a small JSON object such as {"index": "/cmarkfind/manifest.json"}
@@ -67,7 +76,7 @@ allows no way to build or download, 2 for a missing or
 bad address, 65 when its cmarkfind.json or manifest is wrong (another origin, an
 "index" that is empty or not a string, not a manifest.json, a repeated key, over
 64 KiB, a format or analyzer this program does not know), and 69 when the site
-cannot be reached. See cmarkfind-exit-status(7).
+cannot be reached or an answer stops the run. See cmarkfind-exit-status(7).
 
 # EXAMPLES
 

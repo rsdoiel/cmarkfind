@@ -21,9 +21,10 @@
 <section id="main-content">
 <h1 id="cmarkfind">cmarkfind</h1>
 <p>cmarkfind is a personal search engine for the Markdown web. It builds
-an index set for each site you read and searches them locally; nothing
-is sent anywhere by a search. An index set is built from the pages a
-site’s table of contents (<code>/.well-known/toc.opml</code>) lists,
+an index set for each site you read and searches them locally; a search
+sends nothing anywhere (a referenced index set only fetches the index
+files it lacks from its publisher). An index set is built from the pages
+a site’s table of contents (<code>/.well-known/toc.opml</code>) lists,
 read from a folder on disk or over the web using <a
 href="https://github.com/rsdoiel/markdownweb">markdownweb</a>, or it is
 the index a site publishes, downloaded or referenced. <a

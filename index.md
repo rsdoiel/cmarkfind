@@ -1,7 +1,7 @@
 
 # cmarkfind
 
-cmarkfind is a personal search engine for the Markdown web. It builds an index set for each site you read and searches them locally; nothing is sent anywhere by a search. An index set is built from the pages a site's table of contents (`/.well-known/toc.opml`) lists, read from a folder on disk or over the web using [markdownweb](https://github.com/rsdoiel/markdownweb), or it is the index a site publishes, downloaded or referenced. [cmarkbrowser](https://github.com/rsdoiel/cmarkbrowser) searches the same index file.
+cmarkfind is a personal search engine for the Markdown web. It builds an index set for each site you read and searches them locally; a search sends nothing anywhere (a referenced index set only fetches the index files it lacks from its publisher). An index set is built from the pages a site's table of contents (`/.well-known/toc.opml`) lists, read from a folder on disk or over the web using [markdownweb](https://github.com/rsdoiel/markdownweb), or it is the index a site publishes, downloaded or referenced. [cmarkbrowser](https://github.com/rsdoiel/cmarkbrowser) searches the same index file.
 
 ~~~shell
 cmarkfind indexer build https://rsdoiel.github.io

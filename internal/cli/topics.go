@@ -52,7 +52,8 @@ A build reads the whole site every time. Every listed page is asked for in full
 (there is no If-None-Match), so a page the table of contents no longer lists is
 not in the index set. A run that reads the same pages as the last build changes
 nothing. A big site is one long run; the index set already there is kept if the
-run fails. When robots.txt allows none of the listed pages the build exits 1 and
+run fails, and so when a table of contents it includes cannot be read (one that
+is answered 404 or 410 is gone, and so are its pages). When robots.txt allows none of the listed pages the build exits 1 and
 says so, and an index set already there is removed.
 
 A folder of Markdown files that is not a web site and has no outline (your notes,
@@ -227,20 +228,33 @@ snippet the index holds, and its tier is the set's source (mirror or
 reference). The set is named as a build of the same site would name it, by the
 address of its outline (https://example.org/.well-known/toc.opml), so a site
 cannot be both built and downloaded: download or reference of a name that is
-already a set exits 73, and replace of a downloaded or referenced set exits 1.
+already a set exits 73. indexer replace makes either one again from its
+manifest, and the set held stays until the new one is whole.
 indexer delete removes a downloaded or referenced set with its folder, indexer
 ignore leaves it out of search, and indexer fields is refused (its field mapping
 is the publisher's).
 
 refresh reads the manifest of a downloaded or referenced set again (of every
 one, without SET) and acts by its generation. A higher generation replaces what
-is held: a downloaded set fetches every file again, checks them and swaps them
-in whole, so the folder is always a complete index, and a referenced set keeps
-the new manifest. An equal generation changes nothing and fetches no file. A
+is held: a downloaded set fetches the files it does not hold, checks them all
+and swaps them in whole, so the folder is always a complete index, and a
+referenced set keeps the new manifest. An equal generation changes nothing and fetches no file. A
 lower generation is refused as a rollback, exit 65, and nothing changes. A set
 is as old as its last refresh: search never fetches a downloaded set and
 nothing refreshes by itself. list shows each such set's manifest, the generation
 held and when it was last checked.
+
+Whatever asks a site for a published index (download, reference, replace,
+refresh and a search of a referenced set) reads the site's robots.txt first and
+makes one request at a time, a second or more apart, longer when Crawl-delay
+asks. Disallow does not keep a published index from being read, but a
+Crawl-delay over 30s refuses it, indexer robots off or not. A 429 or 503 is
+waited out once when its Retry-After is two minutes or less; otherwise it, a
+robots.txt answer that is neither the file nor a sign there is none, or 3 other
+failures in a row stop the run (exit 69) and the set held stays as it was. A
+download that fails or is cancelled keeps the files that verified, and the next
+one asks only for the rest. A big index takes a while: about a second for each
+file.
 
 A downloaded or referenced set that cannot be read when searching (the site is
 down, or a file fails its digest) is left out of search with a warning on
@@ -521,10 +535,12 @@ file is fetched, only the manifest. SITE is a site address (https://example.org/
 or the address of a manifest.json; given a manifest address it reports the
 index alone. For a site it reports, one fact to a line, the files it looked for
 under /.well-known/ (toc.opml, cmarkfind.json and bonbon.json: found or not
-found), the published index, the sitemaps (named by robots.txt, else
-/sitemap.xml), an OpenSearch description (a Link header or a link on the home
-page, else /opensearch.xml), the RSS, Atom and JSON feeds (links on the home
-page, else the usual paths), and a guess at how many documents the site has: the
+found), the published index, the sitemaps (named by the host's robots.txt, else
+sitemap.xml or sitemap.xml.gz in the site's folder and then at the host root;
+gzipped ones are read), an OpenSearch description (a Link header or a link on
+the home page, else /opensearch.xml), the RSS, Atom and JSON feeds (links on the
+home page; else, when there is neither an outline nor a sitemap with documents,
+the usual paths), and a guess at how many documents the site has: the
 entries of toc.opml, else the URLs of the sitemaps, else the items of the feeds
 (at least that many, since a feed lists recent items only), saying which gave it.
 Only the site's own origin is asked.
@@ -535,6 +551,13 @@ many toc.opml entries on the site are disallowed, and, when it would refuse a
 build, why: the toc.opml is disallowed, every entry of a toc.opml with no
 includes is disallowed, or the Crawl-delay is over 30s. With
 indexer robots off the rules are reported and said not to be obeyed.
+
+discover is as polite as a build: it reads robots.txt first, waits a second or
+more between requests, and does not ask for what the rules disallow, which it
+lists as not asked (cmarkfind.json and the manifest are read whatever Disallow
+says). With a Crawl-delay over 30s it asks for nothing more. An answer that
+stops a run (cmarkfind-indexer(7)) ends it: what was found so far is printed and
+the exit status is 69.
 
 For the index, discover reads /.well-known/cmarkfind.json at the
 site's root, a small JSON object such as {"index": "/cmarkfind/manifest.json"}
@@ -565,7 +588,7 @@ allows no way to build or download, 2 for a missing or
 bad address, 65 when its cmarkfind.json or manifest is wrong (another origin, an
 "index" that is empty or not a string, not a manifest.json, a repeated key, over
 64 KiB, a format or analyzer this program does not know), and 69 when the site
-cannot be reached. See cmarkfind-exit-status(7).
+cannot be reached or an answer stops the run. See cmarkfind-exit-status(7).
 
 # EXAMPLES
 
@@ -878,9 +901,8 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 1
 : The answer is no: search or search-set found nothing, or every set is ignored; indexer delete's INDEX-SET
   had nothing to act on; robots.txt forbids the table of contents, or every page
-  it lists; completion
-  completion uninstall found nothing, or completion check found a problem; discover found
-  no published index; indexer replace of a downloaded or referenced set.
+  it lists; completion uninstall found nothing, or completion check found a
+  problem; discover found nothing to build from, or robots.txt allows no way to.
 
 2
 : Bad command line: unknown verb, option or topic, missing argument, bad value;
@@ -899,7 +921,8 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
   a site publishes none (indexer download).
 
 69
-: The site cannot be reached.
+: The site cannot be reached, or its answers stopped the run
+  (cmarkfind-indexer(7)).
 
 70
 : A bug.

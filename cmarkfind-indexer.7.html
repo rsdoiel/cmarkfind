@@ -57,28 +57,44 @@ publishes, so that a site can be searched without reading its pages.
 download makes a downloaded set: the index’s files are fetched, checked
 against the digests in its manifest and kept in the set’s folder, and
 the set searches offline. reference makes a referenced set: only the
-manifest is kept (checked first), and every search fetches the files it
-reads, checking each one against the manifest, so it needs the site to
-be reachable and always reads the stored generation. Either way no page
-of the site is read: a hit shows the title and snippet the index holds,
-and its tier is the set’s source (mirror or reference). The set is named
-as a build of the same site would name it, by the address of its outline
+manifest is stored at first (checked first). A search fetches the files
+it reads that are not kept yet, one request a second or slower, checks
+each one against the manifest and keeps it, so a first search can take
+many seconds, a repeated one asks for nothing, and a search that needs a
+new file needs the site to be reachable. It always reads the stored
+generation. Either way no page of the site is read: a hit shows the
+title and snippet the index holds, and its tier is the set’s source
+(mirror or reference). The set is named as a build of the same site
+would name it, by the address of its outline
 (https://example.org/.well-known/toc.opml), so a site cannot be both
 built and downloaded: download or reference of a name that is already a
-set exits 73, and replace of a downloaded or referenced set exits 1.
-indexer delete removes a downloaded or referenced set with its folder,
-indexer ignore leaves it out of search, and indexer fields is refused
-(its field mapping is the publisher’s).</p>
+set exits 73. indexer replace makes either one again from its manifest,
+and the set held stays until the new one is whole. indexer delete
+removes a downloaded or referenced set with its folder, indexer ignore
+leaves it out of search, and indexer fields is refused (its field
+mapping is the publisher’s).</p>
 <p>refresh reads the manifest of a downloaded or referenced set again
 (of every one, without SET) and acts by its generation. A higher
-generation replaces what is held: a downloaded set fetches every file
-again, checks them and swaps them in whole, so the folder is always a
-complete index, and a referenced set keeps the new manifest. An equal
-generation changes nothing and fetches no file. A lower generation is
-refused as a rollback, exit 65, and nothing changes. A set is as old as
-its last refresh: search never fetches a downloaded set and nothing
+generation replaces what is held: a downloaded set fetches the files it
+does not hold, checks them all and swaps them in whole, so the folder is
+always a complete index, and a referenced set keeps the new manifest. An
+equal generation changes nothing and fetches no file. A lower generation
+is refused as a rollback, exit 65, and nothing changes. A set is as old
+as its last refresh: search never fetches a downloaded set and nothing
 refreshes by itself. list shows each such set’s manifest, the generation
 held and when it was last checked.</p>
+<p>Whatever asks a site for a published index (download, reference,
+replace, refresh and a search of a referenced set) reads the site’s
+robots.txt first and makes one request at a time, a second or more
+apart, longer when Crawl-delay asks. Disallow does not keep a published
+index from being read, but a Crawl-delay over 30s refuses it, indexer
+robots off or not. A 429 or 503 is waited out once when its Retry-After
+is two minutes or less; otherwise it, a robots.txt answer that is
+neither the file nor a sign there is none, or 3 other failures in a row
+stop the run (exit 69) and the set held stays as it was. A download that
+fails or is cancelled keeps the files that verified, and the next one
+asks only for the rest. A big index takes a while: about a second for
+each file.</p>
 <p>A downloaded or referenced set that cannot be read when searching
 (the site is down, or a file fails its digest) is left out of search
 with a warning on standard error, and the others are searched.
