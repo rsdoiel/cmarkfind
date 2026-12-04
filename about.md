@@ -23,7 +23,7 @@ keywords:
   - front matter
   - Markdown Web
 
-date_released: 2026-12-03
+date_released: 2026-12-04
 ---
 
 About this software
@@ -31,11 +31,14 @@ About this software
 
 ## cmarkfind 0.0.4
 
+- indexer build -name NAME FILE.md builds an index set from the pages a Markdown document links to, such as a bookmarks file
+- discover is as polite as a build and reports robots.txt, rate limit headers, gzipped and host-root sitemaps, and an estimate of the time a build or download takes
+- a web build shows its progress on standard error
 - a published index is read at the site's pace: downloads, refreshes, replaces and searches of referenced sets read robots.txt and ask at most once a second; a site's answers (429, 503, a failing robots.txt, 3 failures in a row) stop a run, which keeps the index set held (exit 69); indexer build -pause under 1s is now exit 2
-- no file is fetched twice without need: a failed download keeps what verified, refresh fetches only what is new, replace keeps the held set until the new one is whole; indexer delete removes unfinished downloads and takes a set by the name list shows
-- discover is as polite as a build, reads gzipped sitemaps and those at the host root, and reports robots.txt; a build that robots.txt allows no page of now exits 1
+- no file is fetched twice without need; indexer delete removes unfinished downloads and takes a set by the name list shows
+- a web build that robots.txt allows no page of now exits 1
 - server: a search that has to fetch never delays one that does not
-- a folder reached through a symbolic link is built; programs that embed cmarkfind can follow and cancel a download; needs markdownweb v0.0.11
+- a folder reached through a symbolic link is built; programs that embed cmarkfind can follow and cancel a download; needs markdownweb v0.0.12
 
 ## Authors
 
@@ -62,7 +65,7 @@ cmarkfind is a personal search engine for the Markdown web. It builds an index s
 ## Software Requirements
 
 - Go >= 1.27.4
-- github.com/rsdoiel/markdownweb >= 0.0.11
+- github.com/rsdoiel/markdownweb >= 0.0.12
 - github.com/glebarez/go-sqlite >= 1.23.0
 
 

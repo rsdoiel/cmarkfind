@@ -2,8 +2,8 @@
 title: cmarkfind-exit-status
 section: 7
 header: user manual
-footer: version 0.0.4 fceec98
-date: 2026-12-03
+footer: version 0.0.4 9e49484
+date: 2026-12-04
 author: R. S. Doiel
 ---
 

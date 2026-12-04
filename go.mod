@@ -6,7 +6,7 @@ require (
 	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/glebarez/go-sqlite v1.23.0
 	github.com/mattn/go-isatty v0.0.20
-	github.com/rsdoiel/markdownweb v0.0.12-0.20261204015932-742ca625cd5a
+	github.com/rsdoiel/markdownweb v0.0.12
 	github.com/yuin/goldmark v1.8.7
 	golang.org/x/text v0.44.0
 )

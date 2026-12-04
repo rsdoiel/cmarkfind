@@ -57,7 +57,7 @@ type SetInfo struct {
 	FieldsVersion int
 	IndexDir      string
 	Built         bool
-	Root          string // the folder of a collection; empty for any other set
+	Root          string   // the folder of a collection; empty for any other set
 	DocumentOnly  []string // words the set's index holds without positions
 	NotIndexed    []string // pages the last build left out: too big for an index file
 }

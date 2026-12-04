@@ -20,7 +20,7 @@
 </nav>
 <section id="main-content">
 <h1 id="change-log">Change log</h1>
-<h2 id="v0.0.4-2026-12-03">v0.0.4, 2026-12-03</h2>
+<h2 id="v0.0.4-2026-12-04">v0.0.4, 2026-12-04</h2>
 <ul>
 <li><strong>An index set from a document of links:</strong>
 <code>indexer build -name NAME FILE.md</code> reads the pages every http
@@ -39,9 +39,11 @@ gains <code>FromLinks</code>, <code>NothingRead</code>,
 file given with <code>-name</code> was a usage error.</li>
 <li>A page that is in more than one index set is a hit of each, and each
 hit now names its own set and tier; they all named one of them.</li>
-<li>markdownweb is a commit after v0.0.11
-(<code>fetch.Fetcher.Bar</code>), to be released before cmarkfind.</li>
-<li>markdownweb is v0.0.11 (it was v0.0.7).</li>
+<li>A link titled <code>x</code>, or with a blank title, is read from a
+document of links: <code>[x](URL)</code> in a list item was taken for a
+task list checkbox, and an address such as one on <code>localhost</code>
+or an IP address was left out or altered.</li>
+<li>markdownweb is v0.0.12 (it was v0.0.7).</li>
 <li><strong>A published index is read at the site’s pace.</strong>
 <code>indexer download</code>, <code>reference</code>,
 <code>replace</code>, <code>refresh</code> and searches of referenced
