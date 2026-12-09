@@ -13,7 +13,7 @@ cmarkfind — a personal search engine for the Markdown web
 
 # SYNOPSIS
 
-cmarkfind [-db FILE] VERB [OPTIONS] ARGS
+cmarkfind [-db FILE | -dir DIR] VERB [OPTIONS] ARGS
 
 cmarkfind -help | -version | -license
 
@@ -85,11 +85,12 @@ discover SITE
   cmarkfind-discover(7).
 
 server | server port N | server set NAME VALUE | server show
-: Run a search service for this machine only (127.0.0.1): Markdown, HTML and
+: Run a search service, for this machine only (127.0.0.1) unless the address
+  setting says otherwise: Markdown, HTML and
   JSON results with paging, an OpenSearch description for a browser's search
   box (named by a Link header on every response, for clients that read
   Markdown), and, unless turned off, version and the list of sets. port N runs
-  it once on one port; set and show keep its settings (port, concurrency,
+  it once on one port; set and show keep its settings (port, address, hosts, concurrency,
   results, css, info, title) in the index file. See cmarkfind-server(7).
 
 indexer delete [OPTIONS] INDEX-SET
@@ -111,9 +112,17 @@ help [TOPIC]
 # OPTIONS
 
 -db FILE
-: The index file. Default: the CMARKFIND_DB variable, else cmarkfind/corpus.db
-  in the user's data directory. indexer build creates it; search and list need
-  it.
+: The index file. It beats everything else. indexer build creates it; search and
+  list need it.
+
+-dir DIR
+: A folder that holds the index file (corpus.db) and the indexes (index/), so a
+  service or a research workspace names one thing. indexer build makes the folder;
+  other verbs need it to exist. Without -db or -dir the choice is, first that
+  applies: the CMARKFIND_DB variable (a file), the CMARKFIND_DIR variable (a
+  folder), a .cmarkfind folder in the working directory (that one only, never a
+  parent's, and only if it exists), else cmarkfind in the user's data directory.
+  server show says which it used. CMARKFIND_INDEX still names the indexes alone.
 
 -help, -version, -license
 : Show the help, the version or the license.

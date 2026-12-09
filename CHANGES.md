@@ -1,6 +1,13 @@
 
 # Change log
 
+## Unreleased
+
+- **`server` can serve a network** (#5). The `address` setting (`server set address 0.0.0.0`; default `127.0.0.1`, this machine only) and the `hosts` setting (`server set hosts harvey.local,harvey.lan`: Host names answered beside `localhost` and `127.0.0.1`, with the listener's port, or `NAME:PORT` exactly). Beyond loopback `info` is off until it is set on, and a warning on standard error says there is no login and no TLS. An address that cannot be bound is exit 73. `server.ListenAddr` is the library call.
+- `/opensearch.xml` names the host and scheme a client used when a proxy on the same machine sends `X-Forwarded-Host` and `X-Forwarded-Proto` (the first value of a chain; read only from this machine, only when well formed). Behind a proxy that sends the service's own Host the description named `127.0.0.1`.
+- **A directory for the index file and the indexes** (#13): `-dir DIR`, the `CMARKFIND_DIR` variable and a `.cmarkfind` folder in the working directory (that one only, when it exists) beside `-db` and `CMARKFIND_DB`. `server show` says which file it used and why. `corpus.Locate` is the library call; `corpus.PathFromEnv` follows the same order.
+
+
 ## v0.0.4, 2026-12-04
 
 - **An index set from a document of links:** `indexer build -name NAME FILE.md` reads the pages every http and https link of a Markdown document names, each at its own address (a bookmarks file becomes searchable). The pause and `robots.txt` apply to each host; an answer that would stop the build of a site drops only that host, redirects to it included. The report names the failed links and dropped hosts (`failures`, `dropped_hosts` and `kept` in `-json`). A held set is kept when no page can be read and removed when `robots.txt` allows none. `indexer replace NAME` reads the document again. For a program that embeds cmarkfind: `corpus.DB.FillLinks`, and `corpus.FillReport` gains `FromLinks`, `NothingRead`, `Kept`, `Failures` and `Dropped`. A file given with `-name` was a usage error.
