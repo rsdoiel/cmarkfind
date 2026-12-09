@@ -27,11 +27,11 @@ var ErrConfig = errors.New("bad configuration")
  * list joined by commas; package server checks them.
  */
 type Config struct {
-	File     string // the configuration file, whether or not it is there
-	CorpusDB string // the index file
-	IndexDir string // the directory of the indexes
-	Found    bool   // the file is there
-	Server   map[string]string
+	File      string // the configuration file, whether or not it is there
+	IndexFile string // the index file
+	IndexDir  string // the directory of the indexes
+	Found     bool   // the file is there
+	Server    map[string]string
 }
 
 /** ConfigDir returns the configuration directory and says why: the
@@ -77,10 +77,10 @@ func ConfigDir() (string, string) {
  */
 func ReadConfig(dir string) (Config, error) {
 	c := Config{
-		File:     filepath.Join(dir, ConfigName),
-		CorpusDB: filepath.Join(dir, "corpus.db"),
-		IndexDir: filepath.Join(dir, "index"),
-		Server:   map[string]string{},
+		File:      filepath.Join(dir, ConfigName),
+		IndexFile: filepath.Join(dir, "index.db"),
+		IndexDir:  filepath.Join(dir, "index"),
+		Server:    map[string]string{},
 	}
 	f, err := os.Open(c.File)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -118,7 +118,7 @@ func ReadConfig(dir string) (Config, error) {
 	}
 	err = eachKey(root, "", func(key string, v *yaml.Node) error {
 		switch key {
-		case "corpus_db", "index_dir":
+		case "index_file", "index_dir":
 			p, ok := scalar(v)
 			if !ok || p == "" {
 				return fmt.Errorf("%s: not a path", key)
@@ -126,8 +126,8 @@ func ReadConfig(dir string) (Config, error) {
 			if !filepath.IsAbs(p) {
 				p = filepath.Join(dir, p)
 			}
-			if key == "corpus_db" {
-				c.CorpusDB = p
+			if key == "index_file" {
+				c.IndexFile = p
 			} else {
 				c.IndexDir = p
 			}
@@ -154,7 +154,7 @@ func ReadConfig(dir string) (Config, error) {
 				return nil
 			})
 		default:
-			return fmt.Errorf("%q is not a key (corpus_db, index_dir, server)", key)
+			return fmt.Errorf("%q is not a key (index_file, index_dir, server)", key)
 		}
 		return nil
 	})
@@ -204,7 +204,7 @@ func eachKey(n *yaml.Node, prefix string, fn func(string, *yaml.Node) error) err
 const configTemplate = `# cmarkfind configuration. Paths are relative to this file's directory and are
 # taken as written: ~ and $NAME are not expanded. A key left out or commented
 # has its default. See cmarkfind-server(7).
-corpus_db: corpus.db   # the index file
+index_file: index.db   # the index file
 index_dir: index       # the indexes
 server:
   address: 127.0.0.1   # one IP address; 0.0.0.0 or "::" opens it to the network

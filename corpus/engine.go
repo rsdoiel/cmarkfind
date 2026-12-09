@@ -107,7 +107,7 @@ func (d *DB) claimDir(ctx context.Context) error {
  *   string — the directory
  *
  * Example:
- *   d := corpus.DefaultIndexDir("/home/me/.local/share/cmarkfind/corpus.db") // ".../cmarkfind/index"
+ *   d := corpus.DefaultIndexDir("/home/me/.local/share/cmarkfind/index.db") // ".../cmarkfind/index"
  */
 func DefaultIndexDir(dbFile string) string {
 	if d := os.Getenv("CMARKFIND_INDEX"); d != "" {

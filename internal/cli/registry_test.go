@@ -120,7 +120,7 @@ func TestVerbFlagsAreReadFromTheVerbs(t *testing.T) {
 func TestReadingTheFlagsHasNoSideEffects(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
-	t.Setenv("CMARKFIND_DB", filepath.Join(dir, "corpus.db"))
+	t.Setenv("CMARKFIND_DB", filepath.Join(dir, "index.db"))
 	t.Setenv("CMARKFIND_INDEX", filepath.Join(dir, "index"))
 	for _, v := range verbSpecs() {
 		for _, name := range v.Paths() {

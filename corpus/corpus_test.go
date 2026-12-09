@@ -48,7 +48,7 @@ func s(v string) *string { return &v }
 
 func open(t *testing.T) (*DB, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "corpus.db") // a real file, not :memory:
+	path := filepath.Join(t.TempDir(), "index.db") // a real file, not :memory:
 	db, err := Open(path)
 	if err != nil {
 		t.Fatal(err)

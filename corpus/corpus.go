@@ -78,7 +78,7 @@ type DB struct {
  *           schema, ErrLocked when another program holds it
  *
  * Example:
- *   db, err := corpus.Open("corpus.db")
+ *   db, err := corpus.Open("index.db")
  */
 func Open(path string) (*DB, error) {
 	dsn := "file:" + (&url.URL{Path: path}).EscapedPath() + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"

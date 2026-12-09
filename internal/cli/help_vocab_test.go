@@ -20,10 +20,9 @@ var retired = regexp.MustCompile(`(?i)(^|[^a-z-])(fill|fills|filled|filling|forg
 // kept lists lines that may hold a retired word, each with its reason. A line
 // matches when it contains the text.
 var kept = []struct{ text, why string }{
-	{"cmarkfind/corpus.db", "the default file name, which the program still uses"},
-	{"corpus_db", "the configuration file's key, as cmarkfind.yaml spells it"},
-	{"(corpus.db)", "the file name inside a -dir folder"},
-	{"(DIR/corpus.db)", "the file name inside a -dir folder"},
+	{"cmarkfind/index.db", "the default file name, which the program still uses"},
+	{"(index.db)", "the file name inside a -dir folder"},
+	{"(DIR/index.db)", "the file name inside a -dir folder"},
 	{"/stats says", "the server's address /stats"},
 	{"exclude a bound", "a range bound in the query syntax"},
 	{"exclude it", "a range bound in the query syntax"},

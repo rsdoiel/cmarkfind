@@ -440,7 +440,7 @@ in the user's data directory. A file that is there is never changed: init says
 so and exits 0. With -json the result is {"file": PATH, "written": BOOL}. init
 takes no -db and no -dir.
 
-The file names the index file (corpus_db), the directory of the indexes
+The file names the index file (index_file), the directory of the indexes
 (index_dir) and, under server, the service's settings. Paths are relative to
 the file's directory; ~ and variables are not expanded. This version does not
 read the file yet.
@@ -999,11 +999,11 @@ the set is built and kept in a folder beside the file (cmarkfind-indexer(7));
 that index holds the text that searches and snippets use. Nothing leaves the
 machine when you search.
 
-The file is named, in this order, by -db FILE, by -dir DIR (DIR/corpus.db), by
+The file is named, in this order, by -db FILE, by -dir DIR (DIR/index.db), by
 the CMARKFIND_DB variable, by the CMARKFIND_DIR variable (a folder, as -dir), by a
 folder named .cmarkfind in the working directory (that one only, never a
 parent's, and only when it exists: a research workspace keeps its own), or it is
-cmarkfind/corpus.db in your user data directory. A service names one folder with
+cmarkfind/index.db in your user data directory. A service names one folder with
 CMARKFIND_DIR; server show says which was used and why. indexer build creates it
 (and its folder);
 search and list need it to exist. Several programs may open it at once (WAL

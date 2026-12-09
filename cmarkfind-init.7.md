@@ -24,7 +24,7 @@ in the user's data directory. A file that is there is never changed: init says
 so and exits 0. With -json the result is {"file": PATH, "written": BOOL}. init
 takes no -db and no -dir.
 
-The file names the index file (corpus_db), the directory of the indexes
+The file names the index file (index_file), the directory of the indexes
 (index_dir) and, under server, the service's settings. Paths are relative to
 the file's directory; ~ and variables are not expanded. This version does not
 read the file yet.

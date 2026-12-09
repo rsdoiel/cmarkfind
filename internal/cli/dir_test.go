@@ -31,7 +31,7 @@ func TestDirHoldsTheIndexFileAndTheIndexesAndBuildCreatesIt(t *testing.T) {
 	if r := do(t, "-dir", dir, "indexer", "build", localSite(t)); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	for _, p := range []string{"corpus.db", "index"} {
+	for _, p := range []string{"index.db", "index"} {
 		if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
 			t.Errorf("-dir %s lacks %s: %v", dir, p, err)
 		}
@@ -62,7 +62,7 @@ func TestTheEnvironmentDirAndTheWorkingDirectoryStoreAreFound(t *testing.T) {
 	if r := do(t, "indexer", "build", localSite(t)); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	if _, err := os.Stat(filepath.Join(env, "corpus.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(env, "index.db")); err != nil {
 		t.Errorf("CMARKFIND_DIR not used: %v", err)
 	}
 	t.Setenv("CMARKFIND_DIR", "")
@@ -74,7 +74,7 @@ func TestTheEnvironmentDirAndTheWorkingDirectoryStoreAreFound(t *testing.T) {
 	if r := do(t, "indexer", "build", localSite(t)); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	if _, err := os.Stat(filepath.Join(ws, ".cmarkfind", "corpus.db")); err != nil {
+	if _, err := os.Stat(filepath.Join(ws, ".cmarkfind", "index.db")); err != nil {
 		t.Errorf("./.cmarkfind not used: %v", err)
 	}
 	if r := do(t, "search", "otter"); r.code != 0 || !strings.Contains(r.out, "Otters") {
@@ -104,12 +104,12 @@ func TestServerShowSaysWhichIndexFileItReadsAndWhy(t *testing.T) {
 	dir := filepath.Join(ws, "store")
 	do(t, "-dir", dir, "indexer", "build", localSite(t))
 	r := do(t, "-dir", dir, "server", "show")
-	if want := "index file " + filepath.Join(dir, "corpus.db") + " (from -dir)"; !strings.Contains(r.out, want) {
+	if want := "index file " + filepath.Join(dir, "index.db") + " (from -dir)"; !strings.Contains(r.out, want) {
 		t.Errorf("show lacks %q:\n%s", want, r.out)
 	}
 	j := parseJSON(t, do(t, "-dir", dir, "server", "show", "-json").out)
 	f, _ := j["index_file"].(map[string]any)
-	if f["path"] != filepath.Join(dir, "corpus.db") || f["from"] != "-dir" {
+	if f["path"] != filepath.Join(dir, "index.db") || f["from"] != "-dir" {
 		t.Errorf("index_file in JSON: %v", j["index_file"])
 	}
 }

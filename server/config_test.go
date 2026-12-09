@@ -67,7 +67,7 @@ func TestTheStartingFileIsTheDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, _, err := server.ConfigSettings(c)
-	if err != nil || !reflect.DeepEqual(s, server.Defaults()) || c.CorpusDB != filepath.Join(d, "corpus.db") || c.IndexDir != filepath.Join(d, "index") {
+	if err != nil || !reflect.DeepEqual(s, server.Defaults()) || c.IndexFile != filepath.Join(d, "index.db") || c.IndexDir != filepath.Join(d, "index") {
 		t.Errorf("%#v %#v %v", c, s, err)
 	}
 	if _, set := c.Server["info"]; set {

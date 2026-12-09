@@ -23,7 +23,7 @@ import (
  *   string — the directory
  *
  * Example:
- *   d := cli.DefaultIndexDir("/home/me/.local/share/cmarkfind/corpus.db") // ".../cmarkfind/index"
+ *   d := cli.DefaultIndexDir("/home/me/.local/share/cmarkfind/index.db") // ".../cmarkfind/index"
  */
 func DefaultIndexDir(dbFile string) string { return corpus.DefaultIndexDir(dbFile) }
 

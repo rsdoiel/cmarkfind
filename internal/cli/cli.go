@@ -26,7 +26,7 @@ import (
 const appName = "cmarkfind"
 
 /** DefaultDB returns where the corpus lives when neither -db nor CMARKFIND_DB
- * names it: cmarkfind/corpus.db in the user's data directory
+ * names it: cmarkfind/index.db in the user's data directory
  * ($XDG_DATA_HOME or ~/.local/share on Linux, ~/Library/Application Support on
  * macOS, %LocalAppData% on Windows).
  *
@@ -34,7 +34,7 @@ const appName = "cmarkfind"
  *   string — the path
  *
  * Example:
- *   p := cli.DefaultDB() // "/home/me/.local/share/cmarkfind/corpus.db"
+ *   p := cli.DefaultDB() // "/home/me/.local/share/cmarkfind/index.db"
  */
 func DefaultDB() string { return corpus.DefaultPath() }
 

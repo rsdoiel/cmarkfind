@@ -34,12 +34,12 @@ func TestLocateFollowsTheOrderAndSaysWhy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("CMARKFIND_DIR", "/env/dir")
-	t.Setenv("CMARKFIND_DB", "/env/db/corpus.db")
+	t.Setenv("CMARKFIND_DB", "/env/db/index.db")
 	steps := []struct {
 		db, dir, path, why string
 	}{
 		{"/flag/x.db", "/flag/dir", "/flag/x.db", "-db"},
-		{"", "/flag/dir", "/flag/dir/corpus.db", "-dir"}, // a flag beats a variable
+		{"", "/flag/dir", "/flag/dir/index.db", "-dir"}, // a flag beats a variable
 	}
 	for _, s := range steps {
 		if p, why := corpus.Locate(s.db, s.dir); p != s.path || why != s.why {
@@ -47,25 +47,25 @@ func TestLocateFollowsTheOrderAndSaysWhy(t *testing.T) {
 		}
 	}
 	t.Setenv("CMARKFIND_DB", "")
-	if p, why := corpus.Locate("", "/flag/dir"); p != "/flag/dir/corpus.db" || why != "-dir" {
+	if p, why := corpus.Locate("", "/flag/dir"); p != "/flag/dir/index.db" || why != "-dir" {
 		t.Errorf("-dir: %q, %q", p, why)
 	}
-	if p, why := corpus.Locate("", ""); p != "/env/dir/corpus.db" || why != "CMARKFIND_DIR" {
+	if p, why := corpus.Locate("", ""); p != "/env/dir/index.db" || why != "CMARKFIND_DIR" {
 		t.Errorf("CMARKFIND_DIR: %q, %q", p, why)
 	}
 	t.Setenv("CMARKFIND_DIR", "")
-	if p, why := corpus.Locate("", ""); p != filepath.Join(local, "corpus.db") || why != "./.cmarkfind" {
+	if p, why := corpus.Locate("", ""); p != filepath.Join(local, "index.db") || why != "./.cmarkfind" {
 		t.Errorf("working directory: %q, %q", p, why)
 	}
 	os.Remove(local)
-	if p, why := corpus.Locate("", ""); p != filepath.Join(cwd, "xdg", "cmarkfind", "corpus.db") || why != "default" {
+	if p, why := corpus.Locate("", ""); p != filepath.Join(cwd, "xdg", "cmarkfind", "index.db") || why != "default" {
 		t.Errorf("default: %q, %q", p, why)
 	}
 }
 
 func TestALocalDirectoryIsOnlyTheOneInTheWorkingDirectoryAndOnlyWhenItIsADirectory(t *testing.T) {
 	cwd := inCwd(t)
-	def := filepath.Join(cwd, "xdg", "cmarkfind", "corpus.db")
+	def := filepath.Join(cwd, "xdg", "cmarkfind", "index.db")
 	os.WriteFile(filepath.Join(cwd, ".cmarkfind"), []byte("a file"), 0o644) // a file is not a directory
 	if p, why := corpus.Locate("", ""); p != def || why != "default" {
 		t.Errorf("a file named .cmarkfind: %q, %q", p, why)
@@ -108,9 +108,9 @@ func TestTheIndexesLiveBesideTheIndexFileInThatDirectory(t *testing.T) {
 
 func TestAnIndexFileFromTheVariableBeatsADirectoryFromTheVariable(t *testing.T) {
 	inCwd(t)
-	t.Setenv("CMARKFIND_DB", "/env/db/corpus.db")
+	t.Setenv("CMARKFIND_DB", "/env/db/index.db")
 	t.Setenv("CMARKFIND_DIR", "/env/dir")
-	if p, why := corpus.Locate("", ""); p != "/env/db/corpus.db" || why != "CMARKFIND_DB" {
+	if p, why := corpus.Locate("", ""); p != "/env/db/index.db" || why != "CMARKFIND_DB" {
 		t.Errorf("%q, %q", p, why)
 	}
 }

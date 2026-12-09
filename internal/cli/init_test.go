@@ -20,10 +20,10 @@ func TestInitWritesTheFileWhereTheConfigurationIsLookedFor(t *testing.T) {
 			t.Fatalf("%+v", r)
 		}
 		data, err := os.ReadFile(p)
-		if err != nil || !strings.Contains(string(data), "\ncorpus_db: corpus.db ") {
+		if err != nil || !strings.Contains(string(data), "\nindex_file: index.db ") {
 			t.Fatalf("%s %v", data, err)
 		}
-		if _, err := os.Stat(filepath.Join(dir, "corpus.db")); err == nil {
+		if _, err := os.Stat(filepath.Join(dir, "index.db")); err == nil {
 			t.Error("init made an index file")
 		}
 	}

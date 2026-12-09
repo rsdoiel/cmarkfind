@@ -7,7 +7,7 @@ import (
 )
 
 /** DefaultPath returns where the corpus lives when nothing names it:
- * cmarkfind/corpus.db in the user's data directory ($XDG_DATA_HOME or
+ * cmarkfind/index.db in the user's data directory ($XDG_DATA_HOME or
  * ~/.local/share on Linux, ~/Library/Application Support on macOS,
  * %LocalAppData% on Windows). cmarkfind and cmarkbrowser both use it, so they
  * find the same file.
@@ -16,7 +16,7 @@ import (
  *   string — the path
  *
  * Example:
- *   p := corpus.DefaultPath() // "/home/me/.local/share/cmarkfind/corpus.db"
+ *   p := corpus.DefaultPath() // "/home/me/.local/share/cmarkfind/index.db"
  */
 func DefaultPath() string {
 	var base string
@@ -33,7 +33,7 @@ func DefaultPath() string {
 			base = filepath.Join(home, ".local", "share")
 		}
 	}
-	return filepath.Join(base, "cmarkfind", "corpus.db")
+	return filepath.Join(base, "cmarkfind", "index.db")
 }
 
 // LocalDirName is the folder a research workspace keeps its own index file and
@@ -56,24 +56,24 @@ const LocalDirName = ".cmarkfind"
  *   string — where it came from: -db, -dir, CMARKFIND_DB, CMARKFIND_DIR, ./.cmarkfind or default
  *
  * Example:
- *   p, why := corpus.Locate("", "") // "/home/me/.local/share/cmarkfind/corpus.db", "default"
+ *   p, why := corpus.Locate("", "") // "/home/me/.local/share/cmarkfind/index.db", "default"
  */
 func Locate(dbFlag, dirFlag string) (string, string) {
 	switch {
 	case dbFlag != "":
 		return dbFlag, "-db"
 	case dirFlag != "":
-		return filepath.Join(dirFlag, "corpus.db"), "-dir"
+		return filepath.Join(dirFlag, "index.db"), "-dir"
 	}
 	if p := os.Getenv("CMARKFIND_DB"); p != "" {
 		return p, "CMARKFIND_DB"
 	}
 	if d := os.Getenv("CMARKFIND_DIR"); d != "" {
-		return filepath.Join(d, "corpus.db"), "CMARKFIND_DIR"
+		return filepath.Join(d, "index.db"), "CMARKFIND_DIR"
 	}
 	if fi, err := os.Stat(LocalDirName); err == nil && fi.IsDir() {
 		if abs, err := filepath.Abs(LocalDirName); err == nil {
-			return filepath.Join(abs, "corpus.db"), "./" + LocalDirName
+			return filepath.Join(abs, "index.db"), "./" + LocalDirName
 		}
 	}
 	return DefaultPath(), "default"

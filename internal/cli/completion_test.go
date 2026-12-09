@@ -171,10 +171,10 @@ func TestBashCompletesForReal(t *testing.T) {
 
 func TestBashCompletesFileNamesAfterTheFileFlags(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "corpus.db"), nil, 0o644)
+	os.WriteFile(filepath.Join(dir, "index.db"), nil, 0o644)
 	t.Chdir(dir)
-	got := bashReplies(t, script(t, "bash"), "-db cor")
-	if strings.Join(got, " ") != "corpus.db" {
+	got := bashReplies(t, script(t, "bash"), "-db ind")
+	if strings.Join(got, " ") != "index.db" {
 		t.Errorf("file completion after -db: %v", got)
 	}
 }

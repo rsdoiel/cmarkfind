@@ -77,7 +77,7 @@ func tomatoPages(n int) map[string]string {
 func openCorpus(t *testing.T) *corpus.DB {
 	t.Helper()
 	t.Setenv("CMARKFIND_INDEX", "")
-	db, err := corpus.Open(filepath.Join(t.TempDir(), "corpus.db"))
+	db, err := corpus.Open(filepath.Join(t.TempDir(), "index.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

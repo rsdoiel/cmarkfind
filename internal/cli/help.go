@@ -132,7 +132,7 @@ help [TOPIC]
   list need it.
 
 -dir DIR
-: A folder that holds the index file (corpus.db) and the indexes (index/), so a
+: A folder that holds the index file (index.db) and the indexes (index/), so a
   service or a research workspace names one thing. indexer build makes the folder;
   other verbs need it to exist. Without -db or -dir the choice is, first that
   applies: the CMARKFIND_DB variable (a file), the CMARKFIND_DIR variable (a

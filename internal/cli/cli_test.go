@@ -45,7 +45,7 @@ func localSite(t *testing.T) string {
 	return root
 }
 
-func dbPath(t *testing.T) string { return filepath.Join(t.TempDir(), "sub", "corpus.db") }
+func dbPath(t *testing.T) string { return filepath.Join(t.TempDir(), "sub", "index.db") }
 
 func filled(t *testing.T) string {
 	t.Helper()
@@ -260,7 +260,7 @@ func TestTheDefaultIsInTheUserDataDirectory(t *testing.T) {
 	t.Setenv("CMARKFIND_DB", "")
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("HOME", data) // for platforms that do not read XDG_DATA_HOME
-	if got := DefaultDB(); !strings.HasPrefix(got, data) || filepath.Base(got) != "corpus.db" || filepath.Base(filepath.Dir(got)) != "cmarkfind" {
+	if got := DefaultDB(); !strings.HasPrefix(got, data) || filepath.Base(got) != "index.db" || filepath.Base(filepath.Dir(got)) != "cmarkfind" {
 		t.Errorf("DefaultDB() = %q", got)
 	}
 }
