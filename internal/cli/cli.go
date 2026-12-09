@@ -42,6 +42,7 @@ func DefaultDB() string { return corpus.DefaultPath() }
 type out struct {
 	stdout, stderr io.Writer
 	json           bool
+	fileFrom       string        // where the index file's path came from (corpus.Locate)
 	probing        bool          // verbFlags: stop at parse and keep the FlagSet
 	probed         *flag.FlagSet // the FlagSet parse was asked to read
 }
@@ -82,7 +83,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
  */
 func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	o := &out{stdout: stdout, stderr: stderr}
-	dbFile := os.Getenv("CMARKFIND_DB")
+	var dbFlag, dirFlag string
 	help := func() {
 		fmt.Fprint(stdout, cmarkfind.FmtHelp(HelpText, appName, cmarkfind.Version, cmarkfind.ReleaseDate, cmarkfind.ReleaseHash))
 	}
@@ -118,7 +119,17 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer) in
 				}
 				val, args = args[0], args[1:]
 			}
-			dbFile = val
+			dbFlag = val
+			continue
+		case "dir":
+			args = args[1:]
+			if !hasVal {
+				if len(args) == 0 {
+					return o.fail(fmt.Errorf("%w: -dir needs a directory", ErrUsage))
+				}
+				val, args = args[0], args[1:]
+			}
+			dirFlag = val
 			continue
 		}
 		return o.fail(fmt.Errorf("%w: unknown option %s", ErrUsage, args[0]))
@@ -126,9 +137,8 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if len(args) == 0 {
 		return o.fail(fmt.Errorf("%w: no verb (%s)", ErrUsage, verbList()))
 	}
-	if dbFile == "" {
-		dbFile = DefaultDB()
-	}
+	dbFile, why := corpus.Locate(dbFlag, dirFlag)
+	o.fileFrom = why
 	verb, rest := args[0], args[1:]
 	switch verb {
 	case "help":

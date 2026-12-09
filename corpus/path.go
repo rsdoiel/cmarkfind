@@ -36,7 +36,52 @@ func DefaultPath() string {
 	return filepath.Join(base, "cmarkfind", "corpus.db")
 }
 
-/** PathFromEnv returns the CMARKFIND_DB variable when it is set, else DefaultPath.
+// LocalDirName is the folder a research workspace keeps its own index file and
+// indexes in; Locate uses it when it is in the working directory.
+const LocalDirName = ".cmarkfind"
+
+/** Locate returns the index file to use and says why. The index file and the
+ * indexes (the folder index/ beside it) live in one directory, and the first
+ * of these names it: the -db file, the -dir directory, the CMARKFIND_DB
+ * variable (a file), the CMARKFIND_DIR variable, a .cmarkfind directory in the
+ * working directory (only that one, never a parent's, and only when it exists),
+ * and cmarkfind/ in the user's data directory. Nothing is created.
+ *
+ * Parameters:
+ *   dbFlag (string)  — the -db option, or ""
+ *   dirFlag (string) — the -dir option, or ""
+ *
+ * Returns:
+ *   string — the index file
+ *   string — where it came from: -db, -dir, CMARKFIND_DB, CMARKFIND_DIR, ./.cmarkfind or default
+ *
+ * Example:
+ *   p, why := corpus.Locate("", "") // "/home/me/.local/share/cmarkfind/corpus.db", "default"
+ */
+func Locate(dbFlag, dirFlag string) (string, string) {
+	switch {
+	case dbFlag != "":
+		return dbFlag, "-db"
+	case dirFlag != "":
+		return filepath.Join(dirFlag, "corpus.db"), "-dir"
+	}
+	if p := os.Getenv("CMARKFIND_DB"); p != "" {
+		return p, "CMARKFIND_DB"
+	}
+	if d := os.Getenv("CMARKFIND_DIR"); d != "" {
+		return filepath.Join(d, "corpus.db"), "CMARKFIND_DIR"
+	}
+	if fi, err := os.Stat(LocalDirName); err == nil && fi.IsDir() {
+		if abs, err := filepath.Abs(LocalDirName); err == nil {
+			return filepath.Join(abs, "corpus.db"), "./" + LocalDirName
+		}
+	}
+	return DefaultPath(), "default"
+}
+
+/** PathFromEnv returns the index file the environment and the working directory
+ * name, as Locate says with no options: CMARKFIND_DB, CMARKFIND_DIR, a
+ * .cmarkfind directory here, else DefaultPath.
  *
  * Returns:
  *   string — the path
@@ -45,8 +90,6 @@ func DefaultPath() string {
  *   p := corpus.PathFromEnv()
  */
 func PathFromEnv() string {
-	if p := os.Getenv("CMARKFIND_DB"); p != "" {
-		return p
-	}
-	return DefaultPath()
+	p, _ := Locate("", "")
+	return p
 }

@@ -22,10 +22,10 @@ var completionShells = []string{"bash", "powershell"}
 
 // completionFileFlags take a file or folder name, so completion offers files
 // after them. Each must be a value flag of some verb, or -db (a test checks).
-var completionFileFlags = []string{"db"}
+var completionFileFlags = []string{"db", "dir"}
 
 // completionGlobalFlags go before the verb.
-var completionGlobalFlags = []string{"-db", "-help", "-json", "-license", "-version"}
+var completionGlobalFlags = []string{"-db", "-dir", "-help", "-json", "-license", "-version"}
 
 var nonIdent = regexp.MustCompile(`[^A-Za-z0-9_]`)
 
@@ -55,7 +55,7 @@ func flagWords(path string) ([]string, error) {
 // valueFlagWords are the flags that take a value, in the one-dash and two-dash
 // forms, and the subset of them that take a file name.
 func valueFlagWords() (all, nonFile []string, err error) {
-	seen := map[string]bool{"db": true}
+	seen := map[string]bool{"db": true, "dir": true}
 	for _, v := range verbSpecs() {
 		for _, path := range v.Paths() {
 			fl, err := verbFlags(path)

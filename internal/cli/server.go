@@ -119,10 +119,11 @@ func (o *out) serverShow(ctx context.Context, dbFile string, args []string) erro
 		for _, n := range server.SettingNames {
 			m[n] = map[string]any{"value": settingValue(n, s), "stored": stored[n]}
 		}
-		b, _ := json.Marshal(map[string]any{"settings": m})
+		b, _ := json.Marshal(map[string]any{"index_file": map[string]any{"path": dbFile, "from": o.fileFrom}, "settings": m})
 		fmt.Fprintf(o.stdout, "%s\n", b)
 		return nil
 	}
+	fmt.Fprintf(o.stdout, "index file %s (from %s)\n", dbFile, o.fileFrom)
 	for _, n := range server.SettingNames {
 		fmt.Fprintln(o.stdout, settingLine(n, s, stored))
 	}

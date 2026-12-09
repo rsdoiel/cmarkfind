@@ -101,7 +101,7 @@ func TestTheFileFlagsAreRealValueFlags(t *testing.T) {
 		}
 	}
 	for _, name := range completionFileFlags {
-		if isBool, ok := kinds[name]; name != "db" && (!ok || isBool) {
+		if isBool, ok := kinds[name]; name != "db" && name != "dir" && (!ok || isBool) {
 			t.Errorf("-%s is listed as a file flag but no verb has it as a value flag", name)
 		}
 	}
@@ -142,7 +142,7 @@ func bashReplies(t *testing.T, scriptText, typed string) []string {
 var completionCases = []struct{ typed, want string }{
 	{"", "completion discover help indexer list search search-set server"},
 	{"in", "indexer"},
-	{"-", "-db -help -json -license -version"},
+	{"-", "-db -dir -help -json -license -version"},
 	{"-db x.db se", "search search-set server"},
 	{"-db x.db ", "completion discover help indexer list search search-set server"},
 	{"indexer build -m", "-max-pages"},
