@@ -17,7 +17,7 @@ func specNames() []string {
 }
 
 func TestTheRegistryNamesEveryVerb(t *testing.T) {
-	want := "completion discover help indexer list search search-set server"
+	want := "completion discover help indexer init list search search-set server"
 	got := specNames()
 	sort.Strings(got)
 	if strings.Join(got, " ") != want {

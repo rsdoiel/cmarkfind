@@ -30,6 +30,13 @@ indexes are folders beside it.
 
 # VERBS
 
+init
+: Write a starting configuration file, cmarkfind.yaml, in the directory the
+  CMARKFIND_DIR variable names, else .cmarkfind in the working directory when
+  there is one, else cmarkfind in the user's data directory. A file that is
+  there is left as it is. This version does not read the file yet. See
+  cmarkfind-init(7).
+
 indexer build [OPTIONS] SOURCE | FOLDER SITE-URL
 : Build an index set from the pages a site's table of contents lists. SOURCE is
   a folder (a site on disk, nothing fetched) or an http:// or https:// address

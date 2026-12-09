@@ -21,7 +21,7 @@ MAN_PAGES_3 = $(patsubst %.3.md,%.3,$(wildcard *.3.md))
 
 # TOPICS names the help topics, as `cmarkfind help index` lists them (a test checks
 # this). Each is written to cmarkfind-TOPIC.7.md by `make build`.
-TOPICS = indexer-build search search-set list discover indexer server indexer-delete completion query db exit-status
+TOPICS = init indexer-build search search-set list discover indexer server indexer-delete completion query db exit-status
 
 MAN_PAGES_7 = $(foreach p,$(PROGRAMS),$(addprefix $(p)-,$(addsuffix .7,$(TOPICS))))
 

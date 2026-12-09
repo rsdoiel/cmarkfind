@@ -68,6 +68,7 @@ func (v verbSpec) Paths() []string {
  */
 func verbSpecs() []verbSpec {
 	specs := []verbSpec{
+		{Name: "init", run: (*out).initVerb},
 		{Name: "search", run: (*out).search},
 		{Name: "search-set", run: (*out).searchSet},
 		{Name: "list", run: (*out).list},

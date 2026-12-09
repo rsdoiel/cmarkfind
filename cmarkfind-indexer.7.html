@@ -127,10 +127,11 @@ leaves that page out, warns on standard error with its address, and goes
 on; the page is not searchable. list INDEX-SET lists such pages as “not
 indexed”.</p>
 <p>The indexes are kept in the folder named by the CMARKFIND_INDEX
-variable, else a folder named index beside the index file (so -db moves
-both), one folder under sets/ in it for each set. indexer delete removes
-the set’s index with the set. An older cmarkfind kept one index for all
-the pages at the top of that folder; the first build removes it.</p>
+variable, else a folder named index beside the index file (so -db and
+-dir move both), one folder under sets/ in it for each set. indexer
+delete removes the set’s index with the set. An older cmarkfind kept one
+index for all the pages at the top of that folder; the first build
+removes it.</p>
 <p>The folder is the index file’s own: the first index file to build
 into it writes a small file, .cmarkfind-owner, naming itself, and a
 second index file pointed at the same folder is refused (exit 78)

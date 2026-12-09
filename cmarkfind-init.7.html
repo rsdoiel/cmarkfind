@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>cmarkfind-init(7) — cmarkfind</title>
+    <link rel="alternate" type="text/markdown" href="cmarkfind-init.7.md">
+    <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/cmarkfind">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content">
+<h1 id="name">NAME</h1>
+<p>cmarkfind-init — write a starting configuration file</p>
+<h1 id="synopsis">SYNOPSIS</h1>
+<p>cmarkfind init [-json]</p>
+<h1 id="description">DESCRIPTION</h1>
+<p>init writes a starting configuration file, cmarkfind.yaml, and prints
+its path. The directory is the first of: the CMARKFIND_DIR variable
+(made when it is not there), a .cmarkfind directory in the working
+directory, and cmarkfind in the user’s data directory. A file that is
+there is never changed: init says so and exits 0. With -json the result
+is {“file”: PATH, “written”: BOOL}. init takes no -db and no -dir.</p>
+<p>The file names the index file (corpus_db), the directory of the
+indexes (index_dir) and, under server, the service’s settings. Paths are
+relative to the file’s directory; ~ and variables are not expanded. This
+version does not read the file yet.</p>
+<p>indexer build writes the same file when it makes the default
+directory.</p>
+<h1 id="exit-status">EXIT STATUS</h1>
+<p>0, also when the file is there; 2 for an argument or option it does
+not take; 73 when the directory or file cannot be made; 77 when the
+system refuses it. See cmarkfind-exit-status(7).</p>
+<h1 id="examples">EXAMPLES</h1>
+<pre><code>cmarkfind init
+CMARKFIND_DIR=/media/search cmarkfind init
+mkdir .cmarkfind &amp;&amp; cmarkfind init</code></pre>
+<h1 id="see-also">SEE ALSO</h1>
+<p>cmarkfind(1), cmarkfind-server(7), cmarkfind-db(7)</p>
+</section>
+<footer>
+<p>cmarkfind. This page is also published as <a href="cmarkfind-init.7.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

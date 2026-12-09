@@ -20,6 +20,31 @@
 </nav>
 <section id="main-content">
 <h1 id="change-log">Change log</h1>
+<h2 id="unreleased">Unreleased</h2>
+<ul>
+<li><strong><code>server</code> can serve a network</strong> (#5). The
+<code>address</code> setting (<code>server set address 0.0.0.0</code>;
+default <code>127.0.0.1</code>, this machine only) and the
+<code>hosts</code> setting
+(<code>server set hosts harvey.local,harvey.lan</code>: Host names
+answered beside <code>localhost</code> and <code>127.0.0.1</code>, with
+the listener’s port, or <code>NAME:PORT</code> exactly). Beyond loopback
+<code>info</code> is off until it is set on, and a warning on standard
+error says there is no login and no TLS. An address that cannot be bound
+is exit 73. <code>server.ListenAddr</code> is the library call.</li>
+<li><code>/opensearch.xml</code> names the host and scheme a client used
+when a proxy on the same machine sends <code>X-Forwarded-Host</code> and
+<code>X-Forwarded-Proto</code> (the first value of a chain; read only
+from this machine, only when well formed). Behind a proxy that sends the
+service’s own Host the description named <code>127.0.0.1</code>.</li>
+<li><strong>A directory for the index file and the indexes</strong>
+(#13): <code>-dir DIR</code>, the <code>CMARKFIND_DIR</code> variable
+and a <code>.cmarkfind</code> folder in the working directory (that one
+only, when it exists) beside <code>-db</code> and
+<code>CMARKFIND_DB</code>. <code>server show</code> says which file it
+used and why. <code>corpus.Locate</code> is the library call;
+<code>corpus.PathFromEnv</code> follows the same order.</li>
+</ul>
 <h2 id="v0.0.4-2026-12-04">v0.0.4, 2026-12-04</h2>
 <ul>
 <li><strong>An index set from a document of links:</strong>

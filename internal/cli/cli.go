@@ -273,11 +273,22 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 			return fmt.Errorf("%w: %s is not a folder; indexer build takes a site's folder or an address, or with -name a folder or a Markdown file of links", ErrUsage, src)
 		}
 	}
+	// The default directory gets a configuration file when the build makes it.
+	newDefault := false
+	if o.fileFrom == "default" {
+		_, err := os.Stat(filepath.Dir(dbFile))
+		newDefault = errors.Is(err, fs.ErrNotExist)
+	}
 	if err := os.MkdirAll(filepath.Dir(dbFile), 0o755); err != nil {
 		if errors.Is(err, fs.ErrPermission) {
 			return err
 		}
 		return fmt.Errorf("%w: %v", ErrCantCreate, err)
+	}
+	if newDefault {
+		if _, _, err := writeConfig(filepath.Dir(dbFile)); err != nil {
+			return err
+		}
 	}
 	db, err := corpus.Open(dbFile)
 	if err != nil {

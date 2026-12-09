@@ -140,11 +140,11 @@ func bashReplies(t *testing.T, scriptText, typed string) []string {
 }
 
 var completionCases = []struct{ typed, want string }{
-	{"", "completion discover help indexer list search search-set server"},
-	{"in", "indexer"},
+	{"", "completion discover help indexer init list search search-set server"},
+	{"in", "indexer init"},
 	{"-", "-db -dir -help -json -license -version"},
 	{"-db x.db se", "search search-set server"},
-	{"-db x.db ", "completion discover help indexer list search search-set server"},
+	{"-db x.db ", "completion discover help indexer init list search search-set server"},
 	{"indexer build -m", "-max-pages"},
 	{"search -l", "-limit"},
 	{"search -", "-limit"},
@@ -155,7 +155,7 @@ var completionCases = []struct{ typed, want string }{
 	{"indexer build -", "-max-pages -name -pause"},
 	{"completion ", "bash check install powershell uninstall"},
 
-	{"help ", "completion db discover exit-status index indexer indexer-build indexer-delete list query search search-set server"},
+	{"help ", "completion db discover exit-status index indexer indexer-build indexer-delete init list query search search-set server"},
 	{"help indexer-build ", ""},
 }
 

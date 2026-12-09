@@ -21,6 +21,7 @@ var retired = regexp.MustCompile(`(?i)(^|[^a-z-])(fill|fills|filled|filling|forg
 // matches when it contains the text.
 var kept = []struct{ text, why string }{
 	{"cmarkfind/corpus.db", "the default file name, which the program still uses"},
+	{"corpus_db", "the configuration file's key, as cmarkfind.yaml spells it"},
 	{"(corpus.db)", "the file name inside a -dir folder"},
 	{"(DIR/corpus.db)", "the file name inside a -dir folder"},
 	{"/stats says", "the server's address /stats"},

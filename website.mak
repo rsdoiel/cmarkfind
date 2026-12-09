@@ -23,7 +23,7 @@ PROGRAMS = cmarkfind
 
 # Every published page, in the order of the table of contents, README.md first:
 # it is the home page. The files in NO_PUBLISH are not pages.
-PAGE_ORDER = README.md cmarkfind.1.md cmarkfind-indexer-build.7.md cmarkfind-search.7.md cmarkfind-search-set.7.md cmarkfind-list.7.md cmarkfind-discover.7.md cmarkfind-indexer.7.md cmarkfind-server.7.md cmarkfind-indexer-delete.7.md cmarkfind-completion.7.md cmarkfind-query.7.md cmarkfind-db.7.md cmarkfind-exit-status.7.md CHANGES.md INSTALL.md INSTALL_NOTES_macOS.md INSTALL_NOTES_Windows.md about.md
+PAGE_ORDER = README.md cmarkfind.1.md cmarkfind-indexer-build.7.md cmarkfind-search.7.md cmarkfind-search-set.7.md cmarkfind-init.7.md cmarkfind-list.7.md cmarkfind-discover.7.md cmarkfind-indexer.7.md cmarkfind-server.7.md cmarkfind-indexer-delete.7.md cmarkfind-completion.7.md cmarkfind-query.7.md cmarkfind-db.7.md cmarkfind-exit-status.7.md CHANGES.md INSTALL.md INSTALL_NOTES_macOS.md INSTALL_NOTES_Windows.md about.md
 
 # Internal notes stay unpublished. index.md is a copy of README.md.
 NO_PUBLISH = TODO.md index.md

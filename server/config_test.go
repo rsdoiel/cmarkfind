@@ -2,6 +2,8 @@ package server_test
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -49,6 +51,32 @@ func TestConfigSettingsRefusesUnknownKeysAndBadValues(t *testing.T) {
 		_, _, err := server.ConfigSettings(cfg(map[string]string{k: v}))
 		if !errors.Is(err, corpus.ErrConfig) || !strings.Contains(err.Error(), "/w/cmarkfind.yaml") || !strings.Contains(err.Error(), k) {
 			t.Errorf("%s=%q: %v", k, v, err)
+		}
+	}
+}
+
+// The file init writes gives the defaults, and names every setting.
+func TestTheStartingFileIsTheDefaults(t *testing.T) {
+	d := t.TempDir()
+	p, written, err := corpus.WriteConfig(d)
+	if err != nil || !written {
+		t.Fatal(p, written, err)
+	}
+	c, err := corpus.ReadConfig(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _, err := server.ConfigSettings(c)
+	if err != nil || !reflect.DeepEqual(s, server.Defaults()) || c.CorpusDB != filepath.Join(d, "corpus.db") || c.IndexDir != filepath.Join(d, "index") {
+		t.Errorf("%#v %#v %v", c, s, err)
+	}
+	if _, set := c.Server["info"]; set {
+		t.Error("info is written, so it would not follow the address")
+	}
+	data, _ := os.ReadFile(p)
+	for _, name := range server.SettingNames {
+		if !strings.Contains(string(data), " "+name+":") {
+			t.Errorf("the file does not mention %s", name)
 		}
 	}
 }

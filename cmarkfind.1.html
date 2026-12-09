@@ -22,7 +22,8 @@
 <h1 id="name">NAME</h1>
 <p>cmarkfind — a personal search engine for the Markdown web</p>
 <h1 id="synopsis">SYNOPSIS</h1>
-<p>cmarkfind [-db FILE] VERB <a href="#options">OPTIONS</a> ARGS</p>
+<p>cmarkfind [-db FILE | -dir DIR] VERB <a href="#options">OPTIONS</a>
+ARGS</p>
 <p>cmarkfind -help | -version | -license</p>
 <h1 id="description">DESCRIPTION</h1>
 <p>cmarkfind builds an index set for each site you care about and
@@ -36,6 +37,14 @@ One SQLite file, the index file, records the index sets; the indexes are
 folders beside it.</p>
 <h1 id="verbs">VERBS</h1>
 <dl>
+<dt>init</dt>
+<dd>
+Write a starting configuration file, cmarkfind.yaml, in the directory
+the CMARKFIND_DIR variable names, else .cmarkfind in the working
+directory when there is one, else cmarkfind in the user’s data
+directory. A file that is there is left as it is. This version does not
+read the file yet. See cmarkfind-init(7).
+</dd>
 <dt>indexer build <a href="#options">OPTIONS</a> SOURCE | FOLDER
 SITE-URL</dt>
 <dd>
@@ -101,11 +110,12 @@ is changed. See cmarkfind-discover(7).
 </dd>
 <dt>server | server port N | server set NAME VALUE | server show</dt>
 <dd>
-Run a search service for this machine only (127.0.0.1): Markdown, HTML
-and JSON results with paging, an OpenSearch description for a browser’s
-search box (named by a Link header on every response, for clients that
-read Markdown), and, unless turned off, version and the list of sets.
-port N runs it once on one port; set and show keep its settings (port,
+Run a search service, for this machine only (127.0.0.1) unless the
+address setting says otherwise: Markdown, HTML and JSON results with
+paging, an OpenSearch description for a browser’s search box (named by a
+Link header on every response, for clients that read Markdown), and,
+unless turned off, version and the list of sets. port N runs it once on
+one port; set and show keep its settings (port, address, hosts,
 concurrency, results, css, info, title) in the index file. See
 cmarkfind-server(7).
 </dd>
@@ -133,9 +143,19 @@ of section 7, cmarkfind-TOPIC(7).
 <dl>
 <dt>-db FILE</dt>
 <dd>
-The index file. Default: the CMARKFIND_DB variable, else
-cmarkfind/corpus.db in the user’s data directory. indexer build creates
-it; search and list need it.
+The index file. It beats everything else. indexer build creates it;
+search and list need it.
+</dd>
+<dt>-dir DIR</dt>
+<dd>
+A folder that holds the index file (corpus.db) and the indexes (index/),
+so a service or a research workspace names one thing. indexer build
+makes the folder; other verbs need it to exist. Without -db or -dir the
+choice is, first that applies: the CMARKFIND_DB variable (a file), the
+CMARKFIND_DIR variable (a folder), a .cmarkfind folder in the working
+directory (that one only, never a parent’s, and only if it exists), else
+cmarkfind in the user’s data directory. server show says which it used.
+CMARKFIND_INDEX still names the indexes alone.
 </dd>
 <dt>-help, -version, -license</dt>
 <dd>

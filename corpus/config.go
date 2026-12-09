@@ -198,3 +198,65 @@ func eachKey(n *yaml.Node, prefix string, fn func(string, *yaml.Node) error) err
 	}
 	return nil
 }
+
+// configTemplate is the file init writes. info stays a comment so that it keeps
+// following the address, and concurrency so that it follows the machine.
+const configTemplate = `# cmarkfind configuration. Paths are relative to this file's directory and are
+# taken as written: ~ and $NAME are not expanded. A key left out or commented
+# has its default. See cmarkfind-server(7).
+corpus_db: corpus.db   # the index file
+index_dir: index       # the indexes
+server:
+  address: 127.0.0.1   # one IP address; 0.0.0.0 or "::" opens it to the network
+  hosts: []            # other host names to answer, e.g. [harvey.local]
+  port: 8900
+  # info: on           # /version, /stats, /sets; off beyond this machine unless on
+  # title: cmarkfind   # up to 16 characters
+  # results: 100       # most hits on a page
+  # concurrency: 4     # searches at once; default the number of CPUs, at least 2
+  # css: /style.css    # a stylesheet for the HTML pages
+`
+
+/** WriteConfig writes a starting cmarkfind.yaml in a directory, making the
+ * directory when it is not there. A file that is there is left as it is.
+ *
+ * Parameters:
+ *   dir (string) — the configuration directory
+ *
+ * Returns:
+ *   string — the file
+ *   bool   — it was written
+ *   error  — the directory or the file cannot be made
+ *
+ * Example:
+ *   path, written, err := corpus.WriteConfig(dir)
+ */
+func WriteConfig(dir string) (string, bool, error) {
+	p := filepath.Join(dir, ConfigName)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return p, false, err
+	}
+	f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		fi, serr := os.Stat(p)
+		if serr != nil {
+			return p, false, serr
+		}
+		if !fi.Mode().IsRegular() {
+			return p, false, fmt.Errorf("%s is there and is not a file", p)
+		}
+		return p, false, nil
+	}
+	if err != nil {
+		return p, false, err
+	}
+	_, err = f.WriteString(configTemplate)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(p) // never leave half a file
+		return p, false, err
+	}
+	return p, true, nil
+}
