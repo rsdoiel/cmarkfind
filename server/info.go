@@ -212,9 +212,9 @@ func statRows(s *Server, m map[string]any) [][2]string {
 
 // ---- the address a client used ----------------------------------------------------------
 
-// forwardedHost matches a host name, an IPv4 address or a bracketed IPv6 address,
+// hostName matches a host name, an IPv4 address or a bracketed IPv6 address,
 // with an optional port: nothing that could end an XML attribute or add a path.
-var forwardedHost = regexp.MustCompile(`^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?)(:[0-9]{1,5})?$`)
+var hostName = regexp.MustCompile(`^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?)(:[0-9]{1,5})?$`)
 
 // firstListed is the first of a comma separated header value, trimmed: the
 // address the client first asked for when proxies were chained.
@@ -230,7 +230,7 @@ func firstListed(v string) string {
 func baseURL(r *http.Request) string {
 	host, scheme := r.Host, "http"
 	if peerIsLoopback(r) {
-		if h := firstListed(r.Header.Get("X-Forwarded-Host")); forwardedHost.MatchString(h) {
+		if h := firstListed(r.Header.Get("X-Forwarded-Host")); hostName.MatchString(h) {
 			host = h
 			if p := strings.ToLower(firstListed(r.Header.Get("X-Forwarded-Proto"))); p == "https" {
 				scheme = "https"

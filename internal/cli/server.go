@@ -55,6 +55,10 @@ func settingText(name string, s server.Settings) string {
 	switch name {
 	case "port":
 		return strconv.Itoa(s.Port)
+	case "address":
+		return s.Address
+	case "hosts":
+		return strings.Join(s.Hosts, ",")
 	case "concurrency":
 		return strconv.Itoa(s.Concurrency)
 	case "results":
@@ -74,6 +78,13 @@ func settingValue(name string, s server.Settings) any {
 	switch name {
 	case "port":
 		return s.Port
+	case "address":
+		return s.Address
+	case "hosts":
+		if s.Hosts == nil {
+			return []string{}
+		}
+		return s.Hosts
 	case "concurrency":
 		return s.Concurrency
 	case "results":
@@ -190,14 +201,17 @@ func (o *out) serverRun(ctx context.Context, dbFile string, args []string, mode 
 	} else {
 		settings.Port = port
 	}
-	ln, err := server.Listen(port)
+	ln, err := server.ListenAddr(settings.Address, port)
 	if err != nil {
 		if errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM) {
-			return fmt.Errorf("%w: port %d: %w", errPermission, port, err)
+			return fmt.Errorf("%w: %s port %d: %w", errPermission, settings.Address, port, err)
 		}
-		return fmt.Errorf("%w: port %d: %w", ErrCantCreate, port, err)
+		return fmt.Errorf("%w: %s port %d: %w", ErrCantCreate, settings.Address, port, err)
 	}
 	defer ln.Close()
+	if ip := ln.Addr().(*net.TCPAddr).IP; !ip.IsLoopback() {
+		fmt.Fprintf(o.stderr, "%s: warning: listening on %s, so not only this machine can search: there is no login and no TLS; keep it inside a network you trust\n", appName, ip)
+	}
 	if n, err := needBuild(ctx, db); err == nil && n > 0 {
 		verb := "index sets have no current index and are"
 		if n == 1 {

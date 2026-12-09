@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/url"
 	"regexp"
 	"runtime"
@@ -29,7 +30,7 @@ var whole = regexp.MustCompile(`^[0-9]{1,9}$`)
  *   s := server.Defaults()
  */
 func Defaults() Settings {
-	return Settings{Port: 8900, Concurrency: max(2, runtime.NumCPU()), Results: 100, Info: true, Title: DefaultTitle}
+	return Settings{Port: 8900, Address: "127.0.0.1", Concurrency: max(2, runtime.NumCPU()), Results: 100, Info: true, Title: DefaultTitle}
 }
 
 /** ReadSettings reads the settings from the corpus's meta table, with the
@@ -63,6 +64,11 @@ func ReadSettings(ctx context.Context, db *corpus.DB) (Settings, map[string]bool
 		}
 		apply(&s, name, norm)
 		stored[name] = true
+	}
+	// An address beyond this machine lists /sets, which names folders: off until
+	// someone turns it on.
+	if ip := net.ParseIP(s.Address); !stored["info"] && ip != nil && !ip.IsLoopback() {
+		s.Info = false
 	}
 	return s, stored, nil
 }
@@ -106,6 +112,13 @@ func apply(s *Settings, name, v string) {
 	switch name {
 	case "port":
 		s.Port, _ = strconv.Atoi(v)
+	case "address":
+		s.Address = v
+	case "hosts":
+		s.Hosts = nil
+		if v != "" {
+			s.Hosts = strings.Split(v, ",")
+		}
 	case "concurrency":
 		s.Concurrency, _ = strconv.Atoi(v)
 	case "results":
@@ -137,6 +150,14 @@ func checkSetting(name, v string) (string, error) {
 	switch name {
 	case "port":
 		return ranged(0, 65535)
+	case "address":
+		ip := net.ParseIP(v)
+		if ip == nil || strings.Contains(v, "%") {
+			return bad("%q is not an IPv4 or IPv6 address (a name is not accepted)", v)
+		}
+		return ip.String(), nil
+	case "hosts":
+		return checkHosts(v)
 	case "concurrency":
 		return ranged(1, 256)
 	case "results":
@@ -217,4 +238,37 @@ func checkTitle(v string) (string, error) {
 		}
 	}
 	return v, nil
+}
+
+// maxHosts is the most names the hosts setting holds.
+const maxHosts = 16
+
+// checkHosts accepts up to 16 comma separated host names or IP addresses, each
+// with an optional port, and returns them lower case, trimmed and joined by
+// commas; an empty list is allowed. A name has letters, digits, dots and hyphens
+// only, so it cannot carry a path, a credential or markup.
+func checkHosts(v string) (string, error) {
+	bad := func(why string) (string, error) {
+		return "", fmt.Errorf("%w: hosts: %q is %s", ErrBadSetting, v, why)
+	}
+	if strings.TrimSpace(v) == "" {
+		return "", nil
+	}
+	parts := strings.Split(v, ",")
+	if len(parts) > maxHosts {
+		return bad(fmt.Sprintf("more than %d names", maxHosts))
+	}
+	for i, p := range parts {
+		p = strings.ToLower(strings.TrimSpace(p))
+		if !hostName.MatchString(p) {
+			return bad("not a list of host names or addresses, each with an optional :PORT")
+		}
+		if _, port, ok := strings.Cut(p[strings.LastIndex(p, "]")+1:], ":"); ok {
+			if n, _ := strconv.Atoi(port); n < 1 || n > 65535 {
+				return bad("a port outside 1 to 65535")
+			}
+		}
+		parts[i] = p
+	}
+	return strings.Join(parts, ","), nil
 }

@@ -29,6 +29,8 @@ var ErrBadSetting = errors.New("server: bad setting")
  *
  * Fields:
  *   Port (int)        — the port; 0 is a free one
+ *   Address (string)  — the IP address to listen on; 127.0.0.1 (this machine only) unless set; 0.0.0.0 is every interface
+ *   Hosts ([]string)  — Host names answered beside localhost and 127.0.0.1: a name or address answered with the listener's port, or NAME:PORT exactly
  *   Concurrency (int) — searches that may run at once
  *   Results (int)     — the most hits on a page, and the page size when none is asked for
  *   CSS (string)      — a stylesheet to link from the HTML pages; empty for none
@@ -37,6 +39,8 @@ var ErrBadSetting = errors.New("server: bad setting")
  */
 type Settings struct {
 	Port        int
+	Address     string
+	Hosts       []string
 	Concurrency int
 	Results     int
 	CSS         string
@@ -45,7 +49,7 @@ type Settings struct {
 }
 
 // SettingNames is the settings, in the order show prints them.
-var SettingNames = []string{"port", "concurrency", "results", "css", "info", "title"}
+var SettingNames = []string{"port", "address", "hosts", "concurrency", "results", "css", "info", "title"}
 
 /** Version is what /version says.
  *
@@ -76,6 +80,7 @@ type Server struct {
 	link string // the Link header of every response (item 6)
 
 	port    atomic.Int64
+	bound   atomic.Value // net.IP the listener is bound to; unspecified for every interface
 	started time.Time
 	sem     chan struct{} // searches that fetch nothing
 	fetches chan struct{} // searches that have to fetch
@@ -124,8 +129,33 @@ func New(db *corpus.DB, s Settings, v Version) *Server {
  * Example:
  *   ln, err := server.Listen(0)
  */
-func Listen(port int) (net.Listener, error) {
-	return net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+func Listen(port int) (net.Listener, error) { return ListenAddr("127.0.0.1", port) }
+
+/** ListenAddr binds one IP address at port: 127.0.0.1 for this machine only,
+ * an address of a network interface, or 0.0.0.0 (:: for IPv6) for all of them.
+ * A name is not accepted: the address is the one bound, not one looked up.
+ *
+ * Parameters:
+ *   addr (string) — an IPv4 or IPv6 address
+ *   port (int)    — 0 to 65535; 0 takes a free port
+ *
+ * Returns:
+ *   net.Listener — the listener
+ *   error        — ErrBadSetting for something that is not an IP address; the system's otherwise (an address this machine does not have, a port in use or refused)
+ *
+ * Example:
+ *   ln, err := server.ListenAddr("192.168.1.20", 8900)
+ */
+func ListenAddr(addr string, port int) (net.Listener, error) {
+	ip := net.ParseIP(addr)
+	if ip == nil || strings.Contains(addr, "%") {
+		return nil, fmt.Errorf("%w: address: %q is not an IP address", ErrBadSetting, addr)
+	}
+	network := "tcp6"
+	if ip.To4() != nil {
+		network = "tcp4"
+	}
+	return net.Listen(network, net.JoinHostPort(ip.String(), strconv.Itoa(port)))
 }
 
 /** Serve answers requests on ln until ctx is done, then stops, giving requests
@@ -144,6 +174,7 @@ func Listen(port int) (net.Listener, error) {
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	if tcp, ok := ln.Addr().(*net.TCPAddr); ok {
 		s.port.Store(int64(tcp.Port))
+		s.bound.Store(tcp.IP)
 	}
 	rht := s.ReadHeaderTimeout
 	if rht == 0 {
@@ -269,11 +300,29 @@ func fail(w http.ResponseWriter, code int, msg string) {
 	fmt.Fprintln(w, msg)
 }
 
-// hostAllowed is true for localhost and 127.0.0.1 with the port the listener has.
+// hostAllowed is true for localhost and 127.0.0.1 with the port the listener
+// has, for the address the listener is bound to (when it is one address and not
+// every interface), and for each name in the Hosts setting: with the listener's
+// port, or exactly as listed when the entry has a port.
 func (s *Server) hostAllowed(host string) bool {
 	port := strconv.FormatInt(s.port.Load(), 10)
 	host = strings.ToLower(host)
-	return host == "localhost:"+port || host == "127.0.0.1:"+port
+	if host == "localhost:"+port || host == "127.0.0.1:"+port {
+		return true
+	}
+	if ip, ok := s.bound.Load().(net.IP); ok && !ip.IsUnspecified() && host == net.JoinHostPort(ip.String(), port) {
+		return true
+	}
+	for _, h := range s.set.Hosts {
+		if _, _, err := net.SplitHostPort(h); err == nil {
+			if host == h {
+				return true
+			}
+		} else if host == h+":"+port || host == "["+strings.Trim(h, "[]")+"]:"+port {
+			return true
+		}
+	}
+	return false
 }
 
 // serve is the checks of items 9 and 10, then the routes.
