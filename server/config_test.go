@@ -55,6 +55,45 @@ func TestConfigSettingsRefusesUnknownKeysAndBadValues(t *testing.T) {
 	}
 }
 
+func TestEveryBadSettingIsRefused(t *testing.T) {
+	for _, c := range [][2]string{
+		{"port", "-1"}, {"port", "65536"}, {"port", "abc"}, {"port", ""}, {"port", "80.5"},
+		{"address", "harvey.local"}, {"address", ""}, {"address", "256.1.1.1"}, {"address", "1.2.3.4:80"}, {"address", "fe80::1%eth0"}, {"address", " 1.2.3.4"}, {"address", "localhost"}, {"address", "1.2.3"},
+		{"hosts", "a b"}, {"hosts", "a/b"}, {"hosts", "a,,b"}, {"hosts", `evil"`}, {"hosts", "user@x"}, {"hosts", "."}, {"hosts", "-a"}, {"hosts", "a.example:0x1"}, {"hosts", "a:99999"}, {"hosts", strings.Repeat("h,", 16) + "h"}, {"hosts", "名前"},
+		{"concurrency", "0"}, {"concurrency", "257"}, {"concurrency", "-2"}, {"concurrency", "many"},
+		{"results", "0"}, {"results", "1001"}, {"results", "-1"}, {"results", "lots"},
+		{"css", "ftp://x/a.css"}, {"css", "//x/a.css"}, {"css", "style.css"}, {"css", "https://x.example/a.css\n"}, {"css", "javascript:alert(1)"}, {"css", "https://"}, {"css", "/" + strings.Repeat("a", 2048)},
+		{"info", "yes"}, {"info", ""}, {"info", "ON "}, {"info", "1"},
+		{"title", ""}, {"title", "seventeen chars!!"}, {"title", `say "hi"`}, {"title", "it's"}, {"title", `a\b`}, {"title", "<b>x</b>"},
+		{"title", "a&b"}, {"title", "café"}, {"title", " wren"}, {"title", "wren "}, {"title", "wren\nnotes"}, {"title", "wren\tnotes"}, {"title", "名前"},
+		{"colour", "red"}, {"", "x"}, {"Port", "9000"},
+	} {
+		if _, _, err := server.ConfigSettings(cfg(map[string]string{c[0]: c[1]})); !errors.Is(err, corpus.ErrConfig) {
+			t.Errorf("%q = %q: %v", c[0], c[1], err)
+		}
+	}
+}
+
+func TestGoodSettingsAreTakenAndNormalized(t *testing.T) {
+	for _, v := range []string{"0.0.0.0", "192.168.86.24", "127.0.0.1", "::1", "::"} {
+		if s, _, err := server.ConfigSettings(cfg(map[string]string{"address": v})); err != nil || s.Address != v {
+			t.Errorf("address %q: %q %v", v, s.Address, err)
+		}
+	}
+	s, _, err := server.ConfigSettings(cfg(map[string]string{"hosts": "Harvey.Local, harvey.lan,192.168.86.24,harvey.local:8080"}))
+	if got := strings.Join(s.Hosts, "|"); err != nil || got != "harvey.local|harvey.lan|192.168.86.24|harvey.local:8080" {
+		t.Errorf("hosts %q %v", got, err)
+	}
+	for _, title := range []string{"a", "wren", "wren notes", "wren.local:8900", "doiel/notes (1)", "Lab-3_b, c@d", "1234567890123456"} {
+		if s, _, err := server.ConfigSettings(cfg(map[string]string{"title": title})); err != nil || s.Title != title {
+			t.Errorf("title %q: %q %v", title, s.Title, err)
+		}
+	}
+	if s, given, err := server.ConfigSettings(cfg(map[string]string{"port": "0"})); err != nil || s.Port != 0 || !given["port"] {
+		t.Errorf("port 0: %+v %v", s, err)
+	}
+}
+
 // The file init writes gives the defaults, and names every setting.
 func TestTheStartingFileIsTheDefaults(t *testing.T) {
 	d := t.TempDir()

@@ -7,45 +7,11 @@ import (
 	"time"
 )
 
-// Issue 5: the address and hosts settings through the verb.
+// Issue 5: the address setting through the verb.
 
-func TestServerShowAndSetCarryAddressAndHosts(t *testing.T) {
+func TestServerListensOnTheFilesAddressAndWarnsThatItIsOpenToTheNetwork(t *testing.T) {
 	db := filled(t)
-	show := do(t, onFile, db, "server", "show").out
-	for _, want := range []string{"address 127.0.0.1 (default)", "hosts  (default)"} {
-		if !strings.Contains(show, want) {
-			t.Errorf("show lacks %q:\n%s", want, show)
-		}
-	}
-	for _, c := range [][2]string{{"address", "0.0.0.0"}, {"hosts", "Harvey.local,harvey.lan"}} {
-		if r := do(t, onFile, db, "server", "set", c[0], c[1]); r.code != 0 {
-			t.Fatalf("set %s %s: %+v", c[0], c[1], r)
-		}
-	}
-	show = do(t, onFile, db, "server", "show").out
-	for _, want := range []string{"address 0.0.0.0 (stored)", "hosts harvey.local,harvey.lan (stored)", "info off (default)"} {
-		if !strings.Contains(show, want) {
-			t.Errorf("show lacks %q:\n%s", want, show)
-		}
-	}
-	m := parseJSON(t, do(t, onFile, db, "server", "show", "-json").out)["settings"].(map[string]any)
-	if a := m["address"].(map[string]any); a["value"] != "0.0.0.0" || a["stored"] != true {
-		t.Errorf("address in JSON: %v", a)
-	}
-	if h, _ := m["hosts"].(map[string]any)["value"].([]any); len(h) != 2 || h[0] != "harvey.local" {
-		t.Errorf("hosts in JSON: %v", m["hosts"])
-	}
-	for _, c := range [][2]string{{"address", "harvey.local"}, {"hosts", "a b"}} {
-		if r := do(t, onFile, db, "server", "set", c[0], c[1]); r.code != 2 {
-			t.Errorf("set %s %q: exit %d, want 2", c[0], c[1], r.code)
-		}
-	}
-}
-
-func TestServerListensOnTheStoredAddressAndWarnsThatItIsOpenToTheNetwork(t *testing.T) {
-	db := filled(t)
-	do(t, onFile, db, "server", "set", "address", "0.0.0.0")
-	do(t, onFile, db, "server", "set", "port", "0")
+	serverIs(t, "address: 0.0.0.0", "port: 0")
 	o, e := &syncBuf{}, &syncBuf{}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan int, 1)
@@ -69,7 +35,7 @@ func TestServerOnLoopbackSaysNothingAboutTheNetwork(t *testing.T) {
 
 func TestServerExitsWhenTheAddressIsNotOneOfThisMachine(t *testing.T) {
 	db := filled(t)
-	do(t, onFile, db, "server", "set", "address", "203.0.113.9")
+	serverIs(t, "address: 203.0.113.9")
 	o, e := &syncBuf{}, &syncBuf{}
 	if code := RunContext(context.Background(), configured(t, []string{onFile, db, "server", "port", "0"}), o, e); code != 73 {
 		t.Errorf("an address of no interface here: exit %d, want 73\n%s", code, e)

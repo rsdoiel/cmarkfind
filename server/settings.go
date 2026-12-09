@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"fmt"
 	"net"
 	"net/url"
@@ -10,12 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
-
-	"github.com/rsdoiel/cmarkfind/corpus"
 )
-
-// metaPrefix starts the corpus meta key of each setting: server_port, and so on.
-const metaPrefix = "server_"
 
 var whole = regexp.MustCompile(`^[0-9]{1,9}$`)
 
@@ -31,76 +25,6 @@ var whole = regexp.MustCompile(`^[0-9]{1,9}$`)
  */
 func Defaults() Settings {
 	return Settings{Port: 8900, Address: "127.0.0.1", Concurrency: max(2, runtime.NumCPU()), Results: 100, Info: true, Title: DefaultTitle}
-}
-
-/** ReadSettings reads the settings from the corpus's meta table, with the
- * default for any that is not stored.
- *
- * Parameters:
- *   ctx (context.Context) — cancels the reads
- *   db (*corpus.DB)       — the corpus
- *
- * Returns:
- *   Settings        — the settings in force
- *   map[string]bool — the names that are stored and not defaulted
- *   error           — from the database; ErrBadSetting for a stored value this program would not have written
- *
- * Example:
- *   s, stored, err := server.ReadSettings(ctx, db)
- */
-func ReadSettings(ctx context.Context, db *corpus.DB) (Settings, map[string]bool, error) {
-	s, stored := Defaults(), map[string]bool{}
-	for _, name := range SettingNames {
-		v, ok, err := db.Meta(ctx, metaPrefix+name)
-		if err != nil {
-			return s, nil, err
-		}
-		if !ok {
-			continue
-		}
-		norm, err := checkSetting(name, v)
-		if err != nil {
-			return s, nil, fmt.Errorf("the stored setting %s: %w", name, err)
-		}
-		apply(&s, name, norm)
-		stored[name] = true
-	}
-	infoDefault(&s, stored)
-	return s, stored, nil
-}
-
-/** WriteSetting stores one setting in the corpus's meta table; the value
- * "default" removes it. The value is checked first and nothing is stored when it
- * is refused.
- *
- * Parameters:
- *   ctx (context.Context) — cancels the write
- *   db (*corpus.DB)       — the corpus
- *   name (string)         — port, concurrency, results, css or info
- *   value (string)        — the value, or "default"
- *
- * Returns:
- *   error — ErrBadSetting (exit 2) for an unknown name or a value out of range; from the database
- *
- * Example:
- *   err := server.WriteSetting(ctx, db, "results", "50")
- */
-func WriteSetting(ctx context.Context, db *corpus.DB, name, value string) error {
-	known := false
-	for _, n := range SettingNames {
-		known = known || n == name
-	}
-	if !known {
-		return fmt.Errorf("%w: %q is not a setting (%s)", ErrBadSetting, name, strings.Join(SettingNames, ", "))
-	}
-	if value == "default" {
-		return db.DeleteMeta(ctx, metaPrefix+name)
-	}
-	norm, err := checkSetting(name, value)
-	if err != nil {
-		return err
-	}
-	return db.SetMeta(ctx, metaPrefix+name, norm)
 }
 
 // infoDefault turns info off for an address beyond this machine, which would
@@ -136,7 +60,7 @@ func apply(s *Settings, name, v string) {
 	}
 }
 
-// checkSetting validates a value and returns it as it is stored.
+// checkSetting validates a value and returns it in its normal form.
 func checkSetting(name, v string) (string, error) {
 	bad := func(format string, a ...any) (string, error) {
 		return "", fmt.Errorf("%w: %s: %s", ErrBadSetting, name, fmt.Sprintf(format, a...))

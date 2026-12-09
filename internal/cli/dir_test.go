@@ -20,6 +20,9 @@ func useIndex(t *testing.T, file, dir string) {
 	t.Helper()
 	cfg := t.TempDir()
 	text := fmt.Sprintf("index_file: %q\nindex_dir: %q\n", file, dir)
+	if len(serverKeys) > 0 {
+		text += "server:\n  " + strings.Join(serverKeys, "\n  ") + "\n"
+	}
 	if err := os.WriteFile(filepath.Join(cfg, "cmarkfind.yaml"), []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -35,6 +38,17 @@ func indexDirIs(t *testing.T, dir string) {
 	old := indexDir
 	indexDir = dir
 	t.Cleanup(func() { indexDir = old })
+}
+
+// serverKeys, when a test sets it with serverIs, is the server section of every
+// configuration onFile makes, a key to a line.
+var serverKeys []string
+
+func serverIs(t *testing.T, keys ...string) {
+	t.Helper()
+	old := serverKeys
+	serverKeys = keys
+	t.Cleanup(func() { serverKeys = old })
 }
 
 // configured applies a leading onFile and returns the arguments after it.

@@ -49,9 +49,11 @@ func TestRobotsAndUserAgentAreIndexerSettingsWithDefaults(t *testing.T) {
 func TestRobotsAndUserAgentAreNotServerSettings(t *testing.T) {
 	db := filled(t)
 	for _, name := range []string{"robots", "user-agent"} {
-		if r := do(t, onFile, db, "server", "set", name, "off"); r.code != 2 {
-			t.Errorf("server set %s: %+v, want exit 2", name, r)
+		serverIs(t, name+": off")
+		if r := do(t, onFile, db, "server", "show"); r.code != 78 {
+			t.Errorf("server.%s: %+v, want exit 78", name, r)
 		}
+		serverIs(t)
 	}
 	if r := do(t, onFile, db, "server", "show"); strings.Contains(r.out, "robots") || strings.Contains(r.out, "user-agent") {
 		t.Errorf("server show lists them:\n%s", r.out)

@@ -21,8 +21,8 @@ func serverVersion() server.Version {
 }
 
 /** serverVerb is `server`: the loopback search service (DR-0018). Bare `server`
- * runs it on the stored settings; `server port N` runs it once on port N;
- * `server set NAME VALUE` stores a setting and `server show` lists them.
+ * runs it on the settings of cmarkfind.yaml; `server port N` runs it once on
+ * port N; `server show` lists the settings.
  */
 func (o *out) serverVerb(ctx context.Context, dbFile string, args []string) error {
 	sub := ""
@@ -35,20 +35,23 @@ func (o *out) serverVerb(ctx context.Context, dbFile string, args []string) erro
 	case "port":
 		return o.serverRun(ctx, dbFile, args, 0)
 	case "set":
-		return o.serverSet(ctx, dbFile, args)
+		return fmt.Errorf("%w: there is no server set verb; settings are under server: in cmarkfind.yaml (cmarkfind init writes it)", ErrUsage)
 	case "show":
-		return o.serverShow(ctx, dbFile, args)
+		return o.serverShow(args)
 	}
-	return fmt.Errorf("%w: unknown server verb %q (port, set, show)", ErrUsage, sub)
+	return fmt.Errorf("%w: unknown server verb %q (port, show)", ErrUsage, sub)
 }
 
-// settingLine is one setting as show prints it.
-func settingLine(name string, s server.Settings, stored map[string]bool) string {
-	kind := "default"
-	if stored[name] {
-		kind = "stored"
+// settingFrom says where each of the file's settings came from.
+func settingFrom(given map[string]bool) map[string]string {
+	from := map[string]string{}
+	for _, n := range server.SettingNames {
+		from[n] = "default"
+		if given[n] {
+			from[n] = "file"
+		}
 	}
-	return fmt.Sprintf("%s %s (%s)", name, settingText(name, s), kind)
+	return from
 }
 
 func settingText(name string, s server.Settings) string {
@@ -97,7 +100,9 @@ func settingValue(name string, s server.Settings) any {
 	return s.Info
 }
 
-func (o *out) serverShow(ctx context.Context, dbFile string, args []string) error {
+// serverShow lists the configuration in force. It opens no index file, so a
+// service can be set up before it has one.
+func (o *out) serverShow(args []string) error {
 	fset, j := flags("server show", o)
 	if err := parse(fset, args, o, j); err != nil {
 		return err
@@ -105,66 +110,44 @@ func (o *out) serverShow(ctx context.Context, dbFile string, args []string) erro
 	if fset.NArg() != 0 {
 		return fmt.Errorf("%w: server show takes no arguments", ErrUsage)
 	}
-	db, err := o.openExisting()
+	s, given, err := server.ConfigSettings(o.cfg)
 	if err != nil {
 		return err
 	}
-	defer db.Close()
-	s, stored, err := server.ReadSettings(ctx, db)
-	if err != nil {
-		return err
-	}
+	from := settingFrom(given)
+	c := o.cfg
 	if o.json {
 		m := map[string]any{}
 		for _, n := range server.SettingNames {
-			m[n] = map[string]any{"value": settingValue(n, s), "stored": stored[n]}
+			m[n] = map[string]any{"value": settingValue(n, s), "from": from[n]}
 		}
-		b, _ := json.Marshal(map[string]any{"index_file": map[string]any{"path": dbFile, "from": o.cfg.From}, "settings": m})
-		fmt.Fprintf(o.stdout, "%s\n", b)
-		return nil
-	}
-	fmt.Fprintf(o.stdout, "index file %s (from %s)\n", dbFile, o.cfg.From)
-	for _, n := range server.SettingNames {
-		fmt.Fprintln(o.stdout, settingLine(n, s, stored))
-	}
-	return nil
-}
-
-func (o *out) serverSet(ctx context.Context, dbFile string, args []string) error {
-	fset, j := flags("server set", o)
-	if err := parse(fset, args, o, j); err != nil {
-		return err
-	}
-	if fset.NArg() != 2 {
-		return fmt.Errorf("%w: server set takes a NAME and a VALUE (or default), one of %s", ErrUsage, strings.Join(server.SettingNames, ", "))
-	}
-	db, err := o.openExisting()
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	name := fset.Arg(0)
-	if err := server.WriteSetting(ctx, db, name, fset.Arg(1)); err != nil {
-		if errors.Is(err, server.ErrBadSetting) {
+		b, err := json.Marshal(map[string]any{
+			"config_file": map[string]any{"path": c.File, "found": c.Found, "from": c.From},
+			"index_file":  map[string]any{"path": c.IndexFile, "from": c.From},
+			"index_dir":   c.IndexDir,
+			"settings":    m,
+		})
+		if err != nil {
 			return err
 		}
-		return fmt.Errorf("%w: %w", ErrIO, err)
-	}
-	s, stored, err := server.ReadSettings(ctx, db)
-	if err != nil {
+		_, err = fmt.Fprintf(o.stdout, "%s\n", b)
 		return err
 	}
-	if o.json {
-		b, _ := json.Marshal(map[string]any{"name": name, "value": settingValue(name, s), "stored": stored[name]})
-		fmt.Fprintf(o.stdout, "%s\n", b)
-		return nil
+	missing := ""
+	if !c.Found {
+		missing = " (not there, so the defaults)"
 	}
-	fmt.Fprintln(o.stdout, settingLine(name, s, stored))
+	fmt.Fprintf(o.stdout, "configuration file %s%s\n", c.File, missing)
+	fmt.Fprintf(o.stdout, "index file %s (from %s)\n", c.IndexFile, c.From)
+	fmt.Fprintf(o.stdout, "index directory %s\n", c.IndexDir)
+	for _, n := range server.SettingNames {
+		fmt.Fprintf(o.stdout, "%s %s (%s)\n", n, settingText(n, s), from[n])
+	}
 	return nil
 }
 
-// serverRun runs the service. port is the one to use: -1 for the stored one, or
-// the verb's argument is read when port is 0 (the `server port N` form).
+// serverRun runs the service on the settings of the configuration file; with
+// mode 0 (the `server port N` form) the port is the verb's argument.
 func (o *out) serverRun(ctx context.Context, dbFile string, args []string, mode int) error {
 	name := "server"
 	if mode == 0 {
@@ -193,14 +176,15 @@ func (o *out) serverRun(ctx context.Context, dbFile string, args []string, mode 
 	}
 	defer db.Close()
 	db.SetClient(o.pacedClient(ctx, dbFile)) // one pace for all the server's searches
-	settings, stored, err := server.ReadSettings(ctx, db)
+	settings, given, err := server.ConfigSettings(o.cfg)
 	if err != nil {
 		return err
 	}
+	from := settingFrom(given)
 	if port < 0 {
 		port = settings.Port
 	} else {
-		settings.Port = port
+		settings.Port, from["port"] = port, "command line"
 	}
 	ln, err := server.ListenAddr(settings.Address, port)
 	if err != nil {
@@ -221,7 +205,7 @@ func (o *out) serverRun(ctx context.Context, dbFile string, args []string, mode 
 		fmt.Fprintf(o.stderr, "%s: warning: %d %s left out of searches; any cmarkfind search builds them\n", appName, n, verb)
 	}
 	srv := server.New(db, settings, serverVersion())
-	srv.Stored = stored
+	srv.From = from
 	srv.Log = o.stderr
 	url := "http://" + ln.Addr().String() + "/"
 	if o.json {

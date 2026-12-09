@@ -126,6 +126,13 @@ func (s *Server) settingValue(name string) any {
 	switch name {
 	case "port":
 		return s.set.Port
+	case "address":
+		return s.set.Address
+	case "hosts":
+		if s.set.Hosts == nil {
+			return []string{}
+		}
+		return s.set.Hosts
 	case "concurrency":
 		return s.set.Concurrency
 	case "results":
@@ -136,6 +143,14 @@ func (s *Server) settingValue(name string) any {
 		return s.set.Title
 	}
 	return s.set.Info
+}
+
+// settingFrom says where a setting came from.
+func (s *Server) settingFrom(name string) string {
+	if from := s.From[name]; from != "" {
+		return from
+	}
+	return "default"
 }
 
 func (s *Server) stats(w http.ResponseWriter, r *http.Request, f format) {
@@ -152,7 +167,7 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request, f format) {
 	}
 	settings := map[string]any{}
 	for _, n := range SettingNames {
-		settings[n] = map[string]any{"value": s.settingValue(n), "stored": s.Stored[n]}
+		settings[n] = map[string]any{"value": s.settingValue(n), "from": s.settingFrom(n)}
 	}
 	up := time.Since(s.started)
 	m := map[string]any{
@@ -188,15 +203,14 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request, f format) {
 func statRows(s *Server, m map[string]any) [][2]string {
 	var rows [][2]string
 	for _, n := range SettingNames {
-		kind := "default"
-		if s.Stored[n] {
-			kind = "stored"
-		}
 		v := fmt.Sprint(s.settingValue(n))
-		if n == "css" && v == "" {
+		if n == "hosts" {
+			v = strings.Join(s.set.Hosts, ",")
+		}
+		if (n == "css" || n == "hosts") && v == "" {
 			v = "(none)"
 		}
-		rows = append(rows, [2]string{n, v + " (" + kind + ")"})
+		rows = append(rows, [2]string{n, v + " (" + s.settingFrom(n) + ")"})
 	}
 	rq := m["requests"].(map[string]any)
 	c := m["corpus"].(map[string]any)

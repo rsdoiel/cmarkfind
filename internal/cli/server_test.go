@@ -9,12 +9,15 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/rsdoiel/cmarkfind/corpus"
 )
 
 // Phase 8 (cmarkfind DR-0018 item 13): the server verb and its sub-verbs. The
@@ -106,24 +109,23 @@ func freePort(t *testing.T) int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
-// ---- show and set -------------------------------------------------------------------------
+// ---- show ---------------------------------------------------------------------------------
 
-func TestServerShowListsEveryFiveSettingsWithTheirDefaults(t *testing.T) {
+func TestServerShowListsEverySettingWithItsDefault(t *testing.T) {
 	db := filled(t)
 	r := do(t, onFile, db, "server", "show")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	for _, want := range []string{"port 8900 (default)", "results 100 (default)", "info on (default)", "css  (default)", "concurrency", "title cmarkfind (default)"} {
+	for _, want := range []string{"port 8900 (default)", "address 127.0.0.1 (default)", "hosts  (default)", "results 100 (default)", "info on (default)", "css  (default)", "concurrency", "title cmarkfind (default)"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("show lacks %q:\n%s", want, r.out)
 		}
 	}
-	j := do(t, onFile, db, "server", "show", "-json")
-	m := parseJSON(t, j.out)["settings"].(map[string]any)
-	for _, name := range []string{"port", "concurrency", "results", "css", "info", "title"} {
+	m := parseJSON(t, do(t, onFile, db, "server", "show", "-json").out)["settings"].(map[string]any)
+	for _, name := range []string{"port", "address", "hosts", "concurrency", "results", "css", "info", "title"} {
 		s, ok := m[name].(map[string]any)
-		if !ok || s["stored"] != false {
+		if !ok || s["from"] != "default" {
 			t.Errorf("setting %s in JSON: %v", name, m[name])
 		}
 	}
@@ -132,49 +134,80 @@ func TestServerShowListsEveryFiveSettingsWithTheirDefaults(t *testing.T) {
 	}
 }
 
-func TestServerSetStoresASettingAndShowReadsItBackAndDefaultRemovesIt(t *testing.T) {
+func TestServerShowReadsTheFileAndSaysWhatCameFromIt(t *testing.T) {
 	db := filled(t)
-	for _, c := range [][2]string{{"port", "9123"}, {"concurrency", "5"}, {"results", "25"}, {"css", "https://x.example/a.css"}, {"info", "off"}, {"title", "wren notes"}} {
-		if r := do(t, onFile, db, "server", "set", c[0], c[1]); r.code != 0 {
-			t.Fatalf("set %s %s: %+v", c[0], c[1], r)
+	serverIs(t, "port: 9123", "address: 0.0.0.0", "hosts: [Harvey.local, harvey.lan]", "concurrency: 5", "results: 25", "css: https://x.example/a.css", "title: wren notes")
+	r := do(t, onFile, db, "server", "show")
+	for _, want := range []string{"port 9123 (file)", "address 0.0.0.0 (file)", "hosts harvey.local,harvey.lan (file)", "concurrency 5 (file)", "results 25 (file)", "css https://x.example/a.css (file)", "info off (default)", "title wren notes (file)",
+		"configuration file " + filepath.Join(os.Getenv("CMARKFIND_DIR"), "cmarkfind.yaml") + "\n"} {
+		if !strings.Contains(r.out, want) {
+			t.Errorf("show lacks %q:\n%s", want, r.out)
 		}
 	}
-	show := do(t, onFile, db, "server", "show").out
-	for _, want := range []string{"port 9123 (stored)", "concurrency 5 (stored)", "results 25 (stored)", "css https://x.example/a.css (stored)", "info off (stored)", "title wren notes (stored)"} {
-		if !strings.Contains(show, want) {
-			t.Errorf("show lacks %q:\n%s", want, show)
-		}
+	j := parseJSON(t, do(t, onFile, db, "server", "show", "-json").out)
+	m := j["settings"].(map[string]any)
+	if a := m["address"].(map[string]any); a["value"] != "0.0.0.0" || a["from"] != "file" {
+		t.Errorf("address in JSON: %v", a)
 	}
-	if r := do(t, onFile, db, "server", "set", "results", "default"); r.code != 0 {
-		t.Fatalf("%+v", r)
+	if h, _ := m["hosts"].(map[string]any)["value"].([]any); len(h) != 2 || h[0] != "harvey.local" {
+		t.Errorf("hosts in JSON: %v", m["hosts"])
 	}
-	if show := do(t, onFile, db, "server", "show").out; !strings.Contains(show, "results 100 (default)") || !strings.Contains(show, "port 9123 (stored)") {
-		t.Errorf("after default:\n%s", show)
+	c, _ := j["config_file"].(map[string]any)
+	if c["path"] != filepath.Join(os.Getenv("CMARKFIND_DIR"), "cmarkfind.yaml") || c["found"] != true {
+		t.Errorf("config_file in JSON: %v", c)
 	}
-	// a stored setting survives into the next process: the corpus holds it
-	if r := do(t, onFile, db, "server", "set", "port", "0"); r.code != 0 || !strings.Contains(do(t, onFile, db, "server", "show").out, "port 0 (stored)") {
-		t.Errorf("a stored port 0: %+v", r)
+	if j["index_dir"] != filepath.Join(filepath.Dir(db), "index") {
+		t.Errorf("index_dir in JSON: %v", j["index_dir"])
 	}
 }
 
-func TestServerSetAndPortExitCodes(t *testing.T) {
+func TestServerShowNeedsNoIndexFileAndMakesNothing(t *testing.T) {
+	ws := inWorkspace(t)
+	r := do(t, "server", "show")
+	if r.code != 0 || !strings.Contains(r.out, "port 8900 (default)") || !strings.Contains(r.out, "not there, so the defaults") {
+		t.Errorf("%+v", r)
+	}
+	if _, err := os.Stat(filepath.Join(ws, "xdg")); err == nil {
+		t.Error("show made something")
+	}
+}
+
+// What v0.0.4 stored in the index file is not read.
+func TestSettingsStoredInTheIndexFileAreIgnored(t *testing.T) {
+	db := filled(t)
+	d, err := corpus.Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range map[string]string{"server_port": "9999", "server_results": "not a number"} {
+		if err := d.SetMeta(context.Background(), k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.Close()
+	r := do(t, onFile, db, "server", "show")
+	if r.code != 0 || !strings.Contains(r.out, "port 8900 (default)") || !strings.Contains(r.out, "results 100 (default)") {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestServerSetIsGoneAndSaysWhereSettingsLive(t *testing.T) {
+	db := filled(t)
+	for _, args := range [][]string{{"server", "set"}, {"server", "set", "port", "9000"}} {
+		r := do(t, append([]string{onFile, db}, args...)...)
+		if r.code != 2 || !strings.Contains(r.errOut, "cmarkfind.yaml") {
+			t.Errorf("%v: %+v", args, r)
+		}
+	}
+}
+
+func TestServerShowAndPortExitCodes(t *testing.T) {
 	db := filled(t)
 	missing := dbPath(t)
 	for name, tc := range map[string]struct {
 		args []string
 		want int
 	}{
-		"no setting name":       {[]string{"server", "set"}, 2},
-		"no value":              {[]string{"server", "set", "port"}, 2},
-		"too many arguments":    {[]string{"server", "set", "port", "9000", "x"}, 2},
-		"an unknown setting":    {[]string{"server", "set", "colour", "red"}, 2},
-		"a bad port":            {[]string{"server", "set", "port", "99999"}, 2},
-		"a bad concurrency":     {[]string{"server", "set", "concurrency", "0"}, 2},
-		"a bad results":         {[]string{"server", "set", "results", "5000"}, 2},
-		"a bad css":             {[]string{"server", "set", "css", "ftp://x/a.css"}, 2},
-		"a bad info":            {[]string{"server", "set", "info", "maybe"}, 2},
-		"a title too long":      {[]string{"server", "set", "title", "this title is far too long"}, 2},
-		"a title with a quote":  {[]string{"server", "set", "title", `say "hi"`}, 2},
 		"show with an argument": {[]string{"server", "show", "port"}, 2},
 		"an unknown subverb":    {[]string{"server", "start"}, 2},
 		"port with no number":   {[]string{"server", "port"}, 2},
@@ -188,19 +221,13 @@ func TestServerSetAndPortExitCodes(t *testing.T) {
 			t.Errorf("%s: exit %d, want %d: %+v", name, r.code, tc.want, r)
 		}
 	}
-	for name, args := range map[string][]string{
-		"show with no corpus": {"server", "show"}, "set with no corpus": {"server", "set", "port", "9000"}, "port with no corpus": {"server", "port", "0"}, "run with no corpus": {"server"},
-	} {
+	for name, args := range map[string][]string{"port with no index": {"server", "port", "0"}, "run with no index": {"server"}} {
 		if r := do(t, append([]string{onFile, missing}, args...)...); r.code != 66 {
 			t.Errorf("%s: exit %d, want 66: %+v", name, r.code, r)
 		}
 	}
 	if _, err := os.Stat(missing); err == nil {
-		t.Error("a server verb made a corpus")
-	}
-	// nothing bad was stored
-	if show := do(t, onFile, db, "server", "show").out; strings.Contains(show, "(stored)") {
-		t.Errorf("a refused setting was stored:\n%s", show)
+		t.Error("a server verb made an index file")
 	}
 }
 
@@ -236,33 +263,30 @@ func TestServerJSONPrintsTheAddressAsAnObject(t *testing.T) {
 	}
 }
 
-func TestAStoredPortIsUsedAndServerPortOverridesItForOneRunOnly(t *testing.T) {
+func TestTheFilesPortIsUsedAndServerPortOverridesItForOneRunOnly(t *testing.T) {
 	db := filled(t)
 	n := freePort(t)
-	if r := do(t, onFile, db, "server", "set", "port", fmt.Sprint(n)); r.code != 0 {
-		t.Fatalf("%+v", r)
-	}
+	serverIs(t, fmt.Sprintf("port: %d", n))
 	s := runServer(t, onFile, db, "server")
 	if s.port != n {
-		t.Errorf("the stored port %d was not used: %d", n, s.port)
+		t.Errorf("the file's port %d was not used: %d", n, s.port)
 	}
 	s.stop()
 	o := runServer(t, onFile, db, "server", "port", "0")
 	if o.port == n || o.port == 0 {
 		t.Errorf("server port 0 took %d, want some other free port", o.port)
 	}
-	o.stop()
-	if show := do(t, onFile, db, "server", "show").out; !strings.Contains(show, fmt.Sprintf("port %d (stored)", n)) {
-		t.Errorf("server port changed the stored port:\n%s", show)
+	_, body := o.get(t, "/stats.json")
+	var m map[string]any
+	json.Unmarshal([]byte(body), &m)
+	if p := m["settings"].(map[string]any)["port"].(map[string]any); p["from"] != "command line" || p["value"] != float64(0) {
+		t.Errorf("/stats port: %v", p)
 	}
 }
 
-func TestStoredSettingsTakeEffectOnTheNextRun(t *testing.T) {
+func TestTheFilesSettingsTakeEffect(t *testing.T) {
 	db := filled(t)
-	do(t, onFile, db, "server", "set", "port", "0")
-	do(t, onFile, db, "server", "set", "results", "2")
-	do(t, onFile, db, "server", "set", "css", "/style.css")
-	do(t, onFile, db, "server", "set", "info", "off")
+	serverIs(t, "port: 0", "results: 2", "css: /style.css", "info: off")
 	s := runServer(t, onFile, db, "server")
 	code, body := s.get(t, "/search.json?q=the")
 	if code != 200 {

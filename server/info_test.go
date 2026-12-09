@@ -34,7 +34,8 @@ func TestStatsReportsTheSettingsWhatWasStoredWhatTheServerHasDoneAndTheCorpusInN
 	s := defaults()
 	s.Results = 50
 	s.Concurrency = 3
-	e := start(t, db, s, func(sv *server.Server) { sv.Stored = map[string]bool{"results": true} })
+	s.Address = "127.0.0.1"
+	e := start(t, db, s, func(sv *server.Server) { sv.From = map[string]string{"results": "file"} })
 	e.get("/search?q=tomatoes")
 	e.get("/search.json?q=tomatoes")
 	e.get("/nothing")
@@ -42,13 +43,16 @@ func TestStatsReportsTheSettingsWhatWasStoredWhatTheServerHasDoneAndTheCorpusInN
 	j := jsonOf(t, must(t, e.get("/stats.json"), 200))
 	set := j["settings"].(map[string]any)
 	for name, want := range map[string]struct {
-		value  any
-		stored bool
-	}{"results": {float64(50), true}, "concurrency": {float64(3), false}, "info": {true, false}, "css": {"", false}, "title": {"cmarkfind", false}} {
+		value any
+		from  string
+	}{"results": {float64(50), "file"}, "concurrency": {float64(3), "default"}, "info": {true, "default"}, "css": {"", "default"}, "title": {"cmarkfind", "default"}, "address": {"127.0.0.1", "default"}} {
 		got, ok := set[name].(map[string]any)
-		if !ok || got["value"] != want.value || got["stored"] != want.stored {
-			t.Errorf("setting %s: %v, want value %v stored %v", name, set[name], want.value, want.stored)
+		if !ok || got["value"] != want.value || got["from"] != want.from {
+			t.Errorf("setting %s: %v, want value %v from %v", name, set[name], want.value, want.from)
 		}
+	}
+	if h, ok := set["hosts"].(map[string]any)["value"].([]any); !ok || len(h) != 0 {
+		t.Errorf("hosts: %v", set["hosts"])
 	}
 	if _, ok := set["port"].(map[string]any); !ok {
 		t.Errorf("no port setting: %v", set)
@@ -190,84 +194,5 @@ func TestTheStylesheetSettingAddsOneLinkToHTMLAndItsOriginToThePolicyAndNothingE
 	html := must(t, none.get("/search.html?q=tomatoes"), 200)
 	if strings.Contains(html.body, "stylesheet") || strings.Contains(html.body, "<style") || strings.Contains(html.header.Get("Content-Security-Policy"), "style-src") {
 		t.Error("with no css setting the page names a style")
-	}
-}
-
-// ---- the stored settings -------------------------------------------------------------------------------
-
-func TestSettingsReadAsDefaultsUntilStoredAndAreStoredByNameAndRemovedByDefault(t *testing.T) {
-	db := openCorpus(t)
-	ctx := context.Background()
-	s, stored, err := server.ReadSettings(ctx, db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.Port != 8900 || s.Concurrency < 2 || s.Results != 100 || s.CSS != "" || !s.Info || s.Title != "cmarkfind" || len(stored) != 0 {
-		t.Errorf("defaults: %+v stored %v", s, stored)
-	}
-	for name, value := range map[string]string{"port": "8123", "concurrency": "7", "results": "25", "css": "https://x.example/a.css", "info": "off", "title": "wren notes"} {
-		if err := server.WriteSetting(ctx, db, name, value); err != nil {
-			t.Errorf("set %s %s: %v", name, value, err)
-		}
-	}
-	s, stored, _ = server.ReadSettings(ctx, db)
-	if s.Port != 8123 || s.Concurrency != 7 || s.Results != 25 || s.CSS != "https://x.example/a.css" || s.Info || s.Title != "wren notes" || len(stored) != 6 {
-		t.Errorf("stored: %+v %v", s, stored)
-	}
-	for _, name := range server.SettingNames {
-		if err := server.WriteSetting(ctx, db, name, "default"); err != nil {
-			t.Errorf("default %s: %v", name, err)
-		}
-	}
-	if s, stored, _ = server.ReadSettings(ctx, db); s.Port != 8900 || s.Results != 100 || !s.Info || s.Title != "cmarkfind" || len(stored) != 0 {
-		t.Errorf("after default: %+v %v", s, stored)
-	}
-	if err := server.WriteSetting(ctx, db, "port", "0"); err != nil { // a stored 0 is a free port at each run
-		t.Fatal(err)
-	}
-	if s, stored, _ = server.ReadSettings(ctx, db); s.Port != 0 || !stored["port"] {
-		t.Errorf("a stored port 0: %+v %v", s, stored)
-	}
-}
-
-func TestEveryBadSettingIsRefusedAndNothingBadIsStored(t *testing.T) {
-	db := openCorpus(t)
-	ctx := context.Background()
-	// a good value is taken, so the refusals below are the validation and not a store that fails
-	if err := server.WriteSetting(ctx, db, "port", "8123"); err != nil {
-		t.Fatalf("a valid port was refused: %v", err)
-	}
-	for _, c := range [][2]string{
-		{"port", "-1"}, {"port", "65536"}, {"port", "abc"}, {"port", ""}, {"port", "80.5"},
-		{"concurrency", "0"}, {"concurrency", "257"}, {"concurrency", "-2"}, {"concurrency", "many"},
-		{"results", "0"}, {"results", "1001"}, {"results", "-1"}, {"results", "lots"},
-		{"css", "ftp://x.example/a.css"}, {"css", "//x.example/a.css"}, {"css", "style.css"}, {"css", "https://x.example/a b.css"},
-		{"css", "https://x.example/a.css\n"}, {"css", "javascript:alert(1)"}, {"css", "https://"}, {"css", "/" + strings.Repeat("a", 2048)},
-		{"info", "yes"}, {"info", ""}, {"info", "ON "}, {"info", "1"},
-		{"title", ""}, {"title", "seventeen chars!!"}, {"title", `say "hi"`}, {"title", "it's"}, {"title", `a\b`}, {"title", "<b>x</b>"},
-		{"title", "a&b"}, {"title", "café"}, {"title", " wren"}, {"title", "wren "}, {"title", "wren\nnotes"}, {"title", "wren\tnotes"}, {"title", "名前"},
-		{"colour", "red"}, {"", "x"}, {"Port", "9000"},
-	} {
-		if err := server.WriteSetting(ctx, db, c[0], c[1]); err == nil {
-			t.Errorf("%q = %q was accepted", c[0], c[1])
-		}
-	}
-	got, stored, err := server.ReadSettings(ctx, db)
-	if err != nil || len(stored) != 1 || !stored["port"] || got.Port != 8123 {
-		t.Errorf("only the valid port should be stored: %+v %v %v", got, stored, err)
-	}
-}
-
-func TestAGoodTitleIsAcceptedWhateverItIsMadeOf(t *testing.T) {
-	db := openCorpus(t)
-	ctx := context.Background()
-	for _, title := range []string{"a", "wren", "wren notes", "wren.local:8900", "doiel/notes (1)", "Lab-3_b, c@d", "1234567890123456"} {
-		if err := server.WriteSetting(ctx, db, "title", title); err != nil {
-			t.Errorf("title %q was refused: %v", title, err)
-			continue
-		}
-		if got, _, _ := server.ReadSettings(ctx, db); got.Title != title {
-			t.Errorf("title %q read back as %q", title, got.Title)
-		}
 	}
 }

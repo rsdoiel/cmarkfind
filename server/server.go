@@ -1,6 +1,6 @@
 // Package server is the loopback search service of cmarkfind (DR-0018): the
 // handler that answers searches over a corpus, the OpenSearch description, and
-// the settings the verb stores. It binds 127.0.0.1 only, answers only requests
+// the settings of the configuration file. It binds 127.0.0.1 only, answers only requests
 // made for the address it listens on, is read-only, and never builds an index.
 package server
 
@@ -25,7 +25,7 @@ import (
 // ErrBadSetting marks a setting name or value the server does not accept (exit 2).
 var ErrBadSetting = errors.New("server: bad setting")
 
-/** Settings are the stored settings of the server (DR-0018 item 13).
+/** Settings are the settings of the server, the server section of cmarkfind.yaml.
  *
  * Fields:
  *   Port (int)        — the port; 0 is a free one
@@ -64,14 +64,14 @@ type Version struct{ Name, Version, ReleaseDate, Hash string }
  *   BeforeSearch (func())          — a test seam, called after a search was admitted and before it runs
  *   ReadHeaderTimeout (time.Duration) — how long a client has to send its headers; zero is 5 s
  *   WriteTimeout (time.Duration)   — how long writing a response may take, not counting a search; zero is 60 s
- *   Stored (map[string]bool)       — which settings were stored and not defaulted, for /stats
+ *   From (map[string]string)       — where a setting came from, for /stats: "file" or "command line"; a name left out is "default"
  *   Log (io.Writer)                — where warnings and internal errors go; nil is standard error
  */
 type Server struct {
 	BeforeSearch      func()
 	ReadHeaderTimeout time.Duration
 	WriteTimeout      time.Duration
-	Stored            map[string]bool
+	From              map[string]string
 	Log               io.Writer
 
 	db   *corpus.DB
@@ -275,7 +275,7 @@ func (s *Server) Handler() http.Handler {
 	})
 }
 
-// DefaultTitle is the service's name when the title setting is not stored.
+// DefaultTitle is the service's name when the title setting is not given.
 const DefaultTitle = "cmarkfind"
 
 // setHeaders are on every response, errors included (item 9). The Link header
