@@ -65,11 +65,7 @@ func ReadSettings(ctx context.Context, db *corpus.DB) (Settings, map[string]bool
 		apply(&s, name, norm)
 		stored[name] = true
 	}
-	// An address beyond this machine lists /sets, which names folders: off until
-	// someone turns it on.
-	if ip := net.ParseIP(s.Address); !stored["info"] && ip != nil && !ip.IsLoopback() {
-		s.Info = false
-	}
+	infoDefault(&s, stored)
 	return s, stored, nil
 }
 
@@ -105,6 +101,14 @@ func WriteSetting(ctx context.Context, db *corpus.DB, name, value string) error 
 		return err
 	}
 	return db.SetMeta(ctx, metaPrefix+name, norm)
+}
+
+// infoDefault turns info off for an address beyond this machine, which would
+// otherwise list /sets, and so folders, until someone turns it on.
+func infoDefault(s *Settings, given map[string]bool) {
+	if ip := net.ParseIP(s.Address); !given["info"] && ip != nil && !ip.IsLoopback() {
+		s.Info = false
+	}
 }
 
 // apply puts a checked value into the settings.
