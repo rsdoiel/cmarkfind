@@ -129,9 +129,9 @@ Japanese characters in a page) cannot be written. The build leaves that page out
 warns on standard error with its address, and goes on; the page is not
 searchable. list INDEX-SET lists such pages as "not indexed".
 
-The indexes are kept in the folder named by the CMARKFIND_INDEX variable, else
-a folder named index beside the index file (so -db and -dir move both), one folder under
-sets/ in it for each set. indexer delete removes the set's index with the set.
+The indexes are kept in the index directory, which index_dir in cmarkfind.yaml
+names (by default a folder named index in the configuration directory), one
+folder under sets/ in it for each set. indexer delete removes the set's index with the set.
 An older cmarkfind kept one index for all the pages at the top of that folder;
 the first build removes it.
 

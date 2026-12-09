@@ -29,10 +29,11 @@ PowerShell</p>
 <p>cmarkfind completion check bash|powershell</p>
 <h1 id="description">DESCRIPTION</h1>
 <p>Write a completion script for a shell. It completes the verbs,
-indexer’s subverbs, each verb’s options, the help topics, and file names
-where a file is wanted (-db and the arguments of indexer build). The
-lists come from the verbs themselves , so a new verb or option is
-completed with no change to the script generator.</p>
+indexer’s subverbs, each verb’s options and the help topics; where a
+file or folder is wanted, as in the arguments of indexer build, the
+shell completes it as usual. The lists come from the verbs themselves ,
+so a new verb or option is completed with no change to the script
+generator.</p>
 <p>With bash or powershell the script goes to standard output. Load it
 for one session:</p>
 <pre><code>eval &quot;$(cmarkfind completion bash)&quot;

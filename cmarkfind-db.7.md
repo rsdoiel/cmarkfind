@@ -20,15 +20,14 @@ the set is built and kept in a folder beside the file (cmarkfind-indexer(7));
 that index holds the text that searches and snippets use. Nothing leaves the
 machine when you search.
 
-The file is named, in this order, by -db FILE, by -dir DIR (DIR/index.db), by
-the CMARKFIND_DB variable, by the CMARKFIND_DIR variable (a folder, as -dir), by a
-folder named .cmarkfind in the working directory (that one only, never a
-parent's, and only when it exists: a research workspace keeps its own), or it is
-cmarkfind/index.db in your user data directory. A service names one folder with
-CMARKFIND_DIR; server show says which was used and why. indexer build creates it
-(and its folder);
+index_file in cmarkfind.yaml names the file, and index_dir the folder of the
+indexes. The configuration file is in the directory the CMARKFIND_DIR variable
+names, else .cmarkfind in the working directory (that one only, never a parent's:
+a research workspace keeps its own), else cmarkfind in your user data directory,
+where without a file the index file is cmarkfind/index.db. cmarkfind server show
+says which was read. indexer build creates the index file (and its folder);
 search and list need it to exist. Several programs may open it at once (WAL
-mode), and cmarkbrowser searches and builds with the same file.
+mode); keep it on a local file system, not NFS or SMB.
 
 The tier says how a page came in: own (a site on disk), toc (a table of contents
 read over the web), read (a page you read in cmarkbrowser) or bookmarked. It

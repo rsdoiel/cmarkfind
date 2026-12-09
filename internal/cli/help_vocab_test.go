@@ -21,8 +21,7 @@ var retired = regexp.MustCompile(`(?i)(^|[^a-z-])(fill|fills|filled|filling|forg
 // matches when it contains the text.
 var kept = []struct{ text, why string }{
 	{"cmarkfind/index.db", "the default file name, which the program still uses"},
-	{"(index.db)", "the file name inside a -dir folder"},
-	{"(DIR/index.db)", "the file name inside a -dir folder"},
+	{"(index.db)", "the default value of the index_file key"},
 	{"/stats says", "the server's address /stats"},
 	{"exclude a bound", "a range bound in the query syntax"},
 	{"exclude it", "a range bound in the query syntax"},
@@ -79,6 +78,30 @@ func TestEveryManualPageReferenceNamesATopic(t *testing.T) {
 		for _, m := range ref.FindAllStringSubmatch(text, -1) {
 			if !have[m[1]] {
 				t.Errorf("%s names cmarkfind-%s(7), which is no topic", name, m[1])
+			}
+		}
+	}
+}
+
+// The options, variables and verb the configuration file replaced are described
+// nowhere in the help, and the file is described where a person looks for it.
+func TestHelpDescribesTheConfigurationFileAndNothingItReplaced(t *testing.T) {
+	gone := regexp.MustCompile(`(^|[^a-zA-Z/.])-(db|dir)\b|CMARKFIND_(DB|INDEX)|server set\b`)
+	pages := map[string]string{"help": HelpText}
+	for _, tp := range Topics {
+		pages[tp.Name] = tp.Summary + "\n" + tp.Body
+	}
+	for name, text := range pages {
+		for i, line := range strings.Split(text, "\n") {
+			if gone.MatchString(line) {
+				t.Errorf("%s:%d: %s", name, i+1, strings.TrimSpace(line))
+			}
+		}
+	}
+	for _, name := range []string{"help", "server", "db", "init"} {
+		for _, want := range []string{"cmarkfind.yaml", "CMARKFIND_DIR"} {
+			if !strings.Contains(strings.ReplaceAll(pages[name], "{app_name}", "cmarkfind"), want) {
+				t.Errorf("%s does not mention %s", name, want)
 			}
 		}
 	}

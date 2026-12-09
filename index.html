@@ -52,8 +52,11 @@ on this machine. <code>cmarkfind -help</code> is the manual;
 and the query syntax, the index file and the exit codes);
 <code>cmarkfind help TOPIC</code> shows one.</p>
 <p>The index file is <code>cmarkfind/index.db</code> in your user data
-directory, or the file named by <code>-db</code> or
-<code>CMARKFIND_DB</code>; the indexes are folders beside it.</p>
+directory and the indexes are folders in <code>index/</code> beside it.
+A <code>cmarkfind.yaml</code> file can name others: it is read from the
+directory in <code>CMARKFIND_DIR</code>, else <code>.cmarkfind</code> in
+the working directory, else that same data directory.
+<code>cmarkfind init</code> writes a starting one.</p>
 <h3 id="authors">Authors</h3>
 <ul>
 <li>Doiel, R. S.</li>

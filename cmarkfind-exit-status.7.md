@@ -40,7 +40,8 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
   a published index has a lower generation than the one held (a rollback).
 
 66
-: A folder, the index file (for search and list) or a table of contents is missing;
+: A folder, the index file (for search and list), a table of contents or
+  cmarkfind.yaml (in a directory that must have it) is missing;
   a set is not known; an index is missing (no manifest.json in its folder), or
   a site publishes none (indexer download and reference).
 
@@ -57,7 +58,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
   not write is in the way; indexer download or reference of a name that is already a set; server on a port that is in use.
 
 74
-: A read or write failed part way: completion's startup file, or a server setting.
+: A read or write failed part way: completion's startup file.
 
 75
 : The index file is locked by another program; try again.
@@ -66,8 +67,9 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 : The system refused access, or the port server was asked for.
 
 78
-: The index folder (CMARKFIND_INDEX, or the folder beside the index file) belongs to
-  another index file. Give each index file a folder of its own.
+: cmarkfind.yaml cannot be used (not YAML, an unknown key, a refused value), or
+  the index directory belongs to another index file. Give each index file its own
+  with index_dir.
 
 # SEE ALSO
 

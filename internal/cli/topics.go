@@ -325,9 +325,9 @@ Japanese characters in a page) cannot be written. The build leaves that page out
 warns on standard error with its address, and goes on; the page is not
 searchable. list INDEX-SET lists such pages as "not indexed".
 
-The indexes are kept in the folder named by the CMARKFIND_INDEX variable, else
-a folder named index beside the index file (so -db and -dir move both), one folder under
-sets/ in it for each set. indexer delete removes the set's index with the set.
+The indexes are kept in the index directory, which index_dir in cmarkfind.yaml
+names (by default a folder named index in the configuration directory), one
+folder under sets/ in it for each set. indexer delete removes the set's index with the set.
 An older cmarkfind kept one index for all the pages at the top of that folder;
 the first build removes it.
 
@@ -468,8 +468,6 @@ cmarkfind server [-json]
 
 cmarkfind server port [-json] N
 
-cmarkfind server set NAME VALUE
-
 cmarkfind server show [-json]
 
 # DESCRIPTION
@@ -478,7 +476,7 @@ server answers searches over the web, so a browser, cmarkbrowser or a script can
 search the index sets. By default it is for this machine and no other: it listens
 on 127.0.0.1 only and answers only requests made for localhost or 127.0.0.1 with
 the port it listens on. The address and hosts settings, below, open it to a
-network. Always, it sends no CORS header, answers GET and HEAD only, and never
+network. The settings are under server in cmarkfind.yaml. Always, it sends no CORS header, answers GET and HEAD only, and never
 changes the index file or builds an index. No login, no TLS: anyone who can
 reach it can search it, so on a network use it only inside one you trust. It prints listening on and its address as its first line
 (with -json, {"url": ..., "port": ...}) and stops cleanly on Ctrl-C or SIGTERM.
@@ -527,7 +525,7 @@ what it fetches is kept, so the set then answers in searches without set that
 want the same files. cmarkfind indexer download keeps all of a set instead.
 
 Unless the info setting is off, /version says the program's name, version,
-release date and hash; /stats says the settings (and which are stored), how long
+release date and hash; /stats says the settings (and where each came from), how long
 the server has run, how many requests it answered by class, how many searches
 ran and were turned away because it was busy, and how many sets and pages the
 index file records; and /sets lists the sets by the name set takes, with their source,
@@ -540,13 +538,26 @@ have to fetch (a further one of either is 503 with Retry-After), a request line 
 request. The HTML pages have no style of their own, so the browser's applies;
 the css setting adds one stylesheet link.
 
-server port N runs the service once on port N (0 takes a free port) and stores
-nothing. server set NAME VALUE stores a setting in the index file, to take effect
-the next time the server starts, and default as VALUE removes it. server show
-lists them. The settings are:
+The settings are keys under server in cmarkfind.yaml, which is in the directory
+the CMARKFIND_DIR variable names, else .cmarkfind in the working directory, else
+cmarkfind in your user data directory (cmarkfind-init(7) writes a starting one).
+They are read when the server starts:
+
+    index_file: index.db
+    index_dir: index
+    server:
+      address: 0.0.0.0
+      hosts: [harvey.local]
+      port: 8900
+
+server port N runs the service once on port N (0 takes a free port). server show
+lists the configuration in force, with the file it read and, for each setting,
+whether it is from the file or the default; it needs no index file, so a service
+can be set up before it has one. A key that is not one of these, or a value that
+is refused, is exit 78 for every verb that reads the file. The settings are:
 
 port
-: The port, 0 to 65535, default 8900. A stored 0 takes a free port each time.
+: The port, 0 to 65535, default 8900. 0 takes a free port each time.
 
 address
 : The IP address to listen on, IPv4 or IPv6 (a name is not looked up), default
@@ -580,7 +591,7 @@ css
 
 info
 : on or off: whether /version, /stats and /sets answer. Default on while the
-  address is this machine's, off for any other address until it is set to on.
+  address is this machine's, off for any other address unless the file says on.
 
 title
 : The service's name, 1 to 16 characters of plain printable ASCII (no quote,
@@ -593,25 +604,19 @@ title
 # OPTIONS
 
 -json
-: Write the result as JSON (for the first line, show and set).
+: Write the result as JSON (the first line, and show).
 
 # EXIT STATUS
 
-2 for a bad sub-verb, setting name or value, or port; 66 when there is no
-index file; 73 when the address is not one of this machine's, the port is in use or the listener cannot be made; 77 when the
-system refuses the port (those below 1,024, for an ordinary user); 74 when a
-setting cannot be written. A failed request is an HTTP status, never the exit
+2 for a bad sub-verb or port; 66 when there is no index file, or no
+cmarkfind.yaml in a directory that must have it; 78 for a file that cannot be
+used; 73 when the address is not one of this machine's, the port is in use or the listener cannot be made; 77 when the
+system refuses the port (those below 1,024, for an ordinary user). A failed request is an HTTP status, never the exit
 status. See cmarkfind-exit-status(7).
 
 # EXAMPLES
 
     cmarkfind server show
-    cmarkfind server set results 50
-    cmarkfind server set css https://example.org/site.css
-    cmarkfind server set info off
-    cmarkfind server set title wren-notes
-    cmarkfind server set address 0.0.0.0
-    cmarkfind server set hosts harvey.local,harvey.lan
     cmarkfind server
     cmarkfind server port 0
 
@@ -844,8 +849,9 @@ cmarkfind completion check bash|powershell
 # DESCRIPTION
 
 Write a completion script for a shell. It completes the verbs, indexer's
-subverbs, each verb's options, the help topics, and file names where a file is
-wanted (-db and the arguments of indexer build). The lists come from
+subverbs, each verb's options and the help topics; where a file or folder is
+wanted, as in the arguments of indexer build, the shell completes it as usual.
+The lists come from
 the verbs themselves , so a new verb or option is
 completed with no change to the script generator.
 
@@ -998,15 +1004,14 @@ the set is built and kept in a folder beside the file (cmarkfind-indexer(7));
 that index holds the text that searches and snippets use. Nothing leaves the
 machine when you search.
 
-The file is named, in this order, by -db FILE, by -dir DIR (DIR/index.db), by
-the CMARKFIND_DB variable, by the CMARKFIND_DIR variable (a folder, as -dir), by a
-folder named .cmarkfind in the working directory (that one only, never a
-parent's, and only when it exists: a research workspace keeps its own), or it is
-cmarkfind/index.db in your user data directory. A service names one folder with
-CMARKFIND_DIR; server show says which was used and why. indexer build creates it
-(and its folder);
+index_file in cmarkfind.yaml names the file, and index_dir the folder of the
+indexes. The configuration file is in the directory the CMARKFIND_DIR variable
+names, else .cmarkfind in the working directory (that one only, never a parent's:
+a research workspace keeps its own), else cmarkfind in your user data directory,
+where without a file the index file is cmarkfind/index.db. cmarkfind server show
+says which was read. indexer build creates the index file (and its folder);
 search and list need it to exist. Several programs may open it at once (WAL
-mode), and cmarkbrowser searches and builds with the same file.
+mode); keep it on a local file system, not NFS or SMB.
 
 The tier says how a page came in: own (a site on disk), toc (a table of contents
 read over the web), read (a page you read in cmarkbrowser) or bookmarked. It
@@ -1052,7 +1057,8 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
   a published index has a lower generation than the one held (a rollback).
 
 66
-: A folder, the index file (for search and list) or a table of contents is missing;
+: A folder, the index file (for search and list), a table of contents or
+  cmarkfind.yaml (in a directory that must have it) is missing;
   a set is not known; an index is missing (no manifest.json in its folder), or
   a site publishes none (indexer download and reference).
 
@@ -1069,7 +1075,7 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
   not write is in the way; indexer download or reference of a name that is already a set; server on a port that is in use.
 
 74
-: A read or write failed part way: completion's startup file, or a server setting.
+: A read or write failed part way: completion's startup file.
 
 75
 : The index file is locked by another program; try again.
@@ -1078,8 +1084,9 @@ is also written to standard output as {"error": "...", "class": "...", "code": N
 : The system refused access, or the port server was asked for.
 
 78
-: The index folder (CMARKFIND_INDEX, or the folder beside the index file) belongs to
-  another index file. Give each index file a folder of its own.
+: cmarkfind.yaml cannot be used (not YAML, an unknown key, a refused value), or
+  the index directory belongs to another index file. Give each index file its own
+  with index_dir.
 
 # SEE ALSO
 

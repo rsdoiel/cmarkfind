@@ -57,9 +57,10 @@ generation than the one held (a rollback).
 </dd>
 <dt>66</dt>
 <dd>
-A folder, the index file (for search and list) or a table of contents is
-missing; a set is not known; an index is missing (no manifest.json in
-its folder), or a site publishes none (indexer download and reference).
+A folder, the index file (for search and list), a table of contents or
+cmarkfind.yaml (in a directory that must have it) is missing; a set is
+not known; an index is missing (no manifest.json in its folder), or a
+site publishes none (indexer download and reference).
 </dd>
 <dt>69</dt>
 <dd>
@@ -80,8 +81,7 @@ use.
 </dd>
 <dt>74</dt>
 <dd>
-A read or write failed part way: completion’s startup file, or a server
-setting.
+A read or write failed part way: completion’s startup file.
 </dd>
 <dt>75</dt>
 <dd>
@@ -93,8 +93,9 @@ The system refused access, or the port server was asked for.
 </dd>
 <dt>78</dt>
 <dd>
-The index folder (CMARKFIND_INDEX, or the folder beside the index file)
-belongs to another index file. Give each index file a folder of its own.
+cmarkfind.yaml cannot be used (not YAML, an unknown key, a refused
+value), or the index directory belongs to another index file. Give each
+index file its own with index_dir.
 </dd>
 </dl>
 <h1 id="see-also">SEE ALSO</h1>

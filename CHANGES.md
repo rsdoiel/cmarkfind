@@ -3,10 +3,23 @@
 
 ## Unreleased
 
-- **`server` can serve a network** (#5). The `address` setting (`server set address 0.0.0.0`; default `127.0.0.1`, this machine only) and the `hosts` setting (`server set hosts harvey.local,harvey.lan`: Host names answered beside `localhost` and `127.0.0.1`, with the listener's port, or `NAME:PORT` exactly). Beyond loopback `info` is off until it is set on, and a warning on standard error says there is no login and no TLS. An address that cannot be bound is exit 73. `server.ListenAddr` is the library call.
-- `/opensearch.xml` names the host and scheme a client used when a proxy on the same machine sends `X-Forwarded-Host` and `X-Forwarded-Proto` (the first value of a chain; read only from this machine, only when well formed). Behind a proxy that sends the service's own Host the description named `127.0.0.1`.
-- **A directory for the index file and the indexes** (#13): `-dir DIR`, the `CMARKFIND_DIR` variable and a `.cmarkfind` folder in the working directory (that one only, when it exists) beside `-db` and `CMARKFIND_DB`. `server show` says which file it used and why. `corpus.Locate` is the library call; `corpus.PathFromEnv` follows the same order.
+**Breaking: one configuration file replaces the options and stored settings.** `cmarkfind.yaml` names the index file (`index_file`), the index directory (`index_dir`) and the server's settings (`server`). It is read from the directory in `CMARKFIND_DIR`, else `.cmarkfind` in the working directory (that one only), else `cmarkfind/` in the user's data directory; one file, with no layering. `cmarkfind init` writes a starting one.
 
+What to do when upgrading from v0.0.4:
+
+- **Rename `corpus.db` to `index.db`**, or set `index_file: corpus.db`. The default name changed, and an old file is not looked for.
+- **Replace `-db FILE`, `CMARKFIND_DB` and `CMARKFIND_INDEX`** with `index_file` and `index_dir` in the file. The option and both variables are gone.
+- **Write the server's settings in the file.** `server set` is gone, and settings stored in the index file are ignored.
+- cmarkbrowser built on cmarkfind v0.0.4 still looks for `corpus.db`.
+
+Details:
+
+- A directory named by `CMARKFIND_DIR`, or a `.cmarkfind`, with no `cmarkfind.yaml` is exit 66 for every verb but `init`, `help` and `completion`, and nothing is created. A file with an unknown key or a refused value is exit 78. `indexer build` writes the file when it makes the default directory.
+- `server show` names the configuration file, needs no index file and says whether each value is from the file or the default. In `-json`, and in `/stats`, each setting's `stored` (true or false) is now `from` (`file`, `default` or, for `server port N`, `command line`).
+- `completion` no longer offers file names after an option; no option takes a file.
+- **`server` can serve a network** (#5). `address` (default `127.0.0.1`, this machine only) and `hosts` (Host names answered beside `localhost` and `127.0.0.1`, with the listener's port, or `NAME:PORT` exactly). Beyond loopback `info` is off unless the file says on, and a warning on standard error says there is no login and no TLS. An address that cannot be bound is exit 73.
+- `/opensearch.xml` names the host and scheme a client used when a proxy on the same machine sends `X-Forwarded-Host` and `X-Forwarded-Proto` (the first value of a chain; read only from this machine, only when well formed). Behind a proxy that sends the service's own Host the description named `127.0.0.1`.
+- For a program that embeds cmarkfind: `corpus.LoadConfig`, `corpus.OpenConfig`, `corpus.ReadConfig`, `corpus.WriteConfig`, `server.ConfigSettings` and `server.ListenAddr` are new. `corpus.PathFromEnv`, `server.ReadSettings` and `server.WriteSetting` are removed, `corpus.Open` keeps the indexes beside the file whatever the environment says, and `Server.From` says where settings came from, for `/stats`.
 
 ## v0.0.4, 2026-12-04
 

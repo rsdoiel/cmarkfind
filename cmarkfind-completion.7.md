@@ -24,8 +24,9 @@ cmarkfind completion check bash|powershell
 # DESCRIPTION
 
 Write a completion script for a shell. It completes the verbs, indexer's
-subverbs, each verb's options, the help topics, and file names where a file is
-wanted (-db and the arguments of indexer build). The lists come from
+subverbs, each verb's options and the help topics; where a file or folder is
+wanted, as in the arguments of indexer build, the shell completes it as usual.
+The lists come from
 the verbs themselves , so a new verb or option is
 completed with no change to the script generator.
 

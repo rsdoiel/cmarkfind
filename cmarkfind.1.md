@@ -13,7 +13,7 @@ cmarkfind — a personal search engine for the Markdown web
 
 # SYNOPSIS
 
-cmarkfind [-db FILE | -dir DIR] VERB [OPTIONS] ARGS
+cmarkfind [-json] VERB [OPTIONS] ARGS
 
 cmarkfind -help | -version | -license
 
@@ -26,7 +26,22 @@ web, or it is the index a site publishes, downloaded or referenced. A search
 reads the index sets that are not ignored with a Lucene-style query language and
 sends nothing anywhere; a referenced set only fetches the index files it lacks
 from its publisher. One SQLite file, the index file, records the index sets; the
-indexes are folders beside it.
+indexes are folders in the index directory. cmarkfind.yaml names both (see
+CONFIGURATION).
+
+# CONFIGURATION
+
+Every verb but init, help and completion reads cmarkfind.yaml, in the first of
+these directories: the one the CMARKFIND_DIR variable names; .cmarkfind in the
+working directory, when it is there (that one only, never a parent's); else
+cmarkfind in your user data directory. That one file is read and no other, and a
+key it leaves out has its default: index_file (index.db), index_dir (index) and,
+under server, the service's settings (cmarkfind-server(7)). Paths are relative
+to the file's directory; ~ and variables are not expanded.
+
+In your user data directory the file need not be there. In any other directory
+it must be (exit 66; init writes it), so that a mistyped CMARKFIND_DIR makes no
+empty index. A file with an unknown key or a refused value is exit 78.
 
 # VERBS
 
@@ -82,8 +97,7 @@ indexer robots [on|off|default] | user-agent [TEXT|default]
   an index, robots and user-agent show or set how a web
   build treats a site, ignore leaves one out of search (search-set
   still reaches it) and fields shows or sets how it reads front matter. The indexes
-  are kept in CMARKFIND_INDEX, else an index folder beside the index file. See
-  cmarkfind-indexer(7).
+  are kept in the index directory, index_dir. See cmarkfind-indexer(7).
 
 discover SITE
 : Say what a site offers (its /.well-known/ files, published index, sitemaps,
@@ -91,14 +105,15 @@ discover SITE
   refuses a build, and how many documents it has; nothing is changed. See
   cmarkfind-discover(7).
 
-server | server port N | server set NAME VALUE | server show
+server | server port N | server show
 : Run a search service, for this machine only (127.0.0.1) unless the address
   setting says otherwise: Markdown, HTML and
   JSON results with paging, an OpenSearch description for a browser's search
   box (named by a Link header on every response, for clients that read
   Markdown), and, unless turned off, version and the list of sets. port N runs
-  it once on one port; set and show keep its settings (port, address, hosts, concurrency,
-  results, css, info, title) in the index file. See cmarkfind-server(7).
+  it once on one port; show lists the configuration in force. Its settings (port,
+  address, hosts, concurrency, results, css, info, title) are under server in
+  cmarkfind.yaml. See cmarkfind-server(7).
 
 indexer delete [OPTIONS] INDEX-SET
 indexer delete -all
@@ -118,24 +133,11 @@ help [TOPIC]
 
 # OPTIONS
 
--db FILE
-: The index file. It beats everything else. indexer build creates it; search and
-  list need it.
-
--dir DIR
-: A folder that holds the index file (index.db) and the indexes (index/), so a
-  service or a research workspace names one thing. indexer build makes the folder;
-  other verbs need it to exist. Without -db or -dir the choice is, first that
-  applies: the CMARKFIND_DB variable (a file), the CMARKFIND_DIR variable (a
-  folder), a .cmarkfind folder in the working directory (that one only, never a
-  parent's, and only if it exists), else cmarkfind in the user's data directory.
-  server show says which it used. CMARKFIND_INDEX still names the indexes alone.
-
 -help, -version, -license
 : Show the help, the version or the license.
 
 -json
-: On every verb, before it with -db or after it, write the result as JSON on
+: On every verb, before it or after it, write the result as JSON on
   standard output. A failure is
   then also written there as {"error": "...", "class": "...", "code": N}.
 
@@ -160,7 +162,7 @@ help [TOPIC]
 
 66
 : A folder, the index file (for search and list), a table of contents, an index
-  or a set is missing.
+  or a set is missing, or cmarkfind.yaml in a directory that must have it.
 
 69
 : The site cannot be reached. A build in which some pages failed finishes, prints
@@ -180,8 +182,8 @@ help [TOPIC]
 : The system refused access.
 
 78
-: The index folder belongs to another index file; give each index file its own
-  (CMARKFIND_INDEX).
+: cmarkfind.yaml cannot be used, or the index directory belongs to another index
+  file (give each index file its own, with index_dir).
 
 70
 : A bug.
