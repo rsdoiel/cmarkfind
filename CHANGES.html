@@ -20,7 +20,7 @@
 </nav>
 <section id="main-content">
 <h1 id="change-log">Change log</h1>
-<h2 id="unreleased">Unreleased</h2>
+<h2 id="v0.0.5-2026-12-09">v0.0.5, 2026-12-09</h2>
 <p><strong>Breaking: one configuration file replaces the options and
 stored settings.</strong> <code>cmarkfind.yaml</code> names the index
 file (<code>index_file</code>), the index directory
@@ -81,8 +81,9 @@ service’s own Host the description named <code>127.0.0.1</code>.</li>
 <code>server.ListenAddr</code> are new. <code>corpus.PathFromEnv</code>,
 <code>server.ReadSettings</code> and <code>server.WriteSetting</code>
 are removed, <code>corpus.Open</code> keeps the indexes beside the file
-whatever the environment says, and <code>Server.From</code> says where
-settings came from, for <code>/stats</code>.</li>
+whatever the environment says, and <code>Server.Stored</code> is now
+<code>Server.From</code>, which says where settings came from, for
+<code>/stats</code>.</li>
 </ul>
 <h2 id="v0.0.4-2026-12-04">v0.0.4, 2026-12-04</h2>
 <ul>

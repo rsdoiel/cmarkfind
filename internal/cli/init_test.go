@@ -27,7 +27,7 @@ func TestInitWritesTheFileWhereTheConfigurationIsLookedFor(t *testing.T) {
 			t.Error("init made an index file")
 		}
 	}
-	check(filepath.Join(ws, "xdg", "cmarkfind")) // the default
+	check(defaultDir()) // the default
 	os.Mkdir(filepath.Join(ws, ".cmarkfind"), 0o755)
 	check(filepath.Join(ws, ".cmarkfind"))
 	t.Setenv("CMARKFIND_DIR", filepath.Join(ws, "new", "deeper")) // made
@@ -70,7 +70,7 @@ func TestInitRefusals(t *testing.T) {
 			t.Errorf("%v: %+v", args, r)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(ws, "xdg")); err == nil {
+	if _, err := os.Stat(defaultDir()); err == nil {
 		t.Error("a refused init made something")
 	}
 	t.Setenv("CMARKFIND_DIR", ws)
@@ -88,7 +88,7 @@ func TestInitRefusals(t *testing.T) {
 
 func TestBuildWritesTheDefaultDirectorysFileOnlyWhenItMakesTheDirectory(t *testing.T) {
 	ws := inWorkspace(t)
-	def := filepath.Join(ws, "xdg", "cmarkfind")
+	def := defaultDir()
 	site := localSite(t)
 	if r := do(t, "indexer", "build", site); r.code != 0 {
 		t.Fatalf("%+v", r)

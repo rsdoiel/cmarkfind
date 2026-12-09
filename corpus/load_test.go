@@ -20,6 +20,7 @@ func inCwd(t *testing.T) string {
 	t.Setenv("CMARKFIND_DIR", "")
 	t.Setenv("XDG_DATA_HOME", filepath.Join(d, "xdg"))
 	t.Setenv("HOME", filepath.Join(d, "home"))
+	t.Setenv("LocalAppData", filepath.Join(d, "appdata"))
 	return d
 }
 

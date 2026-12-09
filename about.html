@@ -20,27 +20,19 @@
 </nav>
 <section id="main-content">
 <h1 id="about-this-software">About this software</h1>
-<h2 id="cmarkfind-0.0.4">cmarkfind 0.0.4</h2>
+<h2 id="cmarkfind-0.0.5">cmarkfind 0.0.5</h2>
 <ul>
-<li>indexer build -name NAME FILE.md builds an index set from the pages
-a Markdown document links to, such as a bookmarks file</li>
-<li>discover is as polite as a build and reports robots.txt, rate limit
-headers, gzipped and host-root sitemaps, and an estimate of the time a
-build or download takes</li>
-<li>a web build shows its progress on standard error</li>
-<li>a published index is read at the site’s pace: downloads, refreshes,
-replaces and searches of referenced sets read robots.txt and ask at most
-once a second; a site’s answers (429, 503, a failing robots.txt, 3
-failures in a row) stop a run, which keeps the index set held (exit 69);
-indexer build -pause under 1s is now exit 2</li>
-<li>no file is fetched twice without need; indexer delete removes
-unfinished downloads and takes a set by the name list shows</li>
-<li>a web build that robots.txt allows no page of now exits 1</li>
-<li>server: a search that has to fetch never delays one that does
-not</li>
-<li>a folder reached through a symbolic link is built; programs that
-embed cmarkfind can follow and cancel a download; needs markdownweb
-v0.0.12</li>
+<li>breaking: one configuration file, cmarkfind.yaml, names the index
+file, the index folder and the server settings; -db, CMARKFIND_DB,
+CMARKFIND_INDEX and server set are removed</li>
+<li>the default index file is index.db: rename an existing corpus.db, or
+set index_file: corpus.db</li>
+<li>cmarkfind init writes a starting file; CMARKFIND_DIR, else
+./.cmarkfind, else the user data directory says where it is</li>
+<li>server can serve a local network: address and hosts settings,
+forwarded headers from a proxy on the same machine</li>
+<li>server show needs no index file and says whether each value is from
+the file or the default; in JSON, stored is now from</li>
 </ul>
 <h2 id="authors">Authors</h2>
 <ul>

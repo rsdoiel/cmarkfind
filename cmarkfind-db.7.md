@@ -2,8 +2,8 @@
 title: cmarkfind-db
 section: 7
 header: user manual
-footer: version 0.0.4 9e49484
-date: 2026-12-04
+footer: version 0.0.5 e324b23
+date: 2026-12-09
 author: R. S. Doiel
 ---
 

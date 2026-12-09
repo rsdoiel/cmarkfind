@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/rsdoiel/cmarkfind/corpus"
 )
 
 // Every verb takes the index file and the index folder from cmarkfind.yaml:
@@ -69,14 +71,15 @@ func configured(t *testing.T, args []string) []string {
 	return args[2:]
 }
 
-// TestMain keeps the tests away from the person's own configuration.
+// TestMain keeps the tests away from the person's own configuration and index:
+// CMARKFIND_DIR names an empty folder, so a test that configures nothing is exit
+// 66. A test of the default folder clears it, with inWorkspace.
 func TestMain(m *testing.M) {
 	d, err := os.MkdirTemp("", "cmarkfind-test-")
 	if err != nil {
 		panic(err)
 	}
-	os.Setenv("XDG_DATA_HOME", d)
-	os.Unsetenv("CMARKFIND_DIR")
+	os.Setenv("CMARKFIND_DIR", d)
 	code := m.Run()
 	os.RemoveAll(d)
 	os.Exit(code)
@@ -89,8 +92,13 @@ func inWorkspace(t *testing.T) string {
 	t.Setenv("CMARKFIND_DIR", "")
 	t.Setenv("XDG_DATA_HOME", filepath.Join(d, "xdg"))
 	t.Setenv("HOME", filepath.Join(d, "home"))
+	t.Setenv("LocalAppData", filepath.Join(d, "appdata"))
 	return d
 }
+
+// defaultDir is the default configuration directory, which each system puts in
+// its own place; call it after inWorkspace.
+func defaultDir() string { return filepath.Dir(corpus.DefaultPath()) }
 
 func writeYAML(t *testing.T, dir, text string) {
 	t.Helper()
@@ -112,7 +120,10 @@ func TestTheVerbsPutTheIndexFileAndTheIndexesWhereTheFileSays(t *testing.T) {
 			t.Errorf("%s: %v", p, err)
 		}
 	}
-	for _, p := range []string{"data/index", ".cmarkfind/index.db", "xdg"} {
+	if _, err := os.Stat(defaultDir()); err == nil {
+		t.Error("the default directory was made")
+	}
+	for _, p := range []string{"data/index", ".cmarkfind/index.db"} {
 		if _, err := os.Stat(filepath.Join(ws, p)); err == nil {
 			t.Errorf("%s was made", p)
 		}
@@ -192,7 +203,7 @@ func TestTheRemovedVariablesDoNothing(t *testing.T) {
 	if r := do(t, "indexer", "build", localSite(t)); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	def := filepath.Join(ws, "xdg", "cmarkfind")
+	def := defaultDir()
 	for _, p := range []string{"index.db", "index", "cmarkfind.yaml"} {
 		if _, err := os.Stat(filepath.Join(def, p)); err != nil {
 			t.Errorf("%s: %v", p, err)

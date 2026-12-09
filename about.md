@@ -10,7 +10,7 @@ authors:
 
 
 repository_code: https://github.com/rsdoiel/cmarkfind
-version: 0.0.4
+version: 0.0.5
 license_url: https://www.gnu.org/licenses/agpl-3.0.txt
 
 programming_language:
@@ -23,22 +23,19 @@ keywords:
   - front matter
   - Markdown Web
 
-date_released: 2026-12-04
+date_released: 2026-12-09
 ---
 
 About this software
 ===================
 
-## cmarkfind 0.0.4
+## cmarkfind 0.0.5
 
-- indexer build -name NAME FILE.md builds an index set from the pages a Markdown document links to, such as a bookmarks file
-- discover is as polite as a build and reports robots.txt, rate limit headers, gzipped and host-root sitemaps, and an estimate of the time a build or download takes
-- a web build shows its progress on standard error
-- a published index is read at the site's pace: downloads, refreshes, replaces and searches of referenced sets read robots.txt and ask at most once a second; a site's answers (429, 503, a failing robots.txt, 3 failures in a row) stop a run, which keeps the index set held (exit 69); indexer build -pause under 1s is now exit 2
-- no file is fetched twice without need; indexer delete removes unfinished downloads and takes a set by the name list shows
-- a web build that robots.txt allows no page of now exits 1
-- server: a search that has to fetch never delays one that does not
-- a folder reached through a symbolic link is built; programs that embed cmarkfind can follow and cancel a download; needs markdownweb v0.0.12
+- breaking: one configuration file, cmarkfind.yaml, names the index file, the index folder and the server settings; -db, CMARKFIND_DB, CMARKFIND_INDEX and server set are removed
+- the default index file is index.db: rename an existing corpus.db, or set index_file: corpus.db
+- cmarkfind init writes a starting file; CMARKFIND_DIR, else ./.cmarkfind, else the user data directory says where it is
+- server can serve a local network: address and hosts settings, forwarded headers from a proxy on the same machine
+- server show needs no index file and says whether each value is from the file or the default; in JSON, stored is now from
 
 ## Authors
 

@@ -35,7 +35,7 @@ func TestConfigDirTakesTheVariableThenTheLocalDirectoryThenTheDataDirectory(t *t
 	}
 	os.Remove(local)
 	os.WriteFile(local, []byte("a file"), 0o644)
-	if d, why := corpus.ConfigDir(); d != filepath.Join(cwd, "xdg", "cmarkfind") || why != "default" {
+	if d, why := corpus.ConfigDir(); d != filepath.Dir(corpus.DefaultPath()) || why != "default" {
 		t.Errorf("default: %q, %q", d, why)
 	}
 }

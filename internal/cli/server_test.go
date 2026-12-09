@@ -162,12 +162,12 @@ func TestServerShowReadsTheFileAndSaysWhatCameFromIt(t *testing.T) {
 }
 
 func TestServerShowNeedsNoIndexFileAndMakesNothing(t *testing.T) {
-	ws := inWorkspace(t)
+	inWorkspace(t)
 	r := do(t, "server", "show")
 	if r.code != 0 || !strings.Contains(r.out, "port 8900 (default)") || !strings.Contains(r.out, "not there, so the defaults") {
 		t.Errorf("%+v", r)
 	}
-	if _, err := os.Stat(filepath.Join(ws, "xdg")); err == nil {
+	if _, err := os.Stat(defaultDir()); err == nil {
 		t.Error("show made something")
 	}
 }

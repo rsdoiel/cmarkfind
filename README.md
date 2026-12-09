@@ -25,6 +25,7 @@ The index file is `cmarkfind/index.db` in your user data directory and the index
 - [Installation](INSTALL.md)
 - [Manual](cmarkfind.1.md)
 - Manual pages, one for each verb and topic:
+  - [cmarkfind-init(7)](cmarkfind-init.7.md)
   - [cmarkfind-indexer-build(7)](cmarkfind-indexer-build.7.md)
   - [cmarkfind-search(7)](cmarkfind-search.7.md)
   - [cmarkfind-search-set(7)](cmarkfind-search-set.7.md)

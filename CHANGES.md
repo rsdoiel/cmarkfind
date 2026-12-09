@@ -1,7 +1,7 @@
 
 # Change log
 
-## Unreleased
+## v0.0.5, 2026-12-09
 
 **Breaking: one configuration file replaces the options and stored settings.** `cmarkfind.yaml` names the index file (`index_file`), the index directory (`index_dir`) and the server's settings (`server`). It is read from the directory in `CMARKFIND_DIR`, else `.cmarkfind` in the working directory (that one only), else `cmarkfind/` in the user's data directory; one file, with no layering. `cmarkfind init` writes a starting one.
 
@@ -19,7 +19,7 @@ Details:
 - `completion` no longer offers file names after an option; no option takes a file.
 - **`server` can serve a network** (#5). `address` (default `127.0.0.1`, this machine only) and `hosts` (Host names answered beside `localhost` and `127.0.0.1`, with the listener's port, or `NAME:PORT` exactly). Beyond loopback `info` is off unless the file says on, and a warning on standard error says there is no login and no TLS. An address that cannot be bound is exit 73.
 - `/opensearch.xml` names the host and scheme a client used when a proxy on the same machine sends `X-Forwarded-Host` and `X-Forwarded-Proto` (the first value of a chain; read only from this machine, only when well formed). Behind a proxy that sends the service's own Host the description named `127.0.0.1`.
-- For a program that embeds cmarkfind: `corpus.LoadConfig`, `corpus.OpenConfig`, `corpus.ReadConfig`, `corpus.WriteConfig`, `server.ConfigSettings` and `server.ListenAddr` are new. `corpus.PathFromEnv`, `server.ReadSettings` and `server.WriteSetting` are removed, `corpus.Open` keeps the indexes beside the file whatever the environment says, and `Server.From` says where settings came from, for `/stats`.
+- For a program that embeds cmarkfind: `corpus.LoadConfig`, `corpus.OpenConfig`, `corpus.ReadConfig`, `corpus.WriteConfig`, `server.ConfigSettings` and `server.ListenAddr` are new. `corpus.PathFromEnv`, `server.ReadSettings` and `server.WriteSetting` are removed, `corpus.Open` keeps the indexes beside the file whatever the environment says, and `Server.Stored` is now `Server.From`, which says where settings came from, for `/stats`.
 
 ## v0.0.4, 2026-12-04
 

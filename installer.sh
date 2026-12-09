@@ -1,11 +1,11 @@
 #!/bin/sh
-# generated with CMTools 0.0.4 9e49484
+# generated with CMTools 0.0.5 e324b23
 
 #
 # Set the package name and version to install
 #
 PACKAGE="cmarkfind"
-VERSION="0.0.4"
+VERSION="0.0.5"
 GIT_GROUP="rsdoiel"
 RELEASE="https://github.com/$GIT_GROUP/$PACKAGE/releases/tag/v$VERSION"
 if [ "$PKG_VERSION" != "" ]; then
