@@ -135,7 +135,7 @@ func (o *out) indexAdd(ctx context.Context, dbFile string, args []string, refere
 	if err := os.MkdirAll(filepath.Dir(dbFile), 0o755); err != nil {
 		return fmt.Errorf("%w: %w", ErrCantCreate, err)
 	}
-	db, err := corpus.Open(dbFile)
+	db, err := o.open()
 	if err != nil {
 		return err
 	}
@@ -173,7 +173,7 @@ func (o *out) indexRefresh(ctx context.Context, dbFile string, args []string) er
 	if fset.NArg() > 1 {
 		return fmt.Errorf("%w: indexer refresh takes at most one SET", ErrUsage)
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}
@@ -249,7 +249,7 @@ func (o *out) indexReplace(ctx context.Context, dbFile string, args []string) er
 	if fset.NArg() != 1 {
 		return fmt.Errorf("%w: indexer replace takes one INDEX-SET", ErrUsage)
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}

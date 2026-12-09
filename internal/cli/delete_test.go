@@ -14,13 +14,13 @@ func TestDeleteTakesTheManifestAddressASetIsNamedBy(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
 	name := s.URL + "/cmarkfind/manifest.json"
-	if r := do(t, "-db", db, "indexer", "download", name); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "download", name); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "delete", name); r.code != 0 || r.out != "deleted 3 pages\n" {
+	if r := do(t, onFile, db, "indexer", "delete", name); r.code != 0 || r.out != "deleted 3 pages\n" {
 		t.Errorf("%+v", r)
 	}
-	if r := do(t, "-db", db, "list"); strings.Contains(r.out, name) {
+	if r := do(t, onFile, db, "list"); strings.Contains(r.out, name) {
 		t.Errorf("still listed: %s", r.out)
 	}
 }
@@ -40,9 +40,9 @@ func unfinished(t *testing.T, of func(*site) string) (addr, db string, left func
 	})
 	db = newDB(t)
 	index := filepath.Join(t.TempDir(), "ix")
-	t.Setenv("CMARKFIND_INDEX", index)
+	indexDirIs(t, index)
 	addr = of(s)
-	if r := do(t, "-db", db, "indexer", "download", addr); r.code != 69 {
+	if r := do(t, onFile, db, "indexer", "download", addr); r.code != 69 {
 		t.Fatalf("%+v", r)
 	}
 	left = func() []string {
@@ -65,19 +65,19 @@ func TestDeleteRemovesAnUnfinishedFirstDownloadAndSaysSo(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			addr, db, left := unfinished(t, of)
-			r := do(t, "-db", db, "indexer", "delete", "-dry-run", addr)
+			r := do(t, onFile, db, "indexer", "delete", "-dry-run", addr)
 			if r.code != 0 || r.out != "would remove an unfinished download\n" || r.errOut != "" || len(left()) != 1 {
 				t.Errorf("dry run: %+v, left %q", r, left())
 			}
-			r = do(t, "-db", db, "-json", "indexer", "delete", "-dry-run", addr)
+			r = do(t, onFile, db, "-json", "indexer", "delete", "-dry-run", addr)
 			if r.code != 0 || r.out != `{"deleted":0,"dry_run":true,"unfinished":true}`+"\n" {
 				t.Errorf("json: %+v", r)
 			}
-			r = do(t, "-db", db, "indexer", "delete", addr)
+			r = do(t, onFile, db, "indexer", "delete", addr)
 			if r.code != 0 || r.out != "removed an unfinished download\n" || r.errOut != "" || len(left()) != 0 {
 				t.Errorf("delete: %+v, left %q", r, left())
 			}
-			if r = do(t, "-db", db, "indexer", "delete", addr); r.code != 1 {
+			if r = do(t, onFile, db, "indexer", "delete", addr); r.code != 1 {
 				t.Errorf("a second delete: %+v", r)
 			}
 		})

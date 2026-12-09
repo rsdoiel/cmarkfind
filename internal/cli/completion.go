@@ -20,12 +20,8 @@ import (
 // completionShells are the shells cmarkfind writes scripts for.
 var completionShells = []string{"bash", "powershell"}
 
-// completionFileFlags take a file or folder name, so completion offers files
-// after them. Each must be a value flag of some verb, or -db (a test checks).
-var completionFileFlags = []string{"db", "dir"}
-
 // completionGlobalFlags go before the verb.
-var completionGlobalFlags = []string{"-db", "-dir", "-help", "-json", "-license", "-version"}
+var completionGlobalFlags = []string{"-help", "-json", "-license", "-version"}
 
 var nonIdent = regexp.MustCompile(`[^A-Za-z0-9_]`)
 
@@ -53,14 +49,14 @@ func flagWords(path string) ([]string, error) {
 }
 
 // valueFlagWords are the flags that take a value, in the one-dash and two-dash
-// forms, and the subset of them that take a file name.
-func valueFlagWords() (all, nonFile []string, err error) {
-	seen := map[string]bool{"db": true, "dir": true}
+// forms. None of them takes a file name.
+func valueFlagWords() ([]string, error) {
+	seen := map[string]bool{}
 	for _, v := range verbSpecs() {
 		for _, path := range v.Paths() {
 			fl, err := verbFlags(path)
 			if err != nil {
-				return nil, nil, err
+				return nil, err
 			}
 			for _, f := range fl {
 				if !f.Bool {
@@ -74,25 +70,11 @@ func valueFlagWords() (all, nonFile []string, err error) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	isFile := map[string]bool{}
-	for _, f := range completionFileFlags {
-		isFile[f] = true
-	}
+	var all []string
 	for _, n := range names {
 		all = append(all, "-"+n, "--"+n)
-		if !isFile[n] {
-			nonFile = append(nonFile, "-"+n, "--"+n)
-		}
 	}
-	return all, nonFile, nil
-}
-
-func fileFlagWords() []string {
-	var w []string
-	for _, n := range completionFileFlags {
-		w = append(w, "-"+n, "--"+n)
-	}
-	return w
+	return all, nil
 }
 
 func helpTopicWords() []string {
@@ -213,7 +195,7 @@ func WriteCompletion(w io.Writer, appName, shell string) error {
 	if err != nil {
 		return err
 	}
-	valueAll, valueNonFile, err := valueFlagWords()
+	valueAll, err := valueFlagWords()
 	if err != nil {
 		return err
 	}
@@ -226,16 +208,12 @@ func WriteCompletion(w io.Writer, appName, shell string) error {
 		"{global_flags}", strings.Join(completionGlobalFlags, " "),
 		"{topics}", strings.Join(helpTopicWords(), " "),
 		"{value_flags}", strings.Join(valueAll, "|"),
-		"{nonfile_value_flags}", strings.Join(valueNonFile, "|"),
-		"{file_flags}", strings.Join(fileFlagWords(), "|"),
 		"{flag_cases}", flagCases,
 		"{subverb_cases}", verbSubverbCases(bash),
 		"{ps_verbs}", psList(verbs),
 		"{ps_global_flags}", psList(completionGlobalFlags),
 		"{ps_topics}", psList(helpTopicWords()),
 		"{ps_value_flags}", psList(valueAll),
-		"{ps_nonfile_value_flags}", psList(valueNonFile),
-		"{ps_file_flags}", psList(fileFlagWords()),
 	)
 	_, err = io.WriteString(w, r.Replace(tmpl))
 	return err
@@ -260,10 +238,7 @@ _{app_func}() {
         esac
     done
     case "$prev" in
-        {file_flags})
-            COMPREPLY=( $(compgen -f -- "$cur") )
-            return 0 ;;
-        {nonfile_value_flags})
+        {value_flags})
             return 0 ;;
     esac
     n=${#pos[@]}
@@ -299,14 +274,6 @@ Register-ArgumentCompleter -Native -CommandName {app_name},{app_name}.exe -Scrip
     $globals       = @({ps_global_flags})
     $topics        = @({ps_topics})
     $valueFlags    = @({ps_value_flags})
-    $nonFileValues = @({ps_nonfile_value_flags})
-    $fileFlags     = @({ps_file_flags})
-
-    function Get-Files {
-        Get-ChildItem -Path "$wordToComplete*" -ErrorAction SilentlyContinue | ForEach-Object {
-            [System.Management.Automation.CompletionResult]::new($_.Name, $_.Name, 'ProviderItem', $_.Name)
-        }
-    }
 
     # Words typed after the command name, not counting the word being completed.
     $words = @($commandAst.CommandElements | Select-Object -Skip 1 | ForEach-Object { $_.ToString() })
@@ -325,8 +292,7 @@ Register-ArgumentCompleter -Native -CommandName {app_name},{app_name}.exe -Scrip
     }
     $n = $pos.Count
 
-    if ($prev -in $fileFlags) { return Get-Files }
-    if ($prev -in $nonFileValues) { return }
+    if ($prev -in $valueFlags) { return }
     $candidates = $null
     if ($n -eq 0) {
         $candidates = if ($wordToComplete.StartsWith('-')) { $globals } else { $verbs }

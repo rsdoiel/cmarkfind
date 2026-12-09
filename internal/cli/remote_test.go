@@ -83,13 +83,12 @@ func (s *site) requests() []string {
 
 func newDB(t *testing.T) string {
 	t.Helper()
-	t.Setenv("CMARKFIND_INDEX", "")
 	return dbPath(t)
 }
 
 func sourceOf(t *testing.T, db, name string) string {
 	t.Helper()
-	r := do(t, "-db", db, "list", "-json")
+	r := do(t, onFile, db, "list", "-json")
 	if r.code != 0 { // no corpus, so no set
 		return ""
 	}
@@ -117,7 +116,7 @@ func hitsOf(t *testing.T, out string) []map[string]any {
 func TestDiscoverFindsTheManifestAtTheDefaultPathAndChangesNothing(t *testing.T) {
 	s := publish(t, buildPublished(t, 7))
 	db := newDB(t)
-	r := do(t, "-db", db, "discover", "-json", s.root())
+	r := do(t, onFile, db, "discover", "-json", s.root())
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -139,7 +138,7 @@ func TestDiscoverFollowsCmarkfindJSONAndNeverTriesTheDefaultPath(t *testing.T) {
 	s := publish(t, buildPublished(t, 2))
 	s.indexPath = "/search-index/"
 	s.put("/.well-known/cmarkfind.json", `{"index": "/search-index/manifest.json", "other": 1}`)
-	r := do(t, "-db", newDB(t), "discover", "-json", s.root())
+	r := do(t, onFile, newDB(t), "discover", "-json", s.root())
 	if r.code != 0 || parseJSON(t, r.out)["manifest"] != s.URL+"/search-index/manifest.json" {
 		t.Fatalf("%+v", r)
 	}
@@ -152,7 +151,7 @@ func TestDiscoverFollowsCmarkfindJSONAndNeverTriesTheDefaultPath(t *testing.T) {
 
 func TestDiscoverTakesAManifestAddressDirectly(t *testing.T) {
 	s := publish(t, buildPublished(t, 4))
-	r := do(t, "-db", newDB(t), "discover", "-json", s.URL+"/cmarkfind/manifest.json")
+	r := do(t, onFile, newDB(t), "discover", "-json", s.URL+"/cmarkfind/manifest.json")
 	if r.code != 0 || parseJSON(t, r.out)["generation"] != float64(4) {
 		t.Fatalf("%+v", r)
 	}
@@ -160,12 +159,12 @@ func TestDiscoverTakesAManifestAddressDirectly(t *testing.T) {
 
 func TestDiscoverWithNoIndexAnywhereIsOneAndAFileNamingAMissingManifestIsOneWithoutAFallback(t *testing.T) {
 	s := publish(t, "") // nothing published
-	if r := do(t, "-db", newDB(t), "discover", s.root()); r.code != 1 {
+	if r := do(t, onFile, newDB(t), "discover", s.root()); r.code != 1 {
 		t.Errorf("nothing published: %+v", r)
 	}
 	s2 := publish(t, buildPublished(t, 1)) // an index at the default path
 	s2.put("/.well-known/cmarkfind.json", `{"index": "/elsewhere/manifest.json"}`)
-	r := do(t, "-db", newDB(t), "discover", s2.root())
+	r := do(t, onFile, newDB(t), "discover", s2.root())
 	if r.code != 1 || !strings.Contains(r.errOut, "/elsewhere/manifest.json") {
 		t.Errorf("a named, missing manifest: %+v", r)
 	}
@@ -191,7 +190,7 @@ func TestDiscoverRefusesAHostileCmarkfindJSONWithExit65(t *testing.T) {
 	} {
 		s := publish(t, buildPublished(t, 1))
 		s.put("/.well-known/cmarkfind.json", body)
-		if r := do(t, "-db", newDB(t), "discover", s.root()); r.code != 65 {
+		if r := do(t, onFile, newDB(t), "discover", s.root()); r.code != 65 {
 			t.Errorf("%s: exit %d, want 65: %+v", name, r.code, r)
 		}
 	}
@@ -203,7 +202,7 @@ func TestDiscoverRefusesAHostileCmarkfindJSONWithExit65(t *testing.T) {
 func TestDiscoverAFileWithOnlySearchIsGoodAndFallsBackToTheDefaultPath(t *testing.T) {
 	s := publish(t, buildPublished(t, 3)) // an index at the default path
 	s.put("/.well-known/cmarkfind.json", `{"search": "/opensearch.xml"}`)
-	r := do(t, "-db", newDB(t), "discover", "-json", s.root())
+	r := do(t, onFile, newDB(t), "discover", "-json", s.root())
 	if r.code != 0 || parseJSON(t, r.out)["manifest"] != s.URL+"/cmarkfind/manifest.json" {
 		t.Fatalf("a file with only search should leave the default path in use: %+v", r)
 	}
@@ -212,7 +211,7 @@ func TestDiscoverAFileWithOnlySearchIsGoodAndFallsBackToTheDefaultPath(t *testin
 func TestDiscoverAFileWithOnlySearchAndNoIndexIsOneAndSaysTheSiteOffersSearch(t *testing.T) {
 	s := publish(t, "") // nothing published
 	s.put("/.well-known/cmarkfind.json", `{"search": "https://search.example/opensearch.xml"}`)
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 1 {
 		t.Fatalf("exit %d, want 1 (no published index), not 65: %+v", r.code, r)
 	}
@@ -231,13 +230,13 @@ func TestDiscoverAValidObjectWithNeitherKeyIsAsIfTheFileWereAbsent(t *testing.T)
 	for _, body := range []string{`{}`, `{"x": 1}`, `{"search": 7}`, `{"search": ""}`, `{"search": ["/o.xml"]}`} {
 		with := publish(t, buildPublished(t, 5))
 		with.put("/.well-known/cmarkfind.json", body)
-		r := do(t, "-db", newDB(t), "discover", "-json", with.root())
+		r := do(t, onFile, newDB(t), "discover", "-json", with.root())
 		if r.code != 0 || parseJSON(t, r.out)["manifest"] != with.URL+"/cmarkfind/manifest.json" {
 			t.Errorf("%s with an index at the default path: %+v", body, r)
 		}
 		none := publish(t, "")
 		none.put("/.well-known/cmarkfind.json", body)
-		r = do(t, "-db", newDB(t), "discover", none.root())
+		r = do(t, onFile, newDB(t), "discover", none.root())
 		if r.code != 1 || strings.Contains(r.errOut, "search service") {
 			t.Errorf("%s with nothing published: want exit 1 and no search message: %+v", body, r)
 		}
@@ -248,14 +247,14 @@ func TestDiscoverIndexAndSearchTogetherFollowTheIndex(t *testing.T) {
 	s := publish(t, buildPublished(t, 2))
 	s.indexPath = "/search-index/"
 	s.put("/.well-known/cmarkfind.json", `{"index": "/search-index/manifest.json", "search": "/opensearch.xml"}`)
-	r := do(t, "-db", newDB(t), "discover", "-json", s.root())
+	r := do(t, onFile, newDB(t), "discover", "-json", s.root())
 	if r.code != 0 || parseJSON(t, r.out)["manifest"] != s.URL+"/search-index/manifest.json" {
 		t.Fatalf("%+v", r)
 	}
 	// a search of the wrong type beside a good index is still a good file
 	s2 := publish(t, buildPublished(t, 2))
 	s2.put("/.well-known/cmarkfind.json", `{"index": "/cmarkfind/manifest.json", "search": 7}`)
-	if r := do(t, "-db", newDB(t), "discover", s2.root()); r.code != 0 {
+	if r := do(t, onFile, newDB(t), "discover", s2.root()); r.code != 0 {
 		t.Errorf("a wrongly typed search made the file bad: %+v", r)
 	}
 }
@@ -263,7 +262,7 @@ func TestDiscoverIndexAndSearchTogetherFollowTheIndex(t *testing.T) {
 func TestIndexerAddOfASiteThatOnlyOffersSearchIsNothingPublishedNotBadData(t *testing.T) {
 	s := publish(t, "")
 	s.put("/.well-known/cmarkfind.json", `{"search": "/opensearch.xml"}`)
-	r := do(t, "-db", newDB(t), "indexer", "download", s.root())
+	r := do(t, onFile, newDB(t), "indexer", "download", s.root())
 	if r.code != 66 {
 		t.Errorf("exit %d, want 66 (nothing published): %+v", r.code, r)
 	}
@@ -282,7 +281,7 @@ func TestDiscoverExitCodes(t *testing.T) {
 		"not an http address": {[]string{"discover", "ftp://a.example/"}, 2},
 		"unreachable":         {[]string{"discover", url}, 69},
 	} {
-		if r := do(t, append([]string{"-db", newDB(t)}, tc.args...)...); r.code != tc.want {
+		if r := do(t, append([]string{onFile, newDB(t)}, tc.args...)...); r.code != tc.want {
 			t.Errorf("%s: exit %d, want %d: %+v", name, r.code, tc.want, r)
 		}
 	}
@@ -293,14 +292,14 @@ func TestDiscoverExitCodes(t *testing.T) {
 func TestAddMakesAMirrorThatSearchesOfflineWithTheIndexsOwnTitleAndTheTierMirror(t *testing.T) {
 	s := publish(t, buildPublished(t, 3))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "download", s.root()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "download", s.root()); r.code != 0 {
 		t.Fatalf("add: %+v", r)
 	}
 	if got := sourceOf(t, db, s.setName()); got != "mirror" {
 		t.Fatalf("the set %s has source %q, want mirror (sets: %v)", s.setName(), got, setNames(t, db))
 	}
 	s.Close() // offline from here
-	r := do(t, "-db", db, "search", "-json", "tomatoes")
+	r := do(t, onFile, db, "search", "-json", "tomatoes")
 	if r.code != 0 {
 		t.Fatalf("search: %+v", r)
 	}
@@ -313,7 +312,7 @@ func TestAddMakesAMirrorThatSearchesOfflineWithTheIndexsOwnTitleAndTheTierMirror
 			t.Errorf("hit %v: want tier mirror, the index's title and the set as its site", h)
 		}
 	}
-	if v := do(t, "-db", db, "indexer", "validate"); v.code != 0 {
+	if v := do(t, onFile, db, "indexer", "validate"); v.code != 0 {
 		t.Errorf("validate: %+v", v)
 	}
 }
@@ -321,7 +320,7 @@ func TestAddMakesAMirrorThatSearchesOfflineWithTheIndexsOwnTitleAndTheTierMirror
 func TestAddReferenceKeepsOnlyTheManifestAndFetchesAtEachSearch(t *testing.T) {
 	s := publish(t, buildPublished(t, 3))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "reference", s.root()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "reference", s.root()); r.code != 0 {
 		t.Fatalf("add: %+v", r)
 	}
 	if got := sourceOf(t, db, s.setName()); got != "reference" {
@@ -340,7 +339,7 @@ func TestAddReferenceKeepsOnlyTheManifestAndFetchesAtEachSearch(t *testing.T) {
 		}
 	}
 	before := len(s.requests())
-	r := do(t, "-db", db, "search", "-json", "tomatoes")
+	r := do(t, onFile, db, "search", "-json", "tomatoes")
 	if r.code != 0 || len(hitsOf(t, r.out)) != 2 || hitsOf(t, r.out)[0]["tier"] != "reference" {
 		t.Fatalf("search: %+v", r)
 	}
@@ -352,20 +351,20 @@ func TestAddReferenceKeepsOnlyTheManifestAndFetchesAtEachSearch(t *testing.T) {
 func TestAddExitCodes(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "download", s.root()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "download", s.root()); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "download", s.root()); r.code != 73 || !strings.Contains(r.errOut, s.setName()) {
+	if r := do(t, onFile, db, "indexer", "download", s.root()); r.code != 73 || !strings.Contains(r.errOut, s.setName()) {
 		t.Errorf("the set exists: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "reference", s.root()); r.code != 73 {
+	if r := do(t, onFile, db, "indexer", "reference", s.root()); r.code != 73 {
 		t.Errorf("the set exists, as a reference: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "download"); r.code != 2 {
+	if r := do(t, onFile, db, "indexer", "download"); r.code != 2 {
 		t.Errorf("no argument: %+v", r)
 	}
 	empty := publish(t, "")
-	if r := do(t, "-db", newDB(t), "indexer", "download", empty.root()); r.code != 66 {
+	if r := do(t, onFile, newDB(t), "indexer", "download", empty.root()); r.code != 66 {
 		t.Errorf("nothing published: %+v", r)
 	}
 	bad := buildPublished(t, 1)
@@ -379,7 +378,7 @@ func TestAddExitCodes(t *testing.T) {
 	os.WriteFile(filepath.Join(bad, "manifest.json"), raw, 0o644)
 	badSite := publish(t, bad)
 	db2 := newDB(t)
-	if r := do(t, "-db", db2, "indexer", "download", badSite.root()); r.code != 65 {
+	if r := do(t, onFile, db2, "indexer", "download", badSite.root()); r.code != 65 {
 		t.Errorf("an unverifiable index: %+v", r)
 	}
 	if got := sourceOf(t, db2, badSite.setName()); got != "" {
@@ -388,7 +387,7 @@ func TestAddExitCodes(t *testing.T) {
 	gone := publish(t, buildPublished(t, 1))
 	url := gone.root()
 	gone.Close()
-	if r := do(t, "-db", newDB(t), "indexer", "download", url); r.code != 69 {
+	if r := do(t, onFile, newDB(t), "indexer", "download", url); r.code != 69 {
 		t.Errorf("unreachable: %+v", r)
 	}
 }
@@ -397,7 +396,7 @@ func TestAddByManifestAddressNamesTheSetByTheManifest(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
 	m := s.URL + "/cmarkfind/manifest.json"
-	if r := do(t, "-db", db, "indexer", "download", m); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "download", m); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if got := sourceOf(t, db, m); got != "mirror" {
@@ -409,10 +408,10 @@ func TestAddByManifestAddressNamesTheSetByTheManifest(t *testing.T) {
 func TestFillOfASiteThatIsAMirrorIsRefusedWithExitOneAndTheSetKeepsItsSource(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "download", s.root()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "download", s.root()); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	r := do(t, "-db", db, "indexer", "build", s.URL+"/.well-known/toc.opml")
+	r := do(t, onFile, db, "indexer", "build", s.URL+"/.well-known/toc.opml")
 	if r.code != 1 || !strings.Contains(r.errOut, s.setName()) {
 		t.Errorf("fill: %+v", r)
 	}
@@ -424,12 +423,12 @@ func TestFillOfASiteThatIsAMirrorIsRefusedWithExitOneAndTheSetKeepsItsSource(t *
 func TestSetFieldsOnAMirrorIsAUsageErrorAndForgetRemovesItWithItsFolder(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "download", s.root())
-	if r := do(t, "-db", db, "indexer", "fields", s.setName(), "keywords=facet"); r.code != 2 {
+	do(t, onFile, db, "indexer", "download", s.root())
+	if r := do(t, onFile, db, "indexer", "fields", s.setName(), "keywords=facet"); r.code != 2 {
 		t.Errorf("set fields: %+v", r)
 	}
 	dir := setIndexDir(t, db, s.setName())
-	if r := do(t, "-db", db, "indexer", "delete", s.setName()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "delete", s.setName()); r.code != 0 {
 		t.Fatalf("forget: %+v", r)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
@@ -443,12 +442,12 @@ func TestSetFieldsOnAMirrorIsAUsageErrorAndForgetRemovesItWithItsFolder(t *testi
 func TestSetIgnoreLeavesAMirrorOutOfSearchAndSearchSetStillReachesIt(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "download", s.root())
-	do(t, "-db", db, "indexer", "ignore", s.setName())
-	if r := do(t, "-db", db, "search", "tomatoes"); r.code != 1 {
+	do(t, onFile, db, "indexer", "download", s.root())
+	do(t, onFile, db, "indexer", "ignore", s.setName())
+	if r := do(t, onFile, db, "search", "tomatoes"); r.code != 1 {
 		t.Errorf("search of an ignored mirror: %+v", r)
 	}
-	if r := do(t, "-db", db, "search-set", s.setName(), "tomatoes"); r.code != 0 {
+	if r := do(t, onFile, db, "search-set", s.setName(), "tomatoes"); r.code != 0 {
 		t.Errorf("search-set: %+v", r)
 	}
 }
@@ -460,7 +459,7 @@ func TestSetIgnoreLeavesAMirrorOutOfSearchAndSearchSetStillReachesIt(t *testing.
 func TestRefreshHigherReplacesEqualChangesNothingAndLowerIsARollback(t *testing.T) {
 	s := publish(t, buildPublished(t, 3))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "download", s.root())
+	do(t, onFile, db, "indexer", "download", s.root())
 	dir := setIndexDir(t, db, s.setName())
 	snapshot := func() map[string]string {
 		m := map[string]string{}
@@ -489,7 +488,7 @@ func TestRefreshHigherReplacesEqualChangesNothingAndLowerIsARollback(t *testing.
 
 	// equal: nothing changes and no shard is fetched
 	n := len(s.requests())
-	if r := do(t, "-db", db, "indexer", "refresh", s.setName()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "refresh", s.setName()); r.code != 0 {
 		t.Fatalf("equal: %+v", r)
 	}
 	if !same(held, snapshot()) {
@@ -503,24 +502,24 @@ func TestRefreshHigherReplacesEqualChangesNothingAndLowerIsARollback(t *testing.
 
 	// higher: replaced whole, and the new page is searchable
 	s.set(buildPublished(t, 4, index.Doc{Address: "https://pub.example/d.md", Title: "More tomatoes", Body: "Tomatoes, tomatoes."}))
-	if r := do(t, "-db", db, "indexer", "refresh", s.setName()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "refresh", s.setName()); r.code != 0 {
 		t.Fatalf("higher: %+v", r)
 	}
-	if r := do(t, "-db", db, "search", "-json", "tomatoes"); len(hitsOf(t, r.out)) != 3 {
+	if r := do(t, onFile, db, "search", "-json", "tomatoes"); len(hitsOf(t, r.out)) != 3 {
 		t.Errorf("after a higher generation: %s", r.out)
 	}
 	held = snapshot()
 
 	// lower: refused, exit 65, nothing changed
 	s.set(buildPublished(t, 2))
-	r := do(t, "-db", db, "indexer", "refresh", s.setName())
+	r := do(t, onFile, db, "indexer", "refresh", s.setName())
 	if r.code != 65 || !strings.Contains(r.errOut, s.setName()) {
 		t.Errorf("lower: %+v", r)
 	}
 	if !same(held, snapshot()) {
 		t.Error("a rollback changed the mirror")
 	}
-	if r := do(t, "-db", db, "search", "-json", "tomatoes"); len(hitsOf(t, r.out)) != 3 {
+	if r := do(t, onFile, db, "search", "-json", "tomatoes"); len(hitsOf(t, r.out)) != 3 {
 		t.Errorf("after a refused rollback: %s", r.out)
 	}
 }
@@ -528,16 +527,16 @@ func TestRefreshHigherReplacesEqualChangesNothingAndLowerIsARollback(t *testing.
 func TestRefreshOfAReferenceStoresTheNewManifestAndRefusesALowerOne(t *testing.T) {
 	s := publish(t, buildPublished(t, 3))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "reference", s.root())
+	do(t, onFile, db, "indexer", "reference", s.root())
 	s.set(buildPublished(t, 5, index.Doc{Address: "https://pub.example/d.md", Title: "More tomatoes", Body: "Tomatoes, tomatoes."}))
-	if r := do(t, "-db", db, "indexer", "refresh", s.setName()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "refresh", s.setName()); r.code != 0 {
 		t.Fatalf("higher: %+v", r)
 	}
-	if r := do(t, "-db", db, "search", "-json", "tomatoes"); len(hitsOf(t, r.out)) != 3 {
+	if r := do(t, onFile, db, "search", "-json", "tomatoes"); len(hitsOf(t, r.out)) != 3 {
 		t.Errorf("after refresh: %s", r.out)
 	}
 	s.set(buildPublished(t, 4))
-	if r := do(t, "-db", db, "indexer", "refresh", s.setName()); r.code != 65 {
+	if r := do(t, onFile, db, "indexer", "refresh", s.setName()); r.code != 65 {
 		t.Errorf("lower: %+v", r)
 	}
 }
@@ -546,16 +545,16 @@ func TestRefreshOfEverySetTriesAllAndExitsWithTheFirstFailure(t *testing.T) {
 	good := publish(t, buildPublished(t, 1))
 	dead := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "download", good.root())
-	do(t, "-db", db, "indexer", "download", dead.root())
+	do(t, onFile, db, "indexer", "download", good.root())
+	do(t, onFile, db, "indexer", "download", dead.root())
 	good.set(buildPublished(t, 2, index.Doc{Address: "https://pub.example/d.md", Title: "More tomatoes", Body: "Tomatoes."}))
 	dead.Close()
-	r := do(t, "-db", db, "indexer", "refresh")
+	r := do(t, onFile, db, "indexer", "refresh")
 	if r.code != 69 || !strings.Contains(r.errOut, dead.setName()) {
 		t.Errorf("refresh all: %+v", r)
 	}
 	// the healthy set was refreshed all the same
-	if r := do(t, "-db", db, "search-set", "-json", good.setName(), "tomatoes"); len(hitsOf(t, r.out)) != 3 {
+	if r := do(t, onFile, db, "search-set", "-json", good.setName(), "tomatoes"); len(hitsOf(t, r.out)) != 3 {
 		t.Errorf("the healthy set was not refreshed: %s", r.out)
 	}
 }
@@ -563,8 +562,8 @@ func TestRefreshOfEverySetTriesAllAndExitsWithTheFirstFailure(t *testing.T) {
 func TestRefreshArgumentsAndExitCodes(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "download", s.root())
-	do(t, "-db", db, "indexer", "build", localSite(t))
+	do(t, onFile, db, "indexer", "download", s.root())
+	do(t, onFile, db, "indexer", "build", localSite(t))
 	local := ""
 	for _, n := range setNames(t, db) {
 		if sourceOf(t, db, n) == "local" {
@@ -574,16 +573,16 @@ func TestRefreshArgumentsAndExitCodes(t *testing.T) {
 	if local == "" {
 		t.Fatalf("no local set among %v", setNames(t, db))
 	}
-	if r := do(t, "-db", db, "indexer", "refresh", local); r.code != 2 {
+	if r := do(t, onFile, db, "indexer", "refresh", local); r.code != 2 {
 		t.Errorf("a local set: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "refresh", "nothing-like-it"); r.code != 66 {
+	if r := do(t, onFile, db, "indexer", "refresh", "nothing-like-it"); r.code != 66 {
 		t.Errorf("no such set: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "refresh", s.setName(), "extra"); r.code != 2 {
+	if r := do(t, onFile, db, "indexer", "refresh", s.setName(), "extra"); r.code != 2 {
 		t.Errorf("two arguments: %+v", r)
 	}
-	if r := do(t, "-db", newDB(t), "indexer", "refresh"); r.code != 66 {
+	if r := do(t, onFile, newDB(t), "indexer", "refresh"); r.code != 66 {
 		t.Errorf("no corpus: %+v", r)
 	}
 }
@@ -593,17 +592,17 @@ func TestRefreshArgumentsAndExitCodes(t *testing.T) {
 func TestAReferenceThatCannotBeReadIsLeftOutWithAWarningAndTheOthersAreSearched(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "build", localSite(t))
-	do(t, "-db", db, "indexer", "reference", s.root())
+	do(t, onFile, db, "indexer", "build", localSite(t))
+	do(t, onFile, db, "indexer", "reference", s.root())
 	s.Close()
-	r := do(t, "-db", db, "search", "-json", "otter OR tomatoes")
+	r := do(t, onFile, db, "search", "-json", "otter OR tomatoes")
 	if r.code != 0 || len(hitsOf(t, r.out)) != 1 {
 		t.Fatalf("search: %+v", r)
 	}
 	if !strings.Contains(r.errOut, s.setName()) {
 		t.Errorf("no warning naming the set: %q", r.errOut)
 	}
-	if r := do(t, "-db", db, "search-set", s.setName(), "tomatoes"); r.code != 69 {
+	if r := do(t, onFile, db, "search-set", s.setName(), "tomatoes"); r.code != 69 {
 		t.Errorf("search-set of an unreachable reference: %+v", r)
 	}
 }
@@ -611,9 +610,9 @@ func TestAReferenceThatCannotBeReadIsLeftOutWithAWarningAndTheOthersAreSearched(
 func TestSearchWhenEveryChosenSetFailedExitsWithTheFirstFailureClass(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "reference", s.root())
+	do(t, onFile, db, "indexer", "reference", s.root())
 	s.Close()
-	if r := do(t, "-db", db, "search", "tomatoes"); r.code != 69 {
+	if r := do(t, onFile, db, "search", "tomatoes"); r.code != 69 {
 		t.Errorf("only an unreachable reference: %+v", r)
 	}
 }
@@ -621,7 +620,7 @@ func TestSearchWhenEveryChosenSetFailedExitsWithTheFirstFailureClass(t *testing.
 func TestAMirrorWhoseFilesWereDamagedOnDiskIsLeftOutWithExit65WhenAlone(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "download", s.root())
+	do(t, onFile, db, "indexer", "download", s.root())
 	dir := setIndexDir(t, db, s.setName())
 	var shard string
 	filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
@@ -631,7 +630,7 @@ func TestAMirrorWhoseFilesWereDamagedOnDiskIsLeftOutWithExit65WhenAlone(t *testi
 		return nil
 	})
 	os.WriteFile(shard, []byte("damaged"), 0o644)
-	if r := do(t, "-db", db, "search", "tomatoes"); r.code != 65 {
+	if r := do(t, onFile, db, "search", "tomatoes"); r.code != 65 {
 		t.Errorf("damaged mirror: %+v", r)
 	}
 }
@@ -641,8 +640,8 @@ func TestAMirrorWhoseFilesWereDamagedOnDiskIsLeftOutWithExit65WhenAlone(t *testi
 func TestListShowsTheSourceTheGenerationHeldAndWhenItWasChecked(t *testing.T) {
 	s := publish(t, buildPublished(t, 6))
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "download", s.root())
-	r := do(t, "-db", db, "list", "-json")
+	do(t, onFile, db, "indexer", "download", s.root())
+	r := do(t, onFile, db, "list", "-json")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -654,7 +653,7 @@ func TestListShowsTheSourceTheGenerationHeldAndWhenItWasChecked(t *testing.T) {
 	if m["source"] != "mirror" || m["generation"] != float64(6) || m["checked_at"] == nil || m["checked_at"] == "" || m["manifest"] != s.URL+"/cmarkfind/manifest.json" {
 		t.Errorf("row %v", m)
 	}
-	if txt := do(t, "-db", db, "list", rows[0].(map[string]any)["name"].(string)); !strings.Contains(txt.out, "downloaded") || !strings.Contains(txt.out, "checked") {
+	if txt := do(t, onFile, db, "list", rows[0].(map[string]any)["name"].(string)); !strings.Contains(txt.out, "downloaded") || !strings.Contains(txt.out, "checked") {
 		t.Errorf("text: %q", txt.out)
 	}
 }

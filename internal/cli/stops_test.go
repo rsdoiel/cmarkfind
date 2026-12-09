@@ -31,13 +31,13 @@ func failing(t *testing.T, st map[string]int) *httptest.Server {
 func TestBuildPauseUnderOneSecondIsAUsageError(t *testing.T) {
 	srv := webSite(t)
 	for _, p := range []string{"0s", "999ms"} {
-		r := do(t, "-db", dbPath(t), "indexer", "build", "-pause", p, srv.URL)
+		r := do(t, onFile, dbPath(t), "indexer", "build", "-pause", p, srv.URL)
 		if r.code != 2 || !strings.Contains(r.errOut, "-pause") {
 			t.Errorf("%s: %+v", p, r)
 		}
 	}
 	resetWaits()
-	if r := do(t, "-db", dbPath(t), "indexer", "build", "-pause", "3s", srv.URL); r.code != 0 {
+	if r := do(t, onFile, dbPath(t), "indexer", "build", "-pause", "3s", srv.URL); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if w := waited(); len(w) < 4 || slices.Max(w).Round(time.Second) != 3*time.Second {
@@ -46,7 +46,7 @@ func TestBuildPauseUnderOneSecondIsAUsageError(t *testing.T) {
 }
 
 func TestBuildStoppedExits69(t *testing.T) {
-	r := do(t, "-db", dbPath(t), "indexer", "build", failing(t, map[string]int{"/b.md": 429}).URL)
+	r := do(t, onFile, dbPath(t), "indexer", "build", failing(t, map[string]int{"/b.md": 429}).URL)
 	if r.code != 69 || !strings.Contains(r.errOut, "429") {
 		t.Errorf("%+v", r)
 	}
@@ -54,8 +54,8 @@ func TestBuildStoppedExits69(t *testing.T) {
 		t.Errorf("a stopped build writes nothing: %q", r.out)
 	}
 	db := filled(t)
-	do(t, "-db", db, "indexer", "robots", "off")
-	r = do(t, "-db", db, "indexer", "build", failing(t, map[string]int{"/robots.txt": 500}).URL)
+	do(t, onFile, db, "indexer", "robots", "off")
+	r = do(t, onFile, db, "indexer", "build", failing(t, map[string]int{"/robots.txt": 500}).URL)
 	if r.code != 69 || !strings.Contains(r.errOut, "robots.txt answered HTTP 500") {
 		t.Errorf("robots off: %+v", r)
 	}
@@ -65,7 +65,7 @@ func TestDownloadSaysItsPlanPausesAndKeepsTheCrawlDelayWithRobotsOff(t *testing.
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
 	resetWaits()
-	r := do(t, "-db", db, "indexer", "download", s.root())
+	r := do(t, onFile, db, "indexer", "download", s.root())
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -77,9 +77,9 @@ func TestDownloadSaysItsPlanPausesAndKeepsTheCrawlDelayWithRobotsOff(t *testing.
 	}
 	slow := publish(t, buildPublished(t, 1))
 	slow.put("/robots.txt", "User-agent: *\nCrawl-delay: 3600\n")
-	do(t, "-db", db, "indexer", "robots", "off")
+	do(t, onFile, db, "indexer", "robots", "off")
 	for _, verb := range []string{"download", "reference"} {
-		r = do(t, "-db", db, "indexer", verb, slow.root())
+		r = do(t, onFile, db, "indexer", verb, slow.root())
 		if r.code != 1 || !strings.Contains(r.errOut, "Crawl-delay of 1h0m0s") {
 			t.Errorf("%s: %+v", verb, r)
 		}
@@ -92,14 +92,14 @@ func TestDownloadSaysItsPlanPausesAndKeepsTheCrawlDelayWithRobotsOff(t *testing.
 func TestRefreshIsPacedAndStops(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "download", s.root()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "download", s.root()); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	s.put("/robots.txt", "")
 	s.put("/cmarkfind/manifest.json", "not a manifest")
 	before := len(s.asked())
 	resetWaits()
-	r := do(t, "-db", db, "indexer", "refresh")
+	r := do(t, onFile, db, "indexer", "refresh")
 	if r.code != 65 {
 		t.Fatalf("%+v", r)
 	}
@@ -110,13 +110,13 @@ func TestRefreshIsPacedAndStops(t *testing.T) {
 
 func TestDiscoverStoppedExits69AndSaysWhy(t *testing.T) {
 	srv := failing(t, map[string]int{"/robots.txt": 500})
-	r := do(t, "-db", filepath.Join(t.TempDir(), "x.db"), "discover", srv.URL)
+	r := do(t, onFile, filepath.Join(t.TempDir(), "x.db"), "discover", srv.URL)
 	if r.code != 69 || !strings.Contains(r.errOut, "robots.txt answered HTTP 500") {
 		t.Fatalf("%+v", r)
 	}
 	lines(t, r.out, "site "+srv.URL+"/", "stopped; nothing more was asked")
 	srv = failing(t, map[string]int{"/.well-known/bonbon.json": 503})
-	r = do(t, "-db", filepath.Join(t.TempDir(), "x.db"), "discover", srv.URL)
+	r = do(t, onFile, filepath.Join(t.TempDir(), "x.db"), "discover", srv.URL)
 	if r.code != 69 {
 		t.Fatalf("%+v", r)
 	}
@@ -131,18 +131,18 @@ func TestAStoppedOutlineExits69InBuildAndReplace(t *testing.T) {
 		st := map[string]int{}
 		srv := failing(t, st)
 		db := dbPath(t)
-		if r := do(t, "-db", db, "indexer", "build", srv.URL); r.code != 0 {
+		if r := do(t, onFile, db, "indexer", "build", srv.URL); r.code != 0 {
 			t.Fatalf("%+v", r)
 		}
 		name := setNames(t, db)[0]
 		st["/.well-known/toc.opml"] = status
 		defer func() {
-			if r := do(t, "-db", db, "search", "badgers"); r.code != 0 || !strings.Contains(r.out, "/a.md") {
+			if r := do(t, onFile, db, "search", "badgers"); r.code != 0 || !strings.Contains(r.out, "/a.md") {
 				t.Errorf("%d: the held set was lost: %+v", status, r)
 			}
 		}()
 		for verb, arg := range map[string]string{"build": srv.URL, "replace": name} {
-			r := do(t, "-db", db, "indexer", verb, arg)
+			r := do(t, onFile, db, "indexer", verb, arg)
 			if r.code != 69 || !strings.Contains(r.errOut, fmt.Sprint(status)) {
 				t.Errorf("%s %d: %+v", verb, status, r)
 			}
@@ -154,15 +154,15 @@ func TestAStoppedReplaceOfABuiltSetKeepsIt(t *testing.T) {
 	st := map[string]int{}
 	srv := failing(t, st)
 	db := dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", srv.URL); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", srv.URL); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	name := setNames(t, db)[0]
 	st["/b.md"] = 429
-	if r := do(t, "-db", db, "indexer", "replace", name); r.code != 69 {
+	if r := do(t, onFile, db, "indexer", "replace", name); r.code != 69 {
 		t.Fatalf("%+v", r)
 	}
-	if r := do(t, "-db", db, "search", "badgers"); r.code != 0 || !strings.Contains(r.out, "/b.md") {
+	if r := do(t, onFile, db, "search", "badgers"); r.code != 0 || !strings.Contains(r.out, "/b.md") {
 		t.Errorf("the held set changed: %+v", r)
 	}
 }

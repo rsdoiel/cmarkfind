@@ -47,6 +47,7 @@ func runServer(t *testing.T, args ...string) *serving {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	o, e := &syncBuf{}, &syncBuf{}
+	args = configured(t, args)
 	code := make(chan int, 1)
 	go func() { code <- RunContext(ctx, args, o, e) }()
 	s := &serving{stdout: o, stderr: e}
@@ -109,7 +110,7 @@ func freePort(t *testing.T) int {
 
 func TestServerShowListsEveryFiveSettingsWithTheirDefaults(t *testing.T) {
 	db := filled(t)
-	r := do(t, "-db", db, "server", "show")
+	r := do(t, onFile, db, "server", "show")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -118,7 +119,7 @@ func TestServerShowListsEveryFiveSettingsWithTheirDefaults(t *testing.T) {
 			t.Errorf("show lacks %q:\n%s", want, r.out)
 		}
 	}
-	j := do(t, "-db", db, "server", "show", "-json")
+	j := do(t, onFile, db, "server", "show", "-json")
 	m := parseJSON(t, j.out)["settings"].(map[string]any)
 	for _, name := range []string{"port", "concurrency", "results", "css", "info", "title"} {
 		s, ok := m[name].(map[string]any)
@@ -134,24 +135,24 @@ func TestServerShowListsEveryFiveSettingsWithTheirDefaults(t *testing.T) {
 func TestServerSetStoresASettingAndShowReadsItBackAndDefaultRemovesIt(t *testing.T) {
 	db := filled(t)
 	for _, c := range [][2]string{{"port", "9123"}, {"concurrency", "5"}, {"results", "25"}, {"css", "https://x.example/a.css"}, {"info", "off"}, {"title", "wren notes"}} {
-		if r := do(t, "-db", db, "server", "set", c[0], c[1]); r.code != 0 {
+		if r := do(t, onFile, db, "server", "set", c[0], c[1]); r.code != 0 {
 			t.Fatalf("set %s %s: %+v", c[0], c[1], r)
 		}
 	}
-	show := do(t, "-db", db, "server", "show").out
+	show := do(t, onFile, db, "server", "show").out
 	for _, want := range []string{"port 9123 (stored)", "concurrency 5 (stored)", "results 25 (stored)", "css https://x.example/a.css (stored)", "info off (stored)", "title wren notes (stored)"} {
 		if !strings.Contains(show, want) {
 			t.Errorf("show lacks %q:\n%s", want, show)
 		}
 	}
-	if r := do(t, "-db", db, "server", "set", "results", "default"); r.code != 0 {
+	if r := do(t, onFile, db, "server", "set", "results", "default"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	if show := do(t, "-db", db, "server", "show").out; !strings.Contains(show, "results 100 (default)") || !strings.Contains(show, "port 9123 (stored)") {
+	if show := do(t, onFile, db, "server", "show").out; !strings.Contains(show, "results 100 (default)") || !strings.Contains(show, "port 9123 (stored)") {
 		t.Errorf("after default:\n%s", show)
 	}
 	// a stored setting survives into the next process: the corpus holds it
-	if r := do(t, "-db", db, "server", "set", "port", "0"); r.code != 0 || !strings.Contains(do(t, "-db", db, "server", "show").out, "port 0 (stored)") {
+	if r := do(t, onFile, db, "server", "set", "port", "0"); r.code != 0 || !strings.Contains(do(t, onFile, db, "server", "show").out, "port 0 (stored)") {
 		t.Errorf("a stored port 0: %+v", r)
 	}
 }
@@ -183,14 +184,14 @@ func TestServerSetAndPortExitCodes(t *testing.T) {
 		"port with two numbers": {[]string{"server", "port", "9000", "9001"}, 2},
 		"an unknown option":     {[]string{"server", "-nope"}, 2},
 	} {
-		if r := do(t, append([]string{"-db", db}, tc.args...)...); r.code != tc.want {
+		if r := do(t, append([]string{onFile, db}, tc.args...)...); r.code != tc.want {
 			t.Errorf("%s: exit %d, want %d: %+v", name, r.code, tc.want, r)
 		}
 	}
 	for name, args := range map[string][]string{
 		"show with no corpus": {"server", "show"}, "set with no corpus": {"server", "set", "port", "9000"}, "port with no corpus": {"server", "port", "0"}, "run with no corpus": {"server"},
 	} {
-		if r := do(t, append([]string{"-db", missing}, args...)...); r.code != 66 {
+		if r := do(t, append([]string{onFile, missing}, args...)...); r.code != 66 {
 			t.Errorf("%s: exit %d, want 66: %+v", name, r.code, r)
 		}
 	}
@@ -198,7 +199,7 @@ func TestServerSetAndPortExitCodes(t *testing.T) {
 		t.Error("a server verb made a corpus")
 	}
 	// nothing bad was stored
-	if show := do(t, "-db", db, "server", "show").out; strings.Contains(show, "(stored)") {
+	if show := do(t, onFile, db, "server", "show").out; strings.Contains(show, "(stored)") {
 		t.Errorf("a refused setting was stored:\n%s", show)
 	}
 }
@@ -207,7 +208,7 @@ func TestServerSetAndPortExitCodes(t *testing.T) {
 
 func TestServerPortRunsOnceOnAFreePortPrintsItsAddressAndStopsCleanly(t *testing.T) {
 	db := filled(t)
-	s := runServer(t, "-db", db, "server", "port", "0")
+	s := runServer(t, onFile, db, "server", "port", "0")
 	if !strings.HasPrefix(s.stdout.String(), "listening on http://127.0.0.1:") || s.port == 0 {
 		t.Fatalf("first line: %q", s.stdout.String())
 	}
@@ -227,7 +228,7 @@ func TestServerPortRunsOnceOnAFreePortPrintsItsAddressAndStopsCleanly(t *testing
 
 func TestServerJSONPrintsTheAddressAsAnObject(t *testing.T) {
 	db := filled(t)
-	s := runServer(t, "-db", db, "server", "port", "-json", "0")
+	s := runServer(t, onFile, db, "server", "port", "-json", "0")
 	line := strings.SplitN(s.stdout.String(), "\n", 2)[0]
 	var m map[string]any
 	if err := json.Unmarshal([]byte(line), &m); err != nil || m["url"] != s.url || m["port"] != float64(s.port) {
@@ -238,31 +239,31 @@ func TestServerJSONPrintsTheAddressAsAnObject(t *testing.T) {
 func TestAStoredPortIsUsedAndServerPortOverridesItForOneRunOnly(t *testing.T) {
 	db := filled(t)
 	n := freePort(t)
-	if r := do(t, "-db", db, "server", "set", "port", fmt.Sprint(n)); r.code != 0 {
+	if r := do(t, onFile, db, "server", "set", "port", fmt.Sprint(n)); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	s := runServer(t, "-db", db, "server")
+	s := runServer(t, onFile, db, "server")
 	if s.port != n {
 		t.Errorf("the stored port %d was not used: %d", n, s.port)
 	}
 	s.stop()
-	o := runServer(t, "-db", db, "server", "port", "0")
+	o := runServer(t, onFile, db, "server", "port", "0")
 	if o.port == n || o.port == 0 {
 		t.Errorf("server port 0 took %d, want some other free port", o.port)
 	}
 	o.stop()
-	if show := do(t, "-db", db, "server", "show").out; !strings.Contains(show, fmt.Sprintf("port %d (stored)", n)) {
+	if show := do(t, onFile, db, "server", "show").out; !strings.Contains(show, fmt.Sprintf("port %d (stored)", n)) {
 		t.Errorf("server port changed the stored port:\n%s", show)
 	}
 }
 
 func TestStoredSettingsTakeEffectOnTheNextRun(t *testing.T) {
 	db := filled(t)
-	do(t, "-db", db, "server", "set", "port", "0")
-	do(t, "-db", db, "server", "set", "results", "2")
-	do(t, "-db", db, "server", "set", "css", "/style.css")
-	do(t, "-db", db, "server", "set", "info", "off")
-	s := runServer(t, "-db", db, "server")
+	do(t, onFile, db, "server", "set", "port", "0")
+	do(t, onFile, db, "server", "set", "results", "2")
+	do(t, onFile, db, "server", "set", "css", "/style.css")
+	do(t, onFile, db, "server", "set", "info", "off")
+	s := runServer(t, onFile, db, "server")
 	code, body := s.get(t, "/search.json?q=the")
 	if code != 200 {
 		t.Fatalf("%d %s", code, body)
@@ -281,14 +282,13 @@ func TestStoredSettingsTakeEffectOnTheNextRun(t *testing.T) {
 }
 
 func TestServerSaysOnStandardErrorWhenASetNeedsBuildingAndDoesNotBuildIt(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db := filled(t)
 	name := setNames(t, db)[0]
 	dir := setIndexDir(t, db, name)
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
-	s := runServer(t, "-db", db, "server", "port", "0")
+	s := runServer(t, onFile, db, "server", "port", "0")
 	if e := s.stderr.String(); !strings.Contains(e, "any cmarkfind search builds") || !strings.Contains(e, "1 index set") {
 		t.Errorf("no start-up warning about the set that needs an index: %q", e)
 	}
@@ -309,7 +309,7 @@ func TestServerExitsWhenThePortIsInUseOrRefused(t *testing.T) {
 	defer l.Close()
 	busy := l.Addr().(*net.TCPAddr).Port
 	o, e := &syncBuf{}, &syncBuf{}
-	if code := RunContext(context.Background(), []string{"-db", db, "server", "port", fmt.Sprint(busy)}, o, e); code != 73 {
+	if code := RunContext(context.Background(), configured(t, []string{onFile, db, "server", "port", fmt.Sprint(busy)}), o, e); code != 73 {
 		t.Errorf("a port in use: exit %d, want 73\n%s", code, e)
 	}
 	if strings.Contains(o.String(), "listening") {
@@ -322,7 +322,7 @@ func TestServerExitsWhenThePortIsInUseOrRefused(t *testing.T) {
 		t.Skip("this system lets anyone bind a low port")
 	}
 	o, e = &syncBuf{}, &syncBuf{}
-	if code := RunContext(context.Background(), []string{"-db", db, "server", "port", "81"}, o, e); code != 77 {
+	if code := RunContext(context.Background(), configured(t, []string{onFile, db, "server", "port", "81"}), o, e); code != 77 {
 		t.Errorf("a refused port: exit %d, want 77\n%s", code, e)
 	}
 }

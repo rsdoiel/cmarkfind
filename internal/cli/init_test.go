@@ -65,7 +65,7 @@ func TestInitJSON(t *testing.T) {
 
 func TestInitRefusals(t *testing.T) {
 	ws := inWorkspace(t)
-	for _, args := range [][]string{{"init", "here"}, {"-db", "x.db", "init"}, {"-dir", "x", "init"}, {"init", "-force"}} {
+	for _, args := range [][]string{{"init", "here"}, {"init", "-force"}} {
 		if r := do(t, args...); r.code != 2 {
 			t.Errorf("%v: %+v", args, r)
 		}

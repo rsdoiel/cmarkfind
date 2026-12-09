@@ -20,7 +20,7 @@ func (o *out) setList(ctx context.Context, dbFile string, args []string) error {
 	if fset.NArg() != 0 {
 		return fmt.Errorf("%w: list takes at most one INDEX-SET", ErrUsage)
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}
@@ -103,7 +103,7 @@ func (o *out) setShow(ctx context.Context, dbFile string, args []string) error {
 	if fset.NArg() != 1 {
 		return fmt.Errorf("%w: list takes at most one INDEX-SET", ErrUsage)
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}
@@ -174,7 +174,7 @@ func (o *out) setIgnore(ctx context.Context, dbFile string, args []string, ignor
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}
@@ -211,7 +211,7 @@ func (o *out) setFields(ctx context.Context, dbFile string, args []string) error
 	if *reset && fset.NArg() > 1 {
 		return fmt.Errorf("%w: -reset takes only a SET", ErrUsage)
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}

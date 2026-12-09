@@ -45,7 +45,8 @@ func ConfigSettings(c corpus.Config) (Settings, map[string]bool, error) {
 		}
 		norm, err := checkSetting(name, v)
 		if err != nil {
-			return Defaults(), nil, fmt.Errorf("%w: %s: server.%w", corpus.ErrConfig, c.File, err)
+			// not %w of err: ErrBadSetting is a mistake on the command line (exit 2)
+			return Defaults(), nil, fmt.Errorf("%w: %s: server.%s", corpus.ErrConfig, c.File, strings.TrimPrefix(err.Error(), ErrBadSetting.Error()+": "))
 		}
 		apply(&s, name, norm)
 		given[name] = true

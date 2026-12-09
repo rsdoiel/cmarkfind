@@ -33,7 +33,7 @@ func TestAnOldSpellingIsAnUnknownVerbNotAnAlias(t *testing.T) {
 		{"set", "list"}, {"set", "show", "x"}, {"set", "ignore", "x"}, {"set", "unignore", "x"}, {"set", "fields", "x"}, {"indexer", "add", "x"}, {"indexer", "discover", "x"},
 		{"search", "-tag", "a", "otter"}, {"search", "-pinned", "otter"},
 	} {
-		if r := do(t, append([]string{"-db", db}, args...)...); r.code != 2 {
+		if r := do(t, append([]string{onFile, db}, args...)...); r.code != 2 {
 			t.Errorf("%v: %+v, want exit 2", args, r)
 		}
 	}
@@ -42,32 +42,32 @@ func TestAnOldSpellingIsAnUnknownVerbNotAnAlias(t *testing.T) {
 func TestListShowsTheIndexSetsAndOneOfThem(t *testing.T) {
 	db := filled(t)
 	name := setNames(t, db)[0]
-	r := do(t, "-db", db, "list")
+	r := do(t, onFile, db, "list")
 	if r.code != 0 || !strings.Contains(r.out, name) || !strings.Contains(r.out, "3 pages") {
 		t.Errorf("list: %+v", r)
 	}
-	r = do(t, "-db", db, "list", name)
+	r = do(t, onFile, db, "list", name)
 	if r.code != 0 || !strings.Contains(r.out, "name "+name) || !strings.Contains(r.out, "index ") {
 		t.Errorf("list NAME: %+v", r)
 	}
-	if r := do(t, "-db", db, "list", "nowhere.example"); r.code != 66 {
+	if r := do(t, onFile, db, "list", "nowhere.example"); r.code != 66 {
 		t.Errorf("list of an unknown index set: %+v", r)
 	}
-	if r := do(t, "-db", db, "list", "a", "b"); r.code != 2 {
+	if r := do(t, onFile, db, "list", "a", "b"); r.code != 2 {
 		t.Errorf("list with two names: %+v", r)
 	}
 }
 
 func TestIndexerBuildReadsASourceAndDeleteRemovesTheIndexSet(t *testing.T) {
 	db := dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", localSite(t)); r.code != 0 || !strings.Contains(r.out, "added 3") {
+	if r := do(t, onFile, db, "indexer", "build", localSite(t)); r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Fatalf("build: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "build"); r.code != 2 || !strings.Contains(r.errOut, "indexer build takes a SOURCE") {
+	if r := do(t, onFile, db, "indexer", "build"); r.code != 2 || !strings.Contains(r.errOut, "indexer build takes a SOURCE") {
 		t.Errorf("build with no source: %+v", r)
 	}
 	name := setNames(t, db)[0]
-	if r := do(t, "-db", db, "indexer", "delete", name); r.code != 0 || !strings.Contains(r.out, "deleted 3") {
+	if r := do(t, onFile, db, "indexer", "delete", name); r.code != 0 || !strings.Contains(r.out, "deleted 3") {
 		t.Errorf("delete: %+v", r)
 	}
 	if len(setNames(t, db)) != 0 {
@@ -78,17 +78,17 @@ func TestIndexerBuildReadsASourceAndDeleteRemovesTheIndexSet(t *testing.T) {
 func TestIndexerReplaceABuiltIndexSetFromAWebSiteBuildsItAgain(t *testing.T) {
 	srv := webSite(t)
 	db := dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", srv.URL); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", srv.URL); r.code != 0 {
 		t.Fatalf("build: %+v", r)
 	}
 	name := setNames(t, db)[0]
-	if r := do(t, "-db", db, "indexer", "replace", name); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "replace", name); r.code != 0 {
 		t.Fatalf("replace: %+v", r)
 	}
 	if got := setNames(t, db); len(got) != 1 || got[0] != name {
 		t.Errorf("index sets after replace: %v", got)
 	}
-	if r := do(t, "-db", db, "search", "badgers"); r.code != 0 || !strings.Contains(r.out, "/a.md") {
+	if r := do(t, onFile, db, "search", "badgers"); r.code != 0 || !strings.Contains(r.out, "/a.md") {
 		t.Errorf("search after replace: %+v", r)
 	}
 }
@@ -96,7 +96,7 @@ func TestIndexerReplaceABuiltIndexSetFromAWebSiteBuildsItAgain(t *testing.T) {
 func TestIndexerReplaceAFolderBuiltIndexSetSaysItsSourceIsNotKept(t *testing.T) {
 	db := filled(t)
 	name := setNames(t, db)[0]
-	r := do(t, "-db", db, "indexer", "replace", name)
+	r := do(t, onFile, db, "indexer", "replace", name)
 	if r.code != 1 || !strings.Contains(r.errOut, "indexer delete") || !strings.Contains(r.errOut, "indexer build") {
 		t.Errorf("%+v", r)
 	}
@@ -107,10 +107,10 @@ func TestIndexerReplaceAFolderBuiltIndexSetSaysItsSourceIsNotKept(t *testing.T) 
 
 func TestIndexerReplaceUnknownAndMissingArguments(t *testing.T) {
 	db := filled(t)
-	if r := do(t, "-db", db, "indexer", "replace", "nowhere.example"); r.code != 66 {
+	if r := do(t, onFile, db, "indexer", "replace", "nowhere.example"); r.code != 66 {
 		t.Errorf("unknown: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "replace"); r.code != 2 {
+	if r := do(t, onFile, db, "indexer", "replace"); r.code != 2 {
 		t.Errorf("no argument: %+v", r)
 	}
 }
@@ -118,17 +118,17 @@ func TestIndexerReplaceUnknownAndMissingArguments(t *testing.T) {
 func TestIndexerReplaceADownloadedIndexSetFetchesTheNewGeneration(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "download", s.root()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "download", s.root()); r.code != 0 {
 		t.Fatalf("download: %+v", r)
 	}
 	s.set(buildPublished(t, 5))
-	if r := do(t, "-db", db, "indexer", "replace", s.setName()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "replace", s.setName()); r.code != 0 {
 		t.Fatalf("replace: %+v", r)
 	}
 	if src := sourceOf(t, db, s.setName()); src != "mirror" {
 		t.Errorf("the kind after replace is %q", src)
 	}
-	r := do(t, "-db", db, "list", "-json")
+	r := do(t, onFile, db, "list", "-json")
 	if !strings.Contains(r.out, s.setName()) {
 		t.Errorf("list: %s", r.out)
 	}
@@ -137,10 +137,10 @@ func TestIndexerReplaceADownloadedIndexSetFetchesTheNewGeneration(t *testing.T) 
 func TestIndexerReplaceAReferenceStaysAReference(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "reference", s.root()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "reference", s.root()); r.code != 0 {
 		t.Fatalf("reference: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "replace", s.setName()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "replace", s.setName()); r.code != 0 {
 		t.Fatalf("replace: %+v", r)
 	}
 	if src := sourceOf(t, db, s.setName()); src != "reference" {
@@ -151,11 +151,11 @@ func TestIndexerReplaceAReferenceStaysAReference(t *testing.T) {
 func TestIndexerReplaceOfAnUnreachableSiteKeepsTheIndexSet(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", "download", s.root()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "download", s.root()); r.code != 0 {
 		t.Fatalf("download: %+v", r)
 	}
 	s.set("") // the site stops publishing
-	if r := do(t, "-db", db, "indexer", "replace", s.setName()); r.code == 0 {
+	if r := do(t, onFile, db, "indexer", "replace", s.setName()); r.code == 0 {
 		t.Errorf("replace of an unreachable site succeeded: %+v", r)
 	}
 	if src := sourceOf(t, db, s.setName()); src != "mirror" {
@@ -174,7 +174,7 @@ func rebuild(t *testing.T, db string, args ...string) run {
 	}
 	gens := func() map[string]float64 {
 		out := map[string]float64{}
-		r := do(t, "-db", db, "list", "-json")
+		r := do(t, onFile, db, "list", "-json")
 		var v struct{ Sets []map[string]any }
 		json.Unmarshal([]byte(r.out), &v)
 		for _, x := range v.Sets {
@@ -192,7 +192,7 @@ func rebuild(t *testing.T, db string, args ...string) run {
 	}
 	built, unchanged := 0, 0
 	for _, n := range names {
-		if r := do(t, "-db", db, "indexer", "build", n); r.code != 0 {
+		if r := do(t, onFile, db, "indexer", "build", n); r.code != 0 {
 			return r
 		}
 	}
@@ -209,24 +209,24 @@ func rebuild(t *testing.T, db string, args ...string) run {
 
 func TestListSaysBuiltDownloadedAndReferencedAndJSONKeepsItsKeys(t *testing.T) {
 	db := filled(t)
-	if r := do(t, "-db", db, "list"); !strings.Contains(r.out, "built, 3 pages") || strings.Contains(r.out, "local") {
+	if r := do(t, onFile, db, "list"); !strings.Contains(r.out, "built, 3 pages") || strings.Contains(r.out, "local") {
 		t.Errorf("list: %q", r.out)
 	}
-	if r := do(t, "-db", db, "list", setNames(t, db)[0]); !strings.Contains(r.out, "source built\n") {
+	if r := do(t, onFile, db, "list", setNames(t, db)[0]); !strings.Contains(r.out, "source built\n") {
 		t.Errorf("list NAME: %q", r.out)
 	}
-	if r := do(t, "-db", db, "list", "-json"); !strings.Contains(r.out, `"source":"local"`) {
+	if r := do(t, onFile, db, "list", "-json"); !strings.Contains(r.out, `"source":"local"`) {
 		t.Errorf("list -json: %q", r.out)
 	}
 	s := publish(t, buildPublished(t, 1))
 	d2 := newDB(t)
-	do(t, "-db", d2, "indexer", "download", s.root())
-	if r := do(t, "-db", d2, "list"); !strings.Contains(r.out, "downloaded,") {
+	do(t, onFile, d2, "indexer", "download", s.root())
+	if r := do(t, onFile, d2, "list"); !strings.Contains(r.out, "downloaded,") {
 		t.Errorf("list of a download: %q", r.out)
 	}
 	d3 := newDB(t)
-	do(t, "-db", d3, "indexer", "reference", s.root())
-	if r := do(t, "-db", d3, "list"); !strings.Contains(r.out, "referenced,") {
+	do(t, onFile, d3, "indexer", "reference", s.root())
+	if r := do(t, onFile, d3, "list"); !strings.Contains(r.out, "referenced,") {
 		t.Errorf("list of a reference: %q", r.out)
 	}
 }
@@ -234,14 +234,14 @@ func TestListSaysBuiltDownloadedAndReferencedAndJSONKeepsItsKeys(t *testing.T) {
 func TestDiscoverIsATopLevelVerbThatChangesNothing(t *testing.T) {
 	s := publish(t, buildPublished(t, 7))
 	db := newDB(t)
-	r := do(t, "-db", db, "discover", "-json", s.root())
+	r := do(t, onFile, db, "discover", "-json", s.root())
 	if r.code != 0 || parseJSON(t, r.out)["generation"] != float64(7) {
 		t.Fatalf("%+v", r)
 	}
 	if _, err := os.Stat(db); err == nil {
 		t.Error("discover made a database")
 	}
-	if r := do(t, "-db", db, "discover"); r.code != 2 || !strings.Contains(r.errOut, "discover takes one") {
+	if r := do(t, onFile, db, "discover"); r.code != 2 || !strings.Contains(r.errOut, "discover takes one") {
 		t.Errorf("no argument: %+v", r)
 	}
 }

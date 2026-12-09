@@ -43,7 +43,7 @@ init
 : Write a starting configuration file, cmarkfind.yaml, in the directory the
   CMARKFIND_DIR variable names, else .cmarkfind in the working directory when
   there is one, else cmarkfind in the user's data directory. A file that is
-  there is left as it is. This version does not read the file yet. See
+  there is left as it is. See
   cmarkfind-init(7).
 
 indexer build [OPTIONS] SOURCE | FOLDER SITE-URL

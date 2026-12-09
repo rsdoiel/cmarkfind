@@ -29,7 +29,6 @@ func TestANewFileHasNoPageTables(t *testing.T) {
 // A file at schema 8 keeps its index sets and collections and loses the four
 // tables; the index folder it built is searched as it was.
 func TestAFileAtSchema8LosesItsPageTablesAndKeepsItsSets(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, path := open(t)
 	fill(t, db, site(t, threePages))
 	if _, err := db.FillCollection(t.Context(), "notes", t.TempDir(), tocLimits()); err != nil {

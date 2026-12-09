@@ -30,7 +30,7 @@ func addressesOf(t *testing.T, db string) []string {
 	t.Helper()
 	var out []string
 	for _, w := range []string{"otters", "badgers", "cranes"} {
-		r := do(t, "-db", db, "search", "-json", w)
+		r := do(t, onFile, db, "search", "-json", w)
 		hits, _ := parseJSON(t, r.out)["hits"].([]any)
 		for _, h := range hits {
 			out = append(out, h.(map[string]any)["address"].(string))
@@ -42,7 +42,7 @@ func addressesOf(t *testing.T, db string) []string {
 
 func TestSiteURLRewritesEveryAddressToTheGivenHost(t *testing.T) {
 	db := dbPath(t)
-	r := do(t, "-db", db, "indexer", "build", relativeSite(t), "https://example.org")
+	r := do(t, onFile, db, "indexer", "build", relativeSite(t), "https://example.org")
 	if r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Fatalf("%+v", r)
 	}
@@ -58,7 +58,7 @@ func TestSiteURLRewritesEveryAddressToTheGivenHost(t *testing.T) {
 
 func TestSiteURLPathIsAPrefix(t *testing.T) {
 	db := dbPath(t)
-	r := do(t, "-db", db, "indexer", "build", relativeSite(t), "https://example.org/blog/")
+	r := do(t, onFile, db, "indexer", "build", relativeSite(t), "https://example.org/blog/")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -75,7 +75,7 @@ func TestWithoutSiteURLAddressesAreStoredAsListedAndPlaceholdersWarn(t *testing.
 	os.WriteFile(filepath.Join(root, ".well-known", "toc.opml"), []byte(`<?xml version="1.0"?><opml version="2.0"><head/><body>`+
 		`<outline text="a" url="/a.md"/><outline text="b" url="/b/"/><outline text="c" url="/c.md"/></body></opml>`), 0o644)
 	db := dbPath(t)
-	r := do(t, "-db", db, "indexer", "build", root)
+	r := do(t, onFile, db, "indexer", "build", root)
 	if r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Fatalf("%+v", r)
 	}
@@ -85,7 +85,7 @@ func TestWithoutSiteURLAddressesAreStoredAsListedAndPlaceholdersWarn(t *testing.
 	if strings.Contains(r.out, "SITE-URL") {
 		t.Errorf("warning went to standard output: %q", r.out)
 	}
-	r = do(t, "-db", dbPath(t), "indexer", "build", "-json", root)
+	r = do(t, onFile, dbPath(t), "indexer", "build", "-json", root)
 	parseJSON(t, r.out)
 	if !strings.Contains(r.errOut, "SITE-URL") {
 		t.Errorf("json mode lost the warning: %q", r.errOut)
@@ -93,7 +93,7 @@ func TestWithoutSiteURLAddressesAreStoredAsListedAndPlaceholdersWarn(t *testing.
 }
 
 func TestAnAbsoluteOutlineDoesNotWarn(t *testing.T) {
-	r := do(t, "-db", dbPath(t), "indexer", "build", localSite(t))
+	r := do(t, onFile, dbPath(t), "indexer", "build", localSite(t))
 	if r.code != 0 || strings.Contains(r.errOut, "SITE-URL") {
 		t.Errorf("%+v", r)
 	}
@@ -101,8 +101,8 @@ func TestAnAbsoluteOutlineDoesNotWarn(t *testing.T) {
 
 func TestRefillingWithAnotherSiteURLMarksTheOldAddressesGone(t *testing.T) {
 	db, site := dbPath(t), relativeSite(t)
-	do(t, "-db", db, "indexer", "build", site, "https://one.example")
-	r := do(t, "-db", db, "indexer", "build", site, "https://two.example")
+	do(t, onFile, db, "indexer", "build", site, "https://one.example")
+	r := do(t, onFile, db, "indexer", "build", site, "https://two.example")
 	if r.code != 0 || !strings.Contains(r.out, "added 3") || !strings.Contains(r.out, "gone 3") {
 		t.Fatalf("%+v", r)
 	}
@@ -124,7 +124,7 @@ func TestSiteURLBadValuesAndRemoteSourcesAreUsageErrors(t *testing.T) {
 		{"indexer", "build", site, "https://example.org/#top"},
 		{"indexer", "build", srv.URL, "https://example.org"},
 	} {
-		args := append([]string{"-db", dbPath(t)}, c...)
+		args := append([]string{onFile, dbPath(t)}, c...)
 		r := do(t, args...)
 		if r.code != 2 || strings.Contains(r.errOut, "not defined") || !strings.Contains(r.errOut, "SITE-URL") {
 			t.Errorf("%v: code %d, want 2 from the SITE-URL argument itself (%q)", c[1:], r.code, r.errOut)

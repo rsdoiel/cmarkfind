@@ -25,10 +25,9 @@ var facetArgs = []string{`datePublished=date,facet,"Pub Date"`, "dateCreated=dat
 
 func datedSet(t *testing.T) (db, set string) {
 	t.Helper()
-	t.Setenv("CMARKFIND_INDEX", "")
 	root := hostSite(t, "f.example", datedPagesCLI)
 	db = dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", root); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", root); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
 	return db, root
@@ -45,11 +44,11 @@ func facetedSet(t *testing.T) (db, set string) {
 
 func TestAFacetIsOptInSoASetWithNoFacetsHasTheFlatList(t *testing.T) {
 	db, _ := datedSet(t)
-	r := do(t, "-db", db, "search", "compilers")
+	r := do(t, onFile, db, "search", "compilers")
 	if r.code != 0 || !strings.HasPrefix(r.out, "- [") || strings.Contains(r.out, "Facets") || strings.Contains(r.out, "Results") {
 		t.Errorf("the flat list:\n%s", r.out)
 	}
-	j := parseJSON(t, do(t, "-db", db, "search", "-json", "compilers").out)
+	j := parseJSON(t, do(t, onFile, db, "search", "-json", "compilers").out)
 	if f, ok := j["facets"].(map[string]any); !ok || len(f) != 0 {
 		t.Errorf("facets = %v", j["facets"])
 	}
@@ -57,7 +56,7 @@ func TestAFacetIsOptInSoASetWithNoFacetsHasTheFlatList(t *testing.T) {
 
 func TestTheMarkdownHasAFacetsListUnderLabelsBeforeAResultsList(t *testing.T) {
 	db, _ := facetedSet(t)
-	r := do(t, "-db", db, "search", "compilers")
+	r := do(t, onFile, db, "search", "compilers")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -103,7 +102,7 @@ var facetLink = regexp.MustCompile(`\[([^\]]+) \((\d+)\)\]\((\?q=[^)]*)\)`)
 // number of pages its label says.
 func TestEveryFacetLinkRunsAsAQueryAndFindsWhatItsLabelCounts(t *testing.T) {
 	db, _ := facetedSet(t)
-	r := do(t, "-db", db, "search", "compilers")
+	r := do(t, onFile, db, "search", "compilers")
 	links := facetLink.FindAllStringSubmatch(r.out, -1)
 	if len(links) != 8 {
 		t.Fatalf("%d facet links in:\n%s", len(links), r.out)
@@ -126,7 +125,7 @@ func TestEveryFacetLinkRunsAsAQueryAndFindsWhatItsLabelCounts(t *testing.T) {
 
 func TestSearchSetFacetLinksNameTheSet(t *testing.T) {
 	db, set := facetedSet(t)
-	r := do(t, "-db", db, "search-set", set, "compilers")
+	r := do(t, onFile, db, "search-set", set, "compilers")
 	links := facetLink.FindAllStringSubmatch(r.out, -1)
 	if r.code != 0 || len(links) == 0 {
 		t.Fatalf("%+v", r)
@@ -140,7 +139,7 @@ func TestSearchSetFacetLinksNameTheSet(t *testing.T) {
 
 func TestJSONHasEachFacetByFieldWithItsLabelAndValues(t *testing.T) {
 	db, _ := facetedSet(t)
-	j := parseJSON(t, do(t, "-db", db, "search", "-json", "compilers").out)
+	j := parseJSON(t, do(t, onFile, db, "search", "-json", "compilers").out)
 	facets, ok := j["facets"].(map[string]any)
 	if !ok || len(facets) != 4 {
 		t.Fatalf("facets = %v", j["facets"])
@@ -185,7 +184,7 @@ func TestDateQueriesNameTheDateField(t *testing.T) {
 
 func TestSetFieldsShowsTheLabelsAndSetShowListsTheFacets(t *testing.T) {
 	db, set := facetedSet(t)
-	r := do(t, "-db", db, "indexer", "fields", set)
+	r := do(t, onFile, db, "indexer", "fields", set)
 	out := strings.Join(strings.Fields(r.out), " ")
 	for _, want := range []string{`datepublished facet,date "Pub Date"`, `keywords facet,fielded "Topics"`, `author facet,fielded "author"`, `datecreated facet,date "dateCreated"`} {
 		if !strings.Contains(out, want) {
@@ -195,13 +194,13 @@ func TestSetFieldsShowsTheLabelsAndSetShowListsTheFacets(t *testing.T) {
 	if !strings.Contains(r.out, "title") || strings.Contains(r.out, `title built-in "`) {
 		t.Errorf("a field with no facet has no label:\n%s", r.out)
 	}
-	s := do(t, "-db", db, "list", set)
+	s := do(t, onFile, db, "list", set)
 	for _, want := range []string{"facets", "Pub Date (datepublished)", "Topics (keywords)"} {
 		if !strings.Contains(s.out, want) {
 			t.Errorf("set show lacks %q:\n%s", want, s.out)
 		}
 	}
-	j := parseJSON(t, do(t, "-db", db, "list", "-json", set).out)
+	j := parseJSON(t, do(t, onFile, db, "list", "-json", set).out)
 	fs, _ := j["facets"].([]any)
 	if len(fs) != 4 {
 		t.Fatalf("facets %v", j["facets"])
@@ -216,11 +215,11 @@ func TestSetFieldsShowsTheLabelsAndSetShowListsTheFacets(t *testing.T) {
 	if !found {
 		t.Errorf("facets %v", fs)
 	}
-	jf := parseJSON(t, do(t, "-db", db, "indexer", "fields", "-json", set).out)
+	jf := parseJSON(t, do(t, onFile, db, "indexer", "fields", "-json", set).out)
 	if fl, _ := jf["facets"].([]any); len(fl) != 4 {
 		t.Errorf("set fields -json facets %v", jf["facets"])
 	}
-	if no := parseJSON(t, do(t, "-db", db, "list", "-json", set).out); no["fields"] != "custom" {
+	if no := parseJSON(t, do(t, onFile, db, "list", "-json", set).out); no["fields"] != "custom" {
 		t.Errorf("fields = %v", no["fields"])
 	}
 }
@@ -228,7 +227,7 @@ func TestSetFieldsShowsTheLabelsAndSetShowListsTheFacets(t *testing.T) {
 func TestABadLabelIsExit2(t *testing.T) {
 	db, set := datedSet(t)
 	for _, bad := range []string{`author=fielded,Writers`, `author=facet,"Writers`, `author=facet,""`, `author=facet,A,B`} {
-		if r := do(t, "-db", db, "indexer", "fields", set, bad); r.code != 2 {
+		if r := do(t, onFile, db, "indexer", "fields", set, bad); r.code != 2 {
 			t.Errorf("%s: %+v", bad, r)
 		}
 	}

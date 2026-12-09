@@ -36,7 +36,7 @@ func TestEveryRegisteredVerbIsDispatched(t *testing.T) {
 		if name == "help" || name == "completion" {
 			continue
 		}
-		r := do(t, "-db", filepath.Join(t.TempDir(), "none.db"), name, "-nosuchflag")
+		r := do(t, onFile, filepath.Join(t.TempDir(), "none.db"), name, "-nosuchflag")
 		if r.code != 2 || strings.Contains(r.errOut, "unknown verb") {
 			t.Errorf("%s: exit %d, stderr %q (want a flag usage error from the verb itself)", name, r.code, r.errOut)
 		}
@@ -121,7 +121,7 @@ func TestReadingTheFlagsHasNoSideEffects(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 	t.Setenv("CMARKFIND_DB", filepath.Join(dir, "index.db"))
-	t.Setenv("CMARKFIND_INDEX", filepath.Join(dir, "index"))
+	indexDirIs(t, filepath.Join(dir, "index"))
 	for _, v := range verbSpecs() {
 		for _, name := range v.Paths() {
 			if _, err := verbFlags(name); err != nil {

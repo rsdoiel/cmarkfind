@@ -56,8 +56,9 @@ CREATE TABLE IF NOT EXISTS collections (name TEXT PRIMARY KEY, root TEXT NOT NUL
  * open the same file (WAL mode).
  */
 type DB struct {
-	sql  *sql.DB
-	path string
+	sql      *sql.DB
+	path     string
+	indexDir string // set by OpenConfig; "" is the folder beside the file
 
 	mu       sync.Mutex
 	warnings []string

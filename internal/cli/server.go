@@ -105,7 +105,7 @@ func (o *out) serverShow(ctx context.Context, dbFile string, args []string) erro
 	if fset.NArg() != 0 {
 		return fmt.Errorf("%w: server show takes no arguments", ErrUsage)
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}
@@ -119,11 +119,11 @@ func (o *out) serverShow(ctx context.Context, dbFile string, args []string) erro
 		for _, n := range server.SettingNames {
 			m[n] = map[string]any{"value": settingValue(n, s), "stored": stored[n]}
 		}
-		b, _ := json.Marshal(map[string]any{"index_file": map[string]any{"path": dbFile, "from": o.fileFrom}, "settings": m})
+		b, _ := json.Marshal(map[string]any{"index_file": map[string]any{"path": dbFile, "from": o.cfg.From}, "settings": m})
 		fmt.Fprintf(o.stdout, "%s\n", b)
 		return nil
 	}
-	fmt.Fprintf(o.stdout, "index file %s (from %s)\n", dbFile, o.fileFrom)
+	fmt.Fprintf(o.stdout, "index file %s (from %s)\n", dbFile, o.cfg.From)
 	for _, n := range server.SettingNames {
 		fmt.Fprintln(o.stdout, settingLine(n, s, stored))
 	}
@@ -138,7 +138,7 @@ func (o *out) serverSet(ctx context.Context, dbFile string, args []string) error
 	if fset.NArg() != 2 {
 		return fmt.Errorf("%w: server set takes a NAME and a VALUE (or default), one of %s", ErrUsage, strings.Join(server.SettingNames, ", "))
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}
@@ -187,7 +187,7 @@ func (o *out) serverRun(ctx context.Context, dbFile string, args []string, mode 
 	} else if fset.NArg() != 0 {
 		return fmt.Errorf("%w: server takes no arguments; server port N runs it on one port", ErrUsage)
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}

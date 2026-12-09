@@ -84,7 +84,6 @@ func filledDB(t *testing.T) *DB { return filledDBAt(t, site(t, threePages)) }
 // have the same set name.
 func filledDBAt(t *testing.T, root string) *DB {
 	t.Helper()
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	fill(t, db, root)
 	return db
@@ -135,7 +134,6 @@ func TestSearchingAnExtraSetWritesNothing(t *testing.T) {
 	ctx := context.Background()
 	_, ix := builtIndex(t, 1)
 	db, path := open(t)
-	t.Setenv("CMARKFIND_INDEX", "")
 	fill(t, db, site(t, threePages))
 	beforeIdx := treeHash(t, db.IndexDir())
 	_ = path

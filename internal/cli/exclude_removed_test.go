@@ -27,11 +27,11 @@ func TestNoHelpTopicOrReportMentionsExclusions(t *testing.T) {
 		}
 	}
 	db := filled(t)
-	r := do(t, "-db", db, "list")
+	r := do(t, onFile, db, "list")
 	if strings.Contains(r.out, "excluded") {
 		t.Errorf("list mentions exclusions: %q", r.out)
 	}
-	r = do(t, "-db", db, "list", "-json")
+	r = do(t, onFile, db, "list", "-json")
 	if strings.Contains(r.out, "excluded") {
 		t.Errorf("list JSON mentions exclusions: %q", r.out)
 	}

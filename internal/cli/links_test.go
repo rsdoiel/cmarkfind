@@ -103,12 +103,12 @@ func writeLinks(t *testing.T, path string, addrs ...string) {
 
 func buildLinks(t *testing.T, db, file string, more ...string) run {
 	t.Helper()
-	return do(t, append(append([]string{"-db", db, "indexer", "build", "-name", "bookmarks"}, more...), file)...)
+	return do(t, append(append([]string{onFile, db, "indexer", "build", "-name", "bookmarks"}, more...), file)...)
 }
 
 func found(t *testing.T, db, word, addr string) bool {
 	t.Helper()
-	r := do(t, "-db", db, "search-set", "bookmarks", word)
+	r := do(t, onFile, db, "search-set", "bookmarks", word)
 	return r.code == 0 && strings.Contains(r.out, "("+addr+")")
 }
 
@@ -154,7 +154,7 @@ Prose with <%[2]s/auto.md>, an image ![pic](%[1]s/pic.png), [mail](mailto:a@exam
 	if !found(t, db, "alpha", a.URL+"/one.md") || !found(t, db, "bravo", b.URL+"/two.md?x=1") {
 		t.Error("the pages are not found under their own addresses")
 	}
-	l := do(t, "-db", db, "list", "bookmarks")
+	l := do(t, onFile, db, "list", "bookmarks")
 	if l.code != 0 || !strings.Contains(l.out, "source built") || !strings.Contains(l.out, "root "+file) || !strings.Contains(l.out, "pages 4") {
 		t.Errorf("%+v", l)
 	}
@@ -327,7 +327,7 @@ func TestBuildFromADocumentRobotsAllowingNoneRemovesTheSet(t *testing.T) {
 	if r.code != 1 || !strings.Contains(r.errOut, "robots.txt allows none of the 2 links") || !strings.Contains(r.errOut, "removed") {
 		t.Fatalf("%+v", r)
 	}
-	if l := do(t, "-db", db, "list", "bookmarks"); l.code != 66 {
+	if l := do(t, onFile, db, "list", "bookmarks"); l.code != 66 {
 		t.Errorf("%+v", l)
 	}
 }
@@ -341,7 +341,7 @@ func TestADocumentWithNoLinksRemovesTheSetAndItsName(t *testing.T) {
 	if r := buildLinks(t, db, file); r.code != 0 || !strings.Contains(r.out, "gone 1,") || !strings.Contains(r.out, "the document has no http or https links") {
 		t.Fatalf("%+v", r)
 	}
-	if l := do(t, "-db", db, "list", "bookmarks"); l.code != 66 {
+	if l := do(t, onFile, db, "list", "bookmarks"); l.code != 66 {
 		t.Errorf("%+v", l)
 	}
 	if r := buildLinks(t, db, linkFile(t, a.URL+"/two.md")); r.code != 0 {
@@ -357,7 +357,7 @@ func TestTheNameOfADocumentSetBelongsToOneFile(t *testing.T) {
 	if r := buildLinks(t, db, second); r.code != 2 || !strings.Contains(r.errOut, first) {
 		t.Errorf("%+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "delete", "bookmarks"); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "delete", "bookmarks"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if r := buildLinks(t, db, second); r.code != 0 {
@@ -382,7 +382,7 @@ func TestReplaceReadsTheDocumentAgain(t *testing.T) {
 	buildLinks(t, db, file)
 	writeLinks(t, file, a.URL+"/one.md", a.URL+"/two.md")
 	a.forget()
-	r := do(t, "-db", db, "indexer", "replace", "bookmarks")
+	r := do(t, onFile, db, "indexer", "replace", "bookmarks")
 	if r.code != 0 || !strings.Contains(r.out, "added 1,") {
 		t.Fatalf("%+v", r)
 	}
@@ -390,7 +390,7 @@ func TestReplaceReadsTheDocumentAgain(t *testing.T) {
 		t.Errorf("asked %q", got)
 	}
 	os.Remove(file)
-	if r := do(t, "-db", db, "indexer", "replace", "bookmarks"); r.code != 66 {
+	if r := do(t, onFile, db, "indexer", "replace", "bookmarks"); r.code != 66 {
 		t.Errorf("missing file: %+v", r)
 	}
 	if !found(t, db, "alpha", a.URL+"/one.md") {
@@ -421,7 +421,7 @@ func TestBuildFromADocumentOptionsAndRefusals(t *testing.T) {
 	if r := buildLinks(t, dbPath(t), big); r.code != 65 || !strings.Contains(r.errOut, "8 MiB") {
 		t.Errorf("too big: %+v", r)
 	}
-	if r := do(t, "-db", dbPath(t), "indexer", "build", file); r.code != 2 || !strings.Contains(r.errOut, "-name") {
+	if r := do(t, onFile, dbPath(t), "indexer", "build", file); r.code != 2 || !strings.Contains(r.errOut, "-name") {
 		t.Errorf("a file without -name: %+v", r)
 	}
 }
@@ -479,16 +479,16 @@ func TestAPageThatAnswers406IsSkippedAndNeverDropsItsHost(t *testing.T) {
 func TestAPageInTwoSetsIsTwoHitsEachWithItsOwnSet(t *testing.T) {
 	srv := webSite(t)
 	db := dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", srv.URL); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", srv.URL); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	// the name sorts after the site's, and then before it, so that neither order hides a mislabel
 	for _, name := range []string{"zz-bookmarks", "bookmarks"} {
-		if r := do(t, "-db", db, "indexer", "build", "-name", name, linkFile(t, srv.URL+"/b.md")); r.code != 0 {
+		if r := do(t, onFile, db, "indexer", "build", "-name", name, linkFile(t, srv.URL+"/b.md")); r.code != 0 {
 			t.Fatalf("%+v", r)
 		}
 	}
-	j := parseJSON(t, do(t, "-db", db, "search", "-json", "badgers").out)
+	j := parseJSON(t, do(t, onFile, db, "search", "-json", "badgers").out)
 	got := map[string]int{}
 	for _, h := range j["hits"].([]any) {
 		m := h.(map[string]any)

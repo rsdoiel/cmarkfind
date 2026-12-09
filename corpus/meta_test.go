@@ -107,7 +107,6 @@ func TestAbstractIsTheDescriptionWhenThereIsNone(t *testing.T) {
 
 func fieldsSet(t *testing.T) (*DB, string) {
 	t.Helper()
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	root := hostFolder(t, "a.example", map[string]string{"a.md": "---\ndate: 2026-11-27\nauthor: Ann\n---\nalpha\n"})
 	fill(t, db, root)
@@ -217,7 +216,6 @@ func TestAChangedMappingRebuildsTheSetAndTheSameOneAgainDoesNot(t *testing.T) {
 // An unparsable date is warned about once per page and field and leaves the
 // page found by its text; nothing else changes.
 func TestAnUnparsableDateIsWarnedAboutAtBuildAndTheErrorIsNil(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	root := hostFolder(t, "a.example", map[string]string{
 		"good.md": "---\ndatePublished: 2026-11-27\n---\nzebra good\n",

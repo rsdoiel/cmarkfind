@@ -29,7 +29,7 @@ func TestAFillWarnsOnceThatAWordIsNowIndexedWithoutPositions(t *testing.T) {
 	}
 	db := dbPath(t)
 	root := bigSite(t)
-	r := do(t, "-db", db, "indexer", "build", root)
+	r := do(t, onFile, db, "indexer", "build", root)
 	if r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
@@ -41,7 +41,7 @@ func TestAFillWarnsOnceThatAWordIsNowIndexedWithoutPositions(t *testing.T) {
 	}
 	// a second fill that changes a page: same set, no warning
 	os.WriteFile(filepath.Join(root, "small.md"), []byte("# Small\n\nThe zebra and the badger.\n"), 0o644)
-	r = do(t, "-db", db, "indexer", "build", root)
+	r = do(t, onFile, db, "indexer", "build", root)
 	if r.code != 0 || strings.Contains(r.errOut, "without positions") {
 		t.Errorf("second fill: %+v", r)
 	}
@@ -52,15 +52,15 @@ func TestListNamesTheDocumentOnlyWordsOfASet(t *testing.T) {
 		t.Skip("builds a 2.4 MB entry")
 	}
 	db := dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", bigSite(t)); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", bigSite(t)); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
 	set := setNames(t, db)[0]
-	r := do(t, "-db", db, "list", set)
+	r := do(t, onFile, db, "list", set)
 	if r.code != 0 || !strings.Contains(r.out, "document-only 1") || !strings.Contains(r.out, "the") {
 		t.Errorf("list: %+v", r)
 	}
-	j := parseJSON(t, do(t, "-db", db, "list", "-json", set).out)
+	j := parseJSON(t, do(t, onFile, db, "list", "-json", set).out)
 	words, _ := j["document_only"].([]any)
 	if len(words) != 1 || words[0] != "the" {
 		t.Errorf("json document_only %v", j["document_only"])
@@ -72,15 +72,15 @@ func TestListOfASetNamesItsDocumentOnlyWords(t *testing.T) {
 		t.Skip("builds a 2.4 MB entry")
 	}
 	db := dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", bigSite(t)); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", bigSite(t)); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
-	r := do(t, "-db", db, "list", setNames(t, db)[0])
+	r := do(t, onFile, db, "list", setNames(t, db)[0])
 	if r.code != 0 || !strings.Contains(r.out, "document-only") || !strings.Contains(r.out, "the") {
 		t.Errorf("list: %+v", r)
 	}
 	// and a search works on it
-	r = do(t, "-db", db, "search", "the zebra")
+	r = do(t, onFile, db, "search", "the zebra")
 	if r.code != 0 || !strings.Contains(r.out, "small.md") || !strings.Contains(r.out, "big1.md") {
 		t.Errorf("search: %+v", r)
 	}
@@ -88,7 +88,7 @@ func TestListOfASetNamesItsDocumentOnlyWords(t *testing.T) {
 
 func TestAnIndexWithNoDocumentOnlyWordPrintsNoSuchLine(t *testing.T) {
 	db, set, _ := built(t)
-	if r := do(t, "-db", db, "list", set); strings.Contains(r.out, "document-only") {
+	if r := do(t, onFile, db, "list", set); strings.Contains(r.out, "document-only") {
 		t.Errorf("list: %q", r.out)
 	}
 }
@@ -102,14 +102,14 @@ func TestSearchThroughADocumentOnlyWordIsExact(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "apart.md"), []byte("# Apart\n\nA zebra stripes, and then the otter.\n"), 0o644)
 	os.WriteFile(filepath.Join(root, ".well-known", "toc.opml"), []byte(
 		`<opml version="2.0"><head/><body><outline text="big1" url="https://example.org/big1.md"/><outline text="big2" url="https://example.org/big2.md"/><outline text="big3" url="https://example.org/big3.md"/><outline text="big4" url="https://example.org/big4.md"/><outline text="small" url="https://example.org/small.md"/><outline text="apart" url="https://example.org/apart.md"/></body></opml>`), 0o644)
-	if r := do(t, "-db", db, "indexer", "build", root); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", root); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
-	r := do(t, "-db", db, "search", "-limit", "20", `"the zebra"`)
+	r := do(t, onFile, db, "search", "-limit", "20", `"the zebra"`)
 	if r.code != 0 || strings.Contains(r.out, "apart.md") || !strings.Contains(r.out, "small.md") || !strings.Contains(r.out, "big1.md") {
 		t.Errorf("phrase: %+v", r)
 	}
-	r = do(t, "-db", db, "search", "-limit", "20", `NOT "the zebra"`)
+	r = do(t, onFile, db, "search", "-limit", "20", `NOT "the zebra"`)
 	if r.code != 0 || !strings.Contains(r.out, "apart.md") || strings.Contains(r.out, "small.md") {
 		t.Errorf("not phrase: %+v", r)
 	}

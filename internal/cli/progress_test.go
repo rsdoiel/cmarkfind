@@ -165,26 +165,26 @@ func TestABuildWritesProgressOnStandardErrorOnly(t *testing.T) {
 	s.put("/a.md", "# A\n\notter\n")
 	line := "cmarkfind: 0 of 1 pages, 0 read, 1 left, last 200 " + s.setName() + "\n"
 	for _, args := range [][]string{{"indexer", "build", s.root()}, {"indexer", "build", "-json", s.root()}} {
-		r := do(t, append([]string{"-db", newDB(t)}, args...)...)
+		r := do(t, append([]string{onFile, newDB(t)}, args...)...)
 		if r.code != 0 || r.errOut != line || strings.Contains(r.out, "pages,") {
 			t.Errorf("%+v, want %q on standard error", r, line)
 		}
 	}
 	// a terminal gets the line, ended before the report; the report is the same
 	db := newDB(t)
-	do(t, "-db", db, "indexer", "build", s.root())
-	plain := do(t, "-db", db, "indexer", "build", s.root())
+	do(t, onFile, db, "indexer", "build", s.root())
+	plain := do(t, onFile, db, "indexer", "build", s.root())
 	was := isTerminal
 	isTerminal = func(io.Writer) bool { return true }
 	defer func() { isTerminal = was }()
 	for _, args := range [][]string{{"indexer", "build", s.root()}, {"indexer", "replace", s.setName()}} {
-		r := do(t, append([]string{"-db", db}, args...)...)
+		r := do(t, append([]string{onFile, db}, args...)...)
 		if r.code != plain.code || r.out != plain.out || !strings.HasPrefix(r.errOut, "\r") || !strings.HasSuffix(r.errOut, "\n") || !strings.Contains(screen(r.errOut), "1/1") {
 			t.Errorf("%v: %+v", args, r)
 		}
 	}
 	// a folder reports nothing
-	if r := do(t, "-db", newDB(t), "indexer", "build", localSite(t)); r.errOut != "" && strings.Contains(r.errOut, "\r") {
+	if r := do(t, onFile, newDB(t), "indexer", "build", localSite(t)); r.errOut != "" && strings.Contains(r.errOut, "\r") {
 		t.Errorf("%+v", r)
 	}
 }

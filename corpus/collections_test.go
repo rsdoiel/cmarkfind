@@ -65,7 +65,6 @@ func notesFolder(t *testing.T) string {
 }
 
 func TestFillCollectionStoresEachFileUnderItsAddressAndRecordsTheFolder(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	root := notesFolder(t)
@@ -113,7 +112,6 @@ func indexOf(s, sub string) int {
 }
 
 func TestCollectionFileMapsAnAddressToItsFileAndRefusesAnythingElse(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	root := notesFolder(t)
@@ -160,7 +158,6 @@ func TestCollectionFileMapsAnAddressToItsFileAndRefusesAnythingElse(t *testing.T
 }
 
 func TestForgetOfACollectionRemovesItsRowAndItsSet(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	db.FillCollection(ctx, "notes", notesFolder(t), toc.Limits{})

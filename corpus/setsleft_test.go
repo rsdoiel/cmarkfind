@@ -42,7 +42,6 @@ func generation(t *testing.T, dir string) uint64 {
 // of its bytes or its version makes the set's index out of date; nothing else
 // is rebuilt; storing the same value again changes nothing.
 func TestAChangedFieldMappingRebuildsThatSetAndNoOther(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	a := hostFolder(t, "a.example", map[string]string{"a.md": "# A\n\nalpha\n"})
@@ -81,7 +80,6 @@ func TestAChangedFieldMappingRebuildsThatSetAndNoOther(t *testing.T) {
 // shares first place with the best page of a large one. Pooled BM25 would put
 // every strong page of the large set above the small set's weak one.
 func TestFusionGivesASmallSetsBestPageAPlaceBesideTheLargeSetsBest(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	small := hostFolder(t, "a.example", map[string]string{
 		"weak.md": "# Notes\n\nAn otter was seen once in a very long wandering sentence about hills, fields, rivers, woods and weather.\n",
@@ -133,7 +131,6 @@ func searchLimit(t *testing.T, db *DB, q string, n int) *Results {
 // mirror, from Phase 7) is left out of the merge with one warning, never mixed;
 // searched alone it is an error (65). A local set is simply rebuilt.
 func TestASetWithAnAnalyzerThisProgramDoesNotReadIsLeftOutOfTheMergeWithAWarning(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	a := hostFolder(t, "a.example", map[string]string{"a.md": "# A\n\nzebra stripes\n"})

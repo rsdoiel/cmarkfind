@@ -21,7 +21,7 @@ import (
 var ErrIndex = errors.New("cannot write the index")
 
 // ErrIndexShared says the index folder belongs to another corpus: two corpora
-// given one CMARKFIND_INDEX would rebuild over each other on every search (exit
+// given one index_dir would rebuild over each other on every search (exit
 // class config, 78).
 var ErrIndexShared = errors.New("the index folder belongs to another index file")
 
@@ -91,17 +91,16 @@ func (d *DB) claimDir(ctx context.Context) error {
 		return fmt.Errorf("%w: %w", ErrIndex, err)
 	}
 	if strings.TrimSpace(string(have)) != id {
-		return fmt.Errorf("%w: %s; give this index file a folder of its own with CMARKFIND_INDEX", ErrIndexShared, dir)
+		return fmt.Errorf("%w: %s; give this index file a index_dir of its own in cmarkfind.yaml", ErrIndexShared, dir)
 	}
 	return nil
 }
 
-/** DefaultIndexDir returns where the index of a corpus lives when nothing
- * else says: the CMARKFIND_INDEX variable, else an index folder beside the
- * corpus file.
+/** DefaultIndexDir returns where the index of an index file lives when no
+ * configuration says: an index folder beside it.
  *
  * Parameters:
- *   dbFile (string) — the corpus file
+ *   dbFile (string) — the index file
  *
  * Returns:
  *   string — the directory
@@ -110,14 +109,12 @@ func (d *DB) claimDir(ctx context.Context) error {
  *   d := corpus.DefaultIndexDir("/home/me/.local/share/cmarkfind/index.db") // ".../cmarkfind/index"
  */
 func DefaultIndexDir(dbFile string) string {
-	if d := os.Getenv("CMARKFIND_INDEX"); d != "" {
-		return d
-	}
 	return filepath.Join(filepath.Dir(dbFile), "index")
 }
 
-/** IndexDir is the directory this corpus's index is kept in, as DefaultIndexDir
- * says for the corpus file it was opened from.
+/** IndexDir is the directory this index file's indexes are kept in: the one its
+ * configuration names when it was opened with OpenConfig, else the folder
+ * beside the file.
  *
  * Returns:
  *   string — the directory
@@ -125,7 +122,12 @@ func DefaultIndexDir(dbFile string) string {
  * Example:
  *   ix, err := index.Open(db.IndexDir())
  */
-func (d *DB) IndexDir() string { return DefaultIndexDir(d.path) }
+func (d *DB) IndexDir() string {
+	if d.indexDir != "" {
+		return d.indexDir
+	}
+	return DefaultIndexDir(d.path)
+}
 
 func pluralWords(n int) string {
 	if n == 1 {

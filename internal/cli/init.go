@@ -29,9 +29,6 @@ func (o *out) initVerb(_ context.Context, _ string, args []string) error {
 	if fset.NArg() != 0 {
 		return fmt.Errorf("%w: init takes no argument; CMARKFIND_DIR names another directory", ErrUsage)
 	}
-	if o.fileFrom == "-db" || o.fileFrom == "-dir" {
-		return fmt.Errorf("%w: init does not take %s; CMARKFIND_DIR names another directory", ErrUsage, o.fileFrom)
-	}
 	dir, _ := corpus.ConfigDir()
 	p, written, err := writeConfig(dir)
 	if err != nil {

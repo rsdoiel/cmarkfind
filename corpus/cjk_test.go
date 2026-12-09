@@ -18,7 +18,6 @@ var cjkPages = map[string]*string{
 }
 
 func TestAChineseOrJapanesePageIsFoundByACharacterOrAPhrase(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	fill(t, db, site(t, cjkPages))
 	for q, want := range map[string]string{
@@ -39,7 +38,6 @@ func TestAChineseOrJapanesePageIsFoundByACharacterOrAPhrase(t *testing.T) {
 }
 
 func TestAnIndexOfTheEarlierWordRuleIsRebuiltByABuildAndFindsChineseAndJapanese(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	root := site(t, cjkPages)
 	fill(t, db, root)

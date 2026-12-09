@@ -78,7 +78,7 @@ func Classify(err error) (int, string) {
 		return ExitOK, "ok"
 	case errors.Is(err, ErrUsage), errors.Is(err, corpus.ErrBadPrefix), errors.Is(err, corpus.ErrBadAddress), errors.Is(err, corpus.ErrAmbiguousSet), errors.Is(err, corpus.ErrBadCollectionName), errors.Is(err, corpus.ErrNotPublished), errors.Is(err, server.ErrBadSetting), errors.Is(err, corpus.ErrBadFieldMapping), errors.Is(err, corpus.ErrCollectionRoot), index.IsQueryLimit(err):
 		return ExitUsage, "usage"
-	case errors.Is(err, corpus.ErrIndexShared):
+	case errors.Is(err, corpus.ErrIndexShared), errors.Is(err, corpus.ErrConfig):
 		return ExitConfig, "config"
 	case errors.Is(err, fs.ErrPermission), errors.Is(err, errPermission):
 		return ExitNoPermission, "no_permission"

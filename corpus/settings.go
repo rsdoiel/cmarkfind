@@ -91,7 +91,7 @@ func (d *DB) checkOwner(ctx context.Context) error {
 		return err
 	}
 	if strings.TrimSpace(string(have)) != id {
-		return fmt.Errorf("%w: %s; give this index file a folder of its own with CMARKFIND_INDEX", ErrIndexShared, dir)
+		return fmt.Errorf("%w: %s; give this index file a index_dir of its own in cmarkfind.yaml", ErrIndexShared, dir)
 	}
 	return nil
 }

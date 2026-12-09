@@ -36,23 +36,23 @@ func TestAPageTooBigForTheIndexIsWarnedAboutAndTheCorpusStaysSearchable(t *testi
 		t.Skip("builds an index over a 2.2 million character page")
 	}
 	db, site := dbPath(t), hugeSite(t)
-	r := do(t, "-db", db, "indexer", "build", site)
+	r := do(t, onFile, db, "indexer", "build", site)
 	if r.code != 0 || !strings.Contains(r.out, "added 2") {
 		t.Fatalf("fill: %+v", r)
 	}
 	if !strings.Contains(r.errOut, "warning:") || !strings.Contains(r.errOut, "https://example.org/huge.md is not in the index") {
 		t.Errorf("fill's warning: %q", r.errOut)
 	}
-	r = do(t, "-db", db, "search", "badgers")
+	r = do(t, onFile, db, "search", "badgers")
 	if r.code != 0 || !strings.Contains(r.out, "https://example.org/small.md") {
 		t.Fatalf("search: %+v", r)
 	}
 	set := setNames(t, db)[0]
-	r = do(t, "-db", db, "list", set)
+	r = do(t, onFile, db, "list", set)
 	if r.code != 0 || !strings.Contains(r.out, "not indexed 1  https://example.org/huge.md") {
 		t.Errorf("list text: %+v", r)
 	}
-	j := parseJSON(t, do(t, "-db", db, "list", "-json", set).out)
+	j := parseJSON(t, do(t, onFile, db, "list", "-json", set).out)
 	ni, ok := j["not_indexed"].([]any)
 	if !ok || len(ni) != 1 || ni[0] != "https://example.org/huge.md" {
 		t.Errorf("list json not_indexed = %v", j["not_indexed"])
@@ -63,11 +63,11 @@ func TestAPageTooBigForTheIndexIsWarnedAboutAndTheCorpusStaysSearchable(t *testi
 func TestListOfASetWithNothingMissingHasNoNotIndexedLine(t *testing.T) {
 	db := filled(t)
 	set := setNames(t, db)[0]
-	r := do(t, "-db", db, "list", set)
+	r := do(t, onFile, db, "list", set)
 	if strings.Contains(r.out, "not indexed") || r.errOut != "" {
 		t.Errorf("%+v", r)
 	}
-	if j := parseJSON(t, do(t, "-db", db, "list", "-json", set).out); fmt.Sprint(j["not_indexed"]) != "[]" {
+	if j := parseJSON(t, do(t, onFile, db, "list", "-json", set).out); fmt.Sprint(j["not_indexed"]) != "[]" {
 		t.Errorf("not_indexed = %v", j["not_indexed"])
 	}
 }

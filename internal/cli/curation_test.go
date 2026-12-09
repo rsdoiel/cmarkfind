@@ -7,14 +7,14 @@ import (
 	"testing"
 )
 
-func searchCode(t *testing.T, db, q string) int { return do(t, "-db", db, "search", q).code }
+func searchCode(t *testing.T, db, q string) int { return do(t, onFile, db, "search", q).code }
 
 func TestForgetBySiteLeavesTheOtherSiteAndKeepsWhatWasFilledByTheSameName(t *testing.T) {
 	db := dbPath(t)
 	one, srv := localSite(t), webSite(t)
-	do(t, "-db", db, "indexer", "build", one)
-	do(t, "-db", db, "indexer", "build", srv.URL)
-	r := do(t, "-db", db, "indexer", "delete", one)
+	do(t, onFile, db, "indexer", "build", one)
+	do(t, onFile, db, "indexer", "build", srv.URL)
+	r := do(t, onFile, db, "indexer", "delete", one)
 	if r.code != 0 || !strings.Contains(r.out, "deleted 3") {
 		t.Fatalf("%+v", r)
 	}
@@ -25,7 +25,7 @@ func TestForgetBySiteLeavesTheOtherSiteAndKeepsWhatWasFilledByTheSameName(t *tes
 		t.Error("the other site was touched")
 	}
 	// the address form: the root and the outline name the same site
-	r = do(t, "-db", db, "indexer", "delete", srv.URL)
+	r = do(t, onFile, db, "indexer", "delete", srv.URL)
 	if r.code != 0 || !strings.Contains(r.out, "deleted 3") {
 		t.Errorf("by root address: %+v", r)
 	}
@@ -33,18 +33,18 @@ func TestForgetBySiteLeavesTheOtherSiteAndKeepsWhatWasFilledByTheSameName(t *tes
 
 func TestForgetDryRunDeletesNothingAndAllEmptiesTheCorpus(t *testing.T) {
 	db := filled(t)
-	r := do(t, "-db", db, "indexer", "delete", "-dry-run", "-all")
+	r := do(t, onFile, db, "indexer", "delete", "-dry-run", "-all")
 	if r.code != 0 || !strings.Contains(r.out, "would delete 3") {
 		t.Fatalf("%+v", r)
 	}
 	if searchCode(t, db, "badgers") != 0 {
 		t.Fatal("dry run deleted")
 	}
-	r = do(t, "-db", db, "indexer", "delete", "-all", "-json")
+	r = do(t, onFile, db, "indexer", "delete", "-all", "-json")
 	if j := parseJSON(t, r.out); r.code != 0 || j["deleted"] != float64(3) {
 		t.Errorf("%+v", r)
 	}
-	if st := parseJSON(t, do(t, "-db", db, "list", "-json").out); len(st["sets"].([]any)) != 0 {
+	if st := parseJSON(t, do(t, onFile, db, "list", "-json").out); len(st["sets"].([]any)) != 0 {
 		t.Errorf("list %v", st)
 	}
 }
@@ -57,11 +57,11 @@ func TestCurationExitCodes(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"forget nothing named", []string{"-db", db, "indexer", "delete"}, 2},
-		{"forget a site and -all", []string{"-db", db, "indexer", "delete", "-all", "x"}, 2},
-		{"forget two sites", []string{"-db", db, "indexer", "delete", "a", "b"}, 2},
-		{"forget a site that stored nothing", []string{"-db", db, "indexer", "delete", t.TempDir()}, 1},
-		{"forget missing corpus", []string{"-db", missing, "indexer", "delete", "-all"}, 66},
+		{"forget nothing named", []string{onFile, db, "indexer", "delete"}, 2},
+		{"forget a site and -all", []string{onFile, db, "indexer", "delete", "-all", "x"}, 2},
+		{"forget two sites", []string{onFile, db, "indexer", "delete", "a", "b"}, 2},
+		{"forget a site that stored nothing", []string{onFile, db, "indexer", "delete", t.TempDir()}, 1},
+		{"forget missing corpus", []string{onFile, missing, "indexer", "delete", "-all"}, 66},
 		{"help indexer-delete", []string{"help", "indexer-delete"}, 0},
 	}
 	for _, c := range cases {
@@ -79,7 +79,7 @@ func TestAVersion1CorpusIsUpgradedByTheNextCommand(t *testing.T) {
 	}
 	raw.Exec(`UPDATE meta SET value = '1' WHERE key = 'schema_version'`)
 	raw.Close()
-	if r := do(t, "-db", db, "search", "badgers"); r.code != 0 {
+	if r := do(t, onFile, db, "search", "badgers"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if _, err := os.Stat(db); err != nil || searchCode(t, db, "badgers") != 0 {

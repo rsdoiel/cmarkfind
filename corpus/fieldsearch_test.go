@@ -34,7 +34,6 @@ func hits(t *testing.T, db *DB, q string, opts SearchOptions) []string {
 }
 
 func TestFieldClausesFindPagesByTheirFrontMatterThroughTheCorpus(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	fill(t, db, hostFolder(t, "a.example", authorPages))
 	for q, want := range map[string][]string{
@@ -60,7 +59,6 @@ func TestFieldClausesFindPagesByTheirFrontMatterThroughTheCorpus(t *testing.T) {
 // A field no set maps is text: plain:gardens is the words plain and gardens,
 // which page d3 has (its title and its body).
 func TestAFieldNoSetMapsIsReadAsText(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	fill(t, db, hostFolder(t, "a.example", authorPages))
 	if got := hits(t, db, "plain:gardens", SearchOptions{}); !reflect.DeepEqual(got, []string{"d3.md"}) {
@@ -71,7 +69,6 @@ func TestAFieldNoSetMapsIsReadAsText(t *testing.T) {
 // A field mapped in one set and not in another matches nothing in the second;
 // the first is still searched. With `author=none` the second set reads it as text.
 func TestAFieldMappedInOneSetMatchesNothingInAnotherAndIsNotAnError(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	a := hostFolder(t, "a.example", authorPages)
@@ -102,7 +99,6 @@ func TestAFieldMappedInOneSetMatchesNothingInAnotherAndIsNotAnError(t *testing.T
 }
 
 func TestChangingTheMappingChangesWhatAFieldClauseFinds(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	a := hostFolder(t, "a.example", map[string]string{"t.md": "---\ntags: [alpha, beta]\n---\nbody words\n"})
@@ -122,7 +118,6 @@ func TestChangingTheMappingChangesWhatAFieldClauseFinds(t *testing.T) {
 // The text role puts a field's words into the description segment, so a plain
 // search finds the page by them.
 func TestTheTextRoleMakesAFieldsWordsPartOfThePlainSearch(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	a := hostFolder(t, "a.example", authorPages)
@@ -146,7 +141,6 @@ func TestTheTextRoleMakesAFieldsWordsPartOfThePlainSearch(t *testing.T) {
 // keywords and tags given as one comma string are several values; any other
 // field's string is one value.
 func TestAKeywordsCommaStringIsSeveralValuesAndAnAuthorStringIsOne(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	fill(t, db, hostFolder(t, "a.example", map[string]string{
 		"k.md": "---\nkeywords: \"static sites, markdown ,go\"\nauthor: \"Doiel, R. S.\"\n---\nbody\n",

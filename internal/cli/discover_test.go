@@ -21,7 +21,7 @@ func discSite(t *testing.T, dir string) *site {
 
 func TestDiscoverReportsWhatASiteOffersAndHowManyDocuments(t *testing.T) {
 	s := discSite(t, "")
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -43,7 +43,7 @@ func TestDiscoverReportsWhatASiteOffersAndHowManyDocuments(t *testing.T) {
 
 func TestDiscoverJSONHasTheSameFacts(t *testing.T) {
 	s := discSite(t, buildPublished(t, 7))
-	r := do(t, "-db", newDB(t), "discover", "-json", s.root())
+	r := do(t, onFile, newDB(t), "discover", "-json", s.root())
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -67,7 +67,7 @@ func TestDiscoverJSONHasTheSameFacts(t *testing.T) {
 func TestDiscoverOfASiteWithOnlyAnOutlineSucceedsWithNoIndex(t *testing.T) {
 	s := publish(t, "")
 	s.put("/.well-known/toc.opml", discOPML)
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 0 || !strings.Contains(r.out, "index none") || !strings.Contains(r.out, "documents 2 from toc.opml") {
 		t.Errorf("%+v", r)
 	}
@@ -75,7 +75,7 @@ func TestDiscoverOfASiteWithOnlyAnOutlineSucceedsWithNoIndex(t *testing.T) {
 
 func TestDiscoverOfASiteWithNothingIsStillExitOneWithTheOldWords(t *testing.T) {
 	s := publish(t, "")
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 1 || !strings.Contains(r.errOut, "no index is published") {
 		t.Errorf("%+v", r)
 	}
@@ -83,7 +83,7 @@ func TestDiscoverOfASiteWithNothingIsStillExitOneWithTheOldWords(t *testing.T) {
 
 func TestDiscoverOfAManifestAddressReportsOnlyTheIndex(t *testing.T) {
 	s := discSite(t, buildPublished(t, 2))
-	r := do(t, "-db", newDB(t), "discover", s.URL+"/cmarkfind/manifest.json")
+	r := do(t, onFile, newDB(t), "discover", s.URL+"/cmarkfind/manifest.json")
 	if r.code != 0 || !strings.Contains(r.out, "generation 2\n") || strings.Contains(r.out, "well-known") || strings.Contains(r.out, "sitemap") {
 		t.Errorf("%+v", r)
 	}

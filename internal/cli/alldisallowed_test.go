@@ -27,13 +27,13 @@ func privateSite(t *testing.T, robots string) *site {
 func TestDiscoverSaysABuildIsRefusedWhenEveryEntryIsDisallowed(t *testing.T) {
 	s := privateSite(t, noPrivate)
 	db := newDB(t)
-	r := do(t, "-db", db, "discover", s.root())
+	r := do(t, onFile, db, "discover", s.root())
 	if r.code != 1 {
 		t.Errorf("%+v", r)
 	}
 	want := "robots.txt disallows all 2 toc.opml entries"
 	lines(t, r.out, "toc.opml entries disallowed 2 of 2", "build refused: "+want)
-	j := parseJSON(t, do(t, "-db", db, "discover", "-json", s.root()).out)
+	j := parseJSON(t, do(t, onFile, db, "discover", "-json", s.root()).out)
 	rb, _ := j["robots"].(map[string]any)
 	if rb["build_refused"] != want || j["blocked"] != true {
 		t.Errorf("robots %v blocked %v", rb, j["blocked"])
@@ -44,7 +44,7 @@ func TestDiscoverWithAPublishedIndexRefusesTheBuildButExitsZero(t *testing.T) {
 	s := publish(t, buildPublished(t, 1))
 	s.put("/.well-known/toc.opml", privateOutline)
 	s.put("/robots.txt", noPrivate)
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 0 {
 		t.Errorf("%+v", r)
 	}
@@ -55,7 +55,7 @@ func TestDiscoverWithAPublishedIndexRefusesTheBuildButExitsZero(t *testing.T) {
 func TestDiscoverDoesNotRefuseWhenTheOutlineIncludesAnother(t *testing.T) {
 	s := privateSite(t, noPrivate)
 	s.put("/.well-known/toc.opml", `<opml version="2.0"><head/><body><outline text="a" url="/private/a.md"/><outline text="more" type="include" url="/more.opml"/></body></opml>`)
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 0 {
 		t.Errorf("%+v", r)
 	}
@@ -65,7 +65,7 @@ func TestDiscoverDoesNotRefuseWhenTheOutlineIncludesAnother(t *testing.T) {
 func TestAFirstBuildOfAFullyDisallowedSiteExitsOneAndMakesNoSet(t *testing.T) {
 	s := privateSite(t, noPrivate)
 	db := newDB(t)
-	r := do(t, "-db", db, "indexer", "build", s.root())
+	r := do(t, onFile, db, "indexer", "build", s.root())
 	if r.code != 1 || !strings.Contains(r.errOut, "robots.txt allows none of the 2 pages") || strings.Contains(r.errOut, "removed") {
 		t.Errorf("%+v", r)
 	}
@@ -82,7 +82,7 @@ func TestARebuildOfAFullyDisallowedSiteRemovesTheSetAndSaysSo(t *testing.T) {
 		t.Run(verb, func(t *testing.T) {
 			s := privateSite(t, "")
 			db := newDB(t)
-			if r := do(t, "-db", db, "indexer", "build", s.root()); r.code != 0 {
+			if r := do(t, onFile, db, "indexer", "build", s.root()); r.code != 0 {
 				t.Fatalf("%+v", r)
 			}
 			s.put("/robots.txt", noPrivate)
@@ -90,7 +90,7 @@ func TestARebuildOfAFullyDisallowedSiteRemovesTheSetAndSaysSo(t *testing.T) {
 			if verb == "replace" {
 				arg = s.setName()
 			}
-			r := do(t, "-db", db, "indexer", verb, arg)
+			r := do(t, onFile, db, "indexer", verb, arg)
 			if r.code != 1 || !strings.Contains(r.errOut, "robots.txt allows none of the 2 pages") || !strings.Contains(r.errOut, "the index set was removed") {
 				t.Errorf("%+v", r)
 			}
@@ -103,7 +103,7 @@ func TestARebuildOfAFullyDisallowedSiteRemovesTheSetAndSaysSo(t *testing.T) {
 
 func TestABuildWithOneAllowedPageStillSucceeds(t *testing.T) {
 	s := privateSite(t, "User-agent: *\nDisallow: /private/b.md\n")
-	r := do(t, "-db", newDB(t), "indexer", "build", s.root())
+	r := do(t, onFile, newDB(t), "indexer", "build", s.root())
 	if r.code != 0 {
 		t.Errorf("%+v", r)
 	}
@@ -113,7 +113,7 @@ func TestABuildWithOneAllowedPageStillSucceeds(t *testing.T) {
 func TestDiscoverDoesNotRefuseWhenAPageWithEntriesUnderItIsAllowed(t *testing.T) {
 	s := privateSite(t, noPrivate)
 	s.put("/.well-known/toc.opml", `<opml version="2.0"><head/><body><outline text="month" url="/month.md"><outline text="a" url="/private/a.md"/></outline></body></opml>`)
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 0 {
 		t.Errorf("%+v", r)
 	}

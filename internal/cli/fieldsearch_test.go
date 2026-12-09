@@ -16,10 +16,9 @@ var fieldPagesCLI = map[string]string{
 
 func fieldSet(t *testing.T) (db, set string) {
 	t.Helper()
-	t.Setenv("CMARKFIND_INDEX", "")
 	root := hostSite(t, "f.example", fieldPagesCLI)
 	db = dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", root); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", root); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
 	return db, root
@@ -27,7 +26,7 @@ func fieldSet(t *testing.T) (db, set string) {
 
 func addrs(t *testing.T, db string, args ...string) []string {
 	t.Helper()
-	r := do(t, append([]string{"-db", db, args[0], "-json", "-limit", "20"}, args[1:]...)...)
+	r := do(t, append([]string{onFile, db, args[0], "-json", "-limit", "20"}, args[1:]...)...)
 	if r.code != 0 && r.code != 1 {
 		t.Fatalf("%v: %+v", args, r)
 	}
@@ -76,10 +75,10 @@ func TestSearchAnswersFieldClausesFromTheFrontMatter(t *testing.T) {
 			t.Errorf("%q: %v, want %v", q, got, want)
 		}
 	}
-	if r := do(t, "-db", db, "search", "author:doiel"); r.code != 0 || !strings.Contains(r.out, "Oberon notes") {
+	if r := do(t, onFile, db, "search", "author:doiel"); r.code != 0 || !strings.Contains(r.out, "Oberon notes") {
 		t.Errorf("the plain output: %+v", r)
 	}
-	if r := do(t, "-db", db, "search", "author:nobody"); r.code != 1 {
+	if r := do(t, onFile, db, "search", "author:nobody"); r.code != 1 {
 		t.Errorf("no match: %+v", r)
 	}
 }
@@ -126,7 +125,7 @@ func TestTheTextRoleLetsAPlainSearchFindAnAuthor(t *testing.T) {
 func TestAFieldMappedInOneSetIsSearchedThereAndMatchesNothingInTheOther(t *testing.T) {
 	db, a := fieldSet(t)
 	b := hostSite(t, "g.example", map[string]string{"e1.md": "---\nauthor: Ann Elsewhere\n---\nann and compilers\n"})
-	if r := do(t, "-db", db, "indexer", "build", b); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", b); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	setFields(t, db, b, "author=none")
@@ -143,7 +142,7 @@ func TestAFieldMappedInOneSetIsSearchedThereAndMatchesNothingInTheOther(t *testi
 
 func TestVerifyAndValidateCoverFilterFiles(t *testing.T) {
 	db, set := fieldSet(t)
-	if r := do(t, "-db", db, "indexer", "validate", set); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "validate", set); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -153,7 +152,7 @@ func TestVerifyAndValidateCoverFilterFiles(t *testing.T) {
 // index again). The set is the first argument, or the last after -reset.
 func setFields(t *testing.T, db string, args ...string) run {
 	t.Helper()
-	r := do(t, append([]string{"-db", db, "indexer", "fields"}, args...)...)
+	r := do(t, append([]string{onFile, db, "indexer", "fields"}, args...)...)
 	if r.code != 0 {
 		return r
 	}
@@ -161,7 +160,7 @@ func setFields(t *testing.T, db string, args ...string) run {
 	if strings.HasPrefix(set, "-") {
 		set = args[len(args)-1]
 	}
-	if b := do(t, "-db", db, "indexer", "build", set); b.code != 0 {
+	if b := do(t, onFile, db, "indexer", "build", set); b.code != 0 {
 		t.Fatalf("indexer build %s: %+v", set, b)
 	}
 	return r

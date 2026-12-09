@@ -31,7 +31,64 @@ type Config struct {
 	IndexFile string // the index file
 	IndexDir  string // the directory of the indexes
 	Found     bool   // the file is there
+	From      string // why that directory, as ConfigDir says it; "" from ReadConfig
 	Server    map[string]string
+}
+
+// ErrNoConfig reports a configuration directory that was asked for, by
+// CMARKFIND_DIR or by being there as .cmarkfind, and has no cmarkfind.yaml. It
+// is fs.ErrNotExist too.
+var ErrNoConfig error = noConfig{}
+
+type noConfig struct{}
+
+func (noConfig) Error() string        { return "no configuration file" }
+func (noConfig) Is(target error) bool { return target == fs.ErrNotExist }
+
+/** LoadConfig returns the configuration in force: cmarkfind.yaml in ConfigDir.
+ * It is how cmarkfind and a program that shares its index sets find them. In
+ * the default directory a missing file means the defaults; anywhere else it is
+ * an error, so that a mistyped CMARKFIND_DIR makes no empty index. Nothing is
+ * created.
+ *
+ * Returns:
+ *   Config — the configuration, From saying why that directory
+ *   error  — ErrNoConfig, ErrConfig, or from reading the file
+ *
+ * Example:
+ *   c, err := corpus.LoadConfig()
+ *   if err == nil { db, err = corpus.OpenConfig(c) }
+ */
+func LoadConfig() (Config, error) {
+	dir, from := ConfigDir()
+	c, err := ReadConfig(dir)
+	c.From = from
+	if err == nil && !c.Found && from != "default" {
+		err = fmt.Errorf("%w: %s is not there (the directory is from %s); cmarkfind init writes it", ErrNoConfig, c.File, from)
+	}
+	return c, err
+}
+
+/** OpenConfig opens the index file a configuration names, as Open does, keeping
+ * its indexes in the configuration's index directory.
+ *
+ * Parameters:
+ *   c (Config) — the configuration, as LoadConfig returns it
+ *
+ * Returns:
+ *   *DB   — the index file
+ *   error — as Open
+ *
+ * Example:
+ *   db, err := corpus.OpenConfig(c)
+ */
+func OpenConfig(c Config) (*DB, error) {
+	db, err := Open(c.IndexFile)
+	if err != nil {
+		return nil, err
+	}
+	db.indexDir = c.IndexDir
+	return db, nil
 }
 
 /** ConfigDir returns the configuration directory and says why: the

@@ -35,7 +35,7 @@ func limited(t *testing.T, path string, status int, headers map[string]string) *
 
 func TestDiscoverReportsRateLimitHeaders(t *testing.T) {
 	s := limited(t, "/.well-known/toc.opml", 0, map[string]string{"X-RateLimit-Limit": "60", "RateLimit-Policy": "100;w=60\u0085"})
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -45,7 +45,7 @@ func TestDiscoverReportsRateLimitHeaders(t *testing.T) {
 		"rate limit X-RateLimit-Limit: 60"+from,
 	)
 	absentLines(t, r.out, notStated)
-	j := parseJSON(t, do(t, "-db", newDB(t), "discover", "-json", s.root()).out)
+	j := parseJSON(t, do(t, onFile, newDB(t), "discover", "-json", s.root()).out)
 	l, _ := j["rate_limits"].([]any)
 	if len(l) != 2 {
 		t.Fatalf("%v", j["rate_limits"])
@@ -58,9 +58,9 @@ func TestDiscoverReportsRateLimitHeaders(t *testing.T) {
 
 func TestDiscoverSaysRateLimitsAreNotStated(t *testing.T) {
 	s := limited(t, "/none", 0, nil)
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	lines(t, r.out, notStated)
-	j := parseJSON(t, do(t, "-db", newDB(t), "discover", "-json", s.root()).out)
+	j := parseJSON(t, do(t, onFile, newDB(t), "discover", "-json", s.root()).out)
 	if l, ok := j["rate_limits"].([]any); !ok || len(l) != 0 {
 		t.Errorf("%v", j["rate_limits"])
 	}
@@ -69,7 +69,7 @@ func TestDiscoverSaysRateLimitsAreNotStated(t *testing.T) {
 func TestDiscoverReportsTheAnswerThatStopsIt(t *testing.T) {
 	for _, status := range []int{429, 503} {
 		s := limited(t, "/.well-known/toc.opml", status, map[string]string{"X-RateLimit-Remaining": "0"})
-		r := do(t, "-db", newDB(t), "discover", s.root())
+		r := do(t, onFile, newDB(t), "discover", s.root())
 		if r.code != 69 || !strings.Contains(r.out, "rate limit X-RateLimit-Remaining: 0 (HTTP ") || !strings.Contains(r.out, "stopped; nothing more was asked") {
 			t.Errorf("%d: %+v", status, r)
 		}
@@ -81,7 +81,7 @@ func TestDiscoverReportsTheAnswerThatStopsIt(t *testing.T) {
 // message gives the wait, so the report does not say no limit was stated.
 func TestDiscoverDoesNotSayNothingIsStatedAfterALongRetryAfter(t *testing.T) {
 	s := limited(t, "/.well-known/toc.opml", 429, map[string]string{"Retry-After": "3600"})
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 69 || !strings.Contains(r.errOut, "asks to wait 1h0m0s") {
 		t.Fatalf("%+v", r)
 	}
@@ -92,9 +92,9 @@ func TestDiscoverDoesNotSayNothingIsStatedAfterALongRetryAfter(t *testing.T) {
 func TestDiscoverSaysNothingOfRateLimitsWhenItReadNoHeaders(t *testing.T) {
 	s := publish(t, "")
 	s.put("/robots.txt", "User-agent: *\nCrawl-delay: 60\n")
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	absentLines(t, r.out, "rate limit")
-	if j := parseJSON(t, do(t, "-db", newDB(t), "discover", "-json", s.root()).out); j["rate_limits"] != nil {
+	if j := parseJSON(t, do(t, onFile, newDB(t), "discover", "-json", s.root()).out); j["rate_limits"] != nil {
 		t.Errorf("%v", j["rate_limits"])
 	}
 }

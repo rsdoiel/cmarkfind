@@ -10,7 +10,6 @@ import (
 // at schema 7 that has them is upgraded in place by dropping those two tables
 // and nothing else.
 func TestSchema8DropsThePinsAndTagsTablesAndKeepsEverythingElse(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, path := open(t)
 	fill(t, db, site(t, threePages))
 	db.Close()

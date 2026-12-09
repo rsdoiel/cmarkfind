@@ -10,7 +10,6 @@ import (
 // every page, pin, tag and site row is kept, and the sets table is
 // there for the next fill to use.
 func TestAVersion5FileUpgradesInPlaceToSchema6KeepingEveryRow(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, path := open(t)
 	fill(t, db, site(t, threePages))
 	db.Close()

@@ -21,7 +21,6 @@ func TestAFillOfAVeryCommonWordIndexesItDocumentOnlyAndSaysSo(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a 2.4 MB entry")
 	}
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	root := site(t, map[string]*string{"big1.md": bigPage(), "big2.md": bigPage(), "big3.md": bigPage(), "big4.md": bigPage(), "small.md": s("# Small\n\nThe zebra and the otter.\n")})
 	fill(t, db, root)
@@ -68,7 +67,6 @@ func TestAFillOfAVeryCommonWordIndexesItDocumentOnlyAndSaysSo(t *testing.T) {
 }
 
 func TestACorpusWithNoVeryCommonWordIsSilent(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	fill(t, db, site(t, threePages))
 	if w := db.IndexWarnings(); len(w) != 0 {
@@ -83,7 +81,6 @@ func TestAPhraseThroughADocumentOnlyWordFindsOnlyThePagesThatHoldIt(t *testing.T
 	if testing.Short() {
 		t.Skip("builds a 2.4 MB entry")
 	}
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	fill(t, db, site(t, map[string]*string{
 		"big1.md": bigPage(), "big2.md": bigPage(), "big3.md": bigPage(), "big4.md": bigPage(),

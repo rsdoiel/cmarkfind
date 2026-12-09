@@ -20,8 +20,8 @@ func TestJSONIsGlobalAndStillAcceptedAfterTheVerb(t *testing.T) {
 		"help index":       {{"help"}, {"index"}},
 	} {
 		args := append(append([]string{}, c[0]...), c[1]...)
-		before := do(t, append([]string{"-db", db, "-json"}, args...)...)
-		after := do(t, append(append(append([]string{"-db", db}, c[0]...), "-json"), c[1]...)...)
+		before := do(t, append([]string{onFile, db, "-json"}, args...)...)
+		after := do(t, append(append(append([]string{onFile, db}, c[0]...), "-json"), c[1]...)...)
 		if before.code != after.code || before.out != after.out {
 			t.Errorf("%s: -json before and after the verb differ:\n before %+v\n after  %+v", name, before, after)
 		}

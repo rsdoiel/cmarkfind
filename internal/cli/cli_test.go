@@ -21,7 +21,7 @@ type run struct {
 func do(t *testing.T, args ...string) run {
 	t.Helper()
 	var o, e bytes.Buffer
-	code := Run(args, &o, &e)
+	code := Run(configured(t, args), &o, &e)
 	return run{code, o.String(), e.String()}
 }
 
@@ -50,7 +50,7 @@ func dbPath(t *testing.T) string { return filepath.Join(t.TempDir(), "sub", "ind
 func filled(t *testing.T) string {
 	t.Helper()
 	db := dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", localSite(t)); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", localSite(t)); r.code != 0 {
 		t.Fatalf("fill: %+v", r)
 	}
 	return db
@@ -93,15 +93,15 @@ func parseJSON(t *testing.T, s string) map[string]any {
 
 func TestFillALocalSiteThenAgainTheSecondIsAllUnchanged(t *testing.T) {
 	db, site := dbPath(t), localSite(t)
-	r := do(t, "-db", db, "indexer", "build", site)
+	r := do(t, onFile, db, "indexer", "build", site)
 	if r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Fatalf("%+v", r)
 	}
-	r = do(t, "-db", db, "indexer", "build", site)
+	r = do(t, onFile, db, "indexer", "build", site)
 	if r.code != 0 || !strings.Contains(r.out, "unchanged 3") || !strings.Contains(r.out, "added 0") {
 		t.Fatalf("second fill: %+v", r)
 	}
-	j := parseJSON(t, do(t, "-db", db, "indexer", "build", "-json", site).out)
+	j := parseJSON(t, do(t, onFile, db, "indexer", "build", "-json", site).out)
 	if j["unchanged"] != float64(3) || j["complete"] != true {
 		t.Errorf("json %v", j)
 	}
@@ -110,11 +110,11 @@ func TestFillALocalSiteThenAgainTheSecondIsAllUnchanged(t *testing.T) {
 func TestFillARemoteSiteByItsRootOrItsOutline(t *testing.T) {
 	srv := webSite(t)
 	db := dbPath(t)
-	r := do(t, "-db", db, "indexer", "build", srv.URL)
+	r := do(t, onFile, db, "indexer", "build", srv.URL)
 	if r.code != 0 || !strings.Contains(r.out, "added 3") {
 		t.Fatalf("by root: %+v", r)
 	}
-	r = do(t, "-db", db, "indexer", "build", srv.URL+"/.well-known/toc.opml")
+	r = do(t, onFile, db, "indexer", "build", srv.URL+"/.well-known/toc.opml")
 	if r.code != 0 || !strings.Contains(r.out, "unchanged 3") {
 		t.Fatalf("by outline: %+v", r)
 	}
@@ -123,39 +123,39 @@ func TestFillARemoteSiteByItsRootOrItsOutline(t *testing.T) {
 func TestFillWithAFailingPageFinishesThenExitsWithItsClass(t *testing.T) {
 	srv := webSite(t, "/b.md")
 	db := dbPath(t)
-	r := do(t, "-db", db, "indexer", "build", srv.URL)
+	r := do(t, onFile, db, "indexer", "build", srv.URL)
 	if r.code != 69 || !strings.Contains(r.out, "added 0") || !strings.Contains(r.out, "failed 1") {
 		t.Fatalf("%+v", r)
 	}
 	if !strings.HasPrefix(r.errOut, "cmarkfind: ") {
 		t.Errorf("stderr %q", r.errOut)
 	}
-	if s := do(t, "-db", db, "search", "badgers"); s.code != 1 {
+	if s := do(t, onFile, db, "search", "badgers"); s.code != 1 {
 		t.Errorf("a run with a failed page builds no index set: %+v", s)
 	}
 }
 
 func TestSearchPrintsHitsAndTheCountGoesToStandardError(t *testing.T) {
 	db := filled(t)
-	r := do(t, "-db", db, "search", "badgers")
+	r := do(t, onFile, db, "search", "badgers")
 	if r.code != 0 || !strings.Contains(r.out, "Badgers") || !strings.Contains(r.out, "https://example.org/b.md") || !strings.Contains(r.out, "own") {
 		t.Fatalf("%+v", r)
 	}
 	if strings.Contains(r.out, "searched") || !strings.Contains(r.errOut, "1 hit") || !strings.Contains(r.errOut, "searched 3") {
 		t.Errorf("count should be on stderr: out %q err %q", r.out, r.errOut)
 	}
-	r = do(t, "-db", db, "search", "-limit", "1", "the")
+	r = do(t, onFile, db, "search", "-limit", "1", "the")
 	if strings.Count(r.out, "https://example.org/") != 1 {
 		t.Errorf("limit: %q", r.out)
 	}
-	if r = do(t, "-db", db, "search", `"shallow`, "water"); r.code != 0 { // unbalanced quote is plain words, not an error
+	if r = do(t, onFile, db, "search", `"shallow`, "water"); r.code != 0 { // unbalanced quote is plain words, not an error
 		t.Errorf("%+v", r)
 	}
 }
 
 func TestSearchWithNoMatchExitsOneAndStaysValidJSON(t *testing.T) {
 	db := filled(t)
-	r := do(t, "-db", db, "search", "-json", "zebra")
+	r := do(t, onFile, db, "search", "-json", "zebra")
 	if r.code != 1 {
 		t.Fatalf("code %d", r.code)
 	}
@@ -163,7 +163,7 @@ func TestSearchWithNoMatchExitsOneAndStaysValidJSON(t *testing.T) {
 	if h, ok := j["hits"].([]any); !ok || len(h) != 0 || j["searched"] != float64(3) {
 		t.Errorf("json %v", j)
 	}
-	j = parseJSON(t, do(t, "-db", db, "search", "-json", "badgers").out)
+	j = parseJSON(t, do(t, onFile, db, "search", "-json", "badgers").out)
 	h := j["hits"].([]any)[0].(map[string]any)
 	if h["address"] != "https://example.org/b.md" || h["tier"] != "own" {
 		t.Errorf("hit %v", h)
@@ -186,22 +186,22 @@ func TestExitCodes(t *testing.T) {
 	}{
 		{"no verb", nil, 2},
 		{"unknown verb", []string{"frobnicate"}, 2},
-		{"unknown option", []string{"-db", good, "search", "-nope", "x"}, 2},
-		{"fill without source", []string{"-db", good, "indexer", "build"}, 2},
-		{"search without query", []string{"-db", good, "search"}, 2},
-		{"bad limit", []string{"-db", good, "search", "-limit", "x", "word"}, 2},
-		{"zero limit", []string{"-db", good, "search", "-limit", "0", "word"}, 2},
-		{"bad address", []string{"-db", good, "indexer", "build", "http://"}, 2},
-		{"list takes one set", []string{"-db", good, "list", "a", "b"}, 2},
-		{"search missing database", []string{"-db", filepath.Join(t.TempDir(), "none.db"), "search", "x"}, 66},
-		{"list missing database", []string{"-db", filepath.Join(t.TempDir(), "none.db"), "list"}, 66},
-		{"fill missing folder", []string{"-db", dbPath(t), "indexer", "build", filepath.Join(t.TempDir(), "nope")}, 66},
-		{"fill folder without outline", []string{"-db", dbPath(t), "indexer", "build", noOutline}, 66},
-		{"fill site with no outline", []string{"-db", dbPath(t), "indexer", "build", webSite(t).URL + "/nowhere/toc.opml"}, 66},
-		{"fill unreachable", []string{"-db", dbPath(t), "indexer", "build", dead.URL}, 69},
-		{"database that is not a corpus", []string{"-db", notDB, "search", "x"}, 65},
-		{"database cannot be created", []string{"-db", filepath.Join(blocker, "x", "c.db"), "indexer", "build", localSite(t)}, 73},
-		{"search finds nothing", []string{"-db", good, "search", "zebra"}, 1},
+		{"unknown option", []string{onFile, good, "search", "-nope", "x"}, 2},
+		{"fill without source", []string{onFile, good, "indexer", "build"}, 2},
+		{"search without query", []string{onFile, good, "search"}, 2},
+		{"bad limit", []string{onFile, good, "search", "-limit", "x", "word"}, 2},
+		{"zero limit", []string{onFile, good, "search", "-limit", "0", "word"}, 2},
+		{"bad address", []string{onFile, good, "indexer", "build", "http://"}, 2},
+		{"list takes one set", []string{onFile, good, "list", "a", "b"}, 2},
+		{"search missing database", []string{onFile, filepath.Join(t.TempDir(), "none.db"), "search", "x"}, 66},
+		{"list missing database", []string{onFile, filepath.Join(t.TempDir(), "none.db"), "list"}, 66},
+		{"fill missing folder", []string{onFile, dbPath(t), "indexer", "build", filepath.Join(t.TempDir(), "nope")}, 66},
+		{"fill folder without outline", []string{onFile, dbPath(t), "indexer", "build", noOutline}, 66},
+		{"fill site with no outline", []string{onFile, dbPath(t), "indexer", "build", webSite(t).URL + "/nowhere/toc.opml"}, 66},
+		{"fill unreachable", []string{onFile, dbPath(t), "indexer", "build", dead.URL}, 69},
+		{"database that is not a corpus", []string{onFile, notDB, "search", "x"}, 65},
+		{"database cannot be created", []string{onFile, filepath.Join(blocker, "x", "c.db"), "indexer", "build", localSite(t)}, 73},
+		{"search finds nothing", []string{onFile, good, "search", "zebra"}, 1},
 		{"help", []string{"-help"}, 0},
 		{"version", []string{"-version"}, 0},
 		{"license", []string{"-license"}, 0},
@@ -220,13 +220,13 @@ func TestANewerSchemaIsExit65(t *testing.T) {
 	if err := setSchema(db, "999"); err != nil {
 		t.Fatal(err)
 	}
-	if r := do(t, "-db", db, "list"); r.code != 65 {
+	if r := do(t, onFile, db, "list"); r.code != 65 {
 		t.Errorf("%+v", r)
 	}
 }
 
 func TestAFailureInJSONModeIsAlsoAJSONObjectOnStandardOutput(t *testing.T) {
-	r := do(t, "-db", filepath.Join(t.TempDir(), "none.db"), "search", "-json", "x")
+	r := do(t, onFile, filepath.Join(t.TempDir(), "none.db"), "search", "-json", "x")
 	if r.code != 66 {
 		t.Fatalf("%+v", r)
 	}
@@ -236,32 +236,6 @@ func TestAFailureInJSONModeIsAlsoAJSONObjectOnStandardOutput(t *testing.T) {
 	}
 	if !strings.HasPrefix(r.errOut, "cmarkfind: ") || strings.Count(r.errOut, "\n") != 1 {
 		t.Errorf("stderr %q", r.errOut)
-	}
-}
-
-func TestTheDatabaseIsFoundFromTheEnvironmentAndDashDBWins(t *testing.T) {
-	envDB := filepath.Join(t.TempDir(), "deep", "er", "env.db")
-	t.Setenv("CMARKFIND_DB", envDB)
-	if r := do(t, "indexer", "build", localSite(t)); r.code != 0 {
-		t.Fatalf("%+v", r)
-	}
-	if _, err := os.Stat(envDB); err != nil {
-		t.Fatalf("the environment's file was not made: %v", err)
-	}
-	other := dbPath(t)
-	do(t, "-db", other, "indexer", "build", localSite(t))
-	if j := parseJSON(t, do(t, "-db", other, "list", "-json").out); j["file"].(map[string]any)["path"] != other {
-		t.Errorf("-db did not win: %v", j["file"])
-	}
-}
-
-func TestTheDefaultIsInTheUserDataDirectory(t *testing.T) {
-	data := t.TempDir()
-	t.Setenv("CMARKFIND_DB", "")
-	t.Setenv("XDG_DATA_HOME", data)
-	t.Setenv("HOME", data) // for platforms that do not read XDG_DATA_HOME
-	if got := DefaultDB(); !strings.HasPrefix(got, data) || filepath.Base(got) != "index.db" || filepath.Base(filepath.Dir(got)) != "cmarkfind" {
-		t.Errorf("DefaultDB() = %q", got)
 	}
 }
 
@@ -282,15 +256,20 @@ func TestTheBinaryExitsWithTheCodes(t *testing.T) {
 		return err.(*exec.ExitError).ExitCode()
 	}
 	db := filled(t)
+	useIndex(t, db, filepath.Join(filepath.Dir(db), "index")) // the program reads CMARKFIND_DIR
 	for args, want := range map[string]int{
-		"-version":                      0,
-		"frobnicate":                    2,
-		"-db " + db + " search zebra":   1,
-		"-db " + db + " search badgers": 0,
-		"-db /nonexistent/x.db list":    66,
+		"-version":       0,
+		"frobnicate":     2,
+		"search zebra":   1,
+		"search badgers": 0,
+		"-db x.db list":  2,
 	} {
 		if got := code(strings.Fields(args)...); got != want {
 			t.Errorf("%s: exit %d, want %d", args, got, want)
 		}
+	}
+	t.Setenv("CMARKFIND_DIR", "/nonexistent")
+	if got := code("list"); got != 66 {
+		t.Errorf("list of a directory that is not there: exit %d, want 66", got)
 	}
 }

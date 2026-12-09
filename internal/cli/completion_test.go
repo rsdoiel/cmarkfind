@@ -90,23 +90,6 @@ func TestCompletionScriptsCoverTheRegistry(t *testing.T) {
 	}
 }
 
-func TestTheFileFlagsAreRealValueFlags(t *testing.T) {
-	kinds := map[string]bool{}
-	for _, v := range verbSpecs() {
-		for _, path := range v.Paths() {
-			fl, _ := verbFlags(path)
-			for _, f := range fl {
-				kinds[f.Name] = f.Bool
-			}
-		}
-	}
-	for _, name := range completionFileFlags {
-		if isBool, ok := kinds[name]; name != "db" && name != "dir" && (!ok || isBool) {
-			t.Errorf("-%s is listed as a file flag but no verb has it as a value flag", name)
-		}
-	}
-}
-
 // bashReplies runs the generated function in a real bash with the words typed so
 // far (a trailing space means the word being completed is empty).
 func bashReplies(t *testing.T, scriptText, typed string) []string {
@@ -142,9 +125,9 @@ func bashReplies(t *testing.T, scriptText, typed string) []string {
 var completionCases = []struct{ typed, want string }{
 	{"", "completion discover help indexer init list search search-set server"},
 	{"in", "indexer init"},
-	{"-", "-db -dir -help -json -license -version"},
-	{"-db x.db se", "search search-set server"},
-	{"-db x.db ", "completion discover help indexer init list search search-set server"},
+	{"-", "-help -json -license -version"},
+	{"-json se", "search search-set server"},
+	{"-json ", "completion discover help indexer init list search search-set server"},
 	{"indexer build -m", "-max-pages"},
 	{"search -l", "-limit"},
 	{"search -", "-limit"},
@@ -166,16 +149,6 @@ func TestBashCompletesForReal(t *testing.T) {
 		if got != c.want {
 			t.Errorf("bash %q\n got %q\nwant %q", c.typed, got, c.want)
 		}
-	}
-}
-
-func TestBashCompletesFileNamesAfterTheFileFlags(t *testing.T) {
-	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.db"), nil, 0o644)
-	t.Chdir(dir)
-	got := bashReplies(t, script(t, "bash"), "-db ind")
-	if strings.Join(got, " ") != "index.db" {
-		t.Errorf("file completion after -db: %v", got)
 	}
 }
 

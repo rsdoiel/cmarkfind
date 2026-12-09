@@ -41,7 +41,6 @@ func tables(t *testing.T, path string) map[string]bool {
 }
 
 func TestANewCorpusHasNoFTS5TableAndTheFillWritesTheIndexBesideIt(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, path := open(t)
 	fill(t, db, site(t, threePages))
 	for n := range tables(t, path) {
@@ -61,10 +60,9 @@ func TestANewCorpusHasNoFTS5TableAndTheFillWritesTheIndexBesideIt(t *testing.T) 
 	}
 }
 
-func TestTheIndexDirectoryFollowsTheEnvironment(t *testing.T) {
+func TestTheIndexDirectoryFollowsTheConfiguration(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "elsewhere")
-	t.Setenv("CMARKFIND_INDEX", dir)
-	db, _ := open(t)
+	db := openIn(t, dir)
 	fill(t, db, site(t, threePages))
 	if _, err := os.Stat(filepath.Join(setDirOf(t, db), "manifest.json")); err != nil {
 		t.Error(err)
@@ -75,7 +73,6 @@ func TestTheIndexDirectoryFollowsTheEnvironment(t *testing.T) {
 }
 
 func TestAFillThatChangesPagesRaisesTheGenerationAndOneThatChangesNothingDoesNot(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	root := site(t, threePages)
 	fill(t, db, root)
@@ -102,7 +99,6 @@ func TestAFillThatChangesPagesRaisesTheGenerationAndOneThatChangesNothingDoesNot
 }
 
 func TestForgetKeepsTheIndexInStep(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	fill(t, db, site(t, threePages))
@@ -118,7 +114,6 @@ func TestForgetKeepsTheIndexInStep(t *testing.T) {
 }
 
 func TestABuildAgainRestoresAMissingIndex(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	root := site(t, threePages)
 	fill(t, db, root)
@@ -136,7 +131,6 @@ func TestABuildAgainRestoresAMissingIndex(t *testing.T) {
 }
 
 func TestAnIndexThatIsNotThisCorpusOnesIsNotServedAndABuildReplacesIt(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	root := site(t, threePages)
 	fill(t, db, root)
@@ -230,7 +224,6 @@ func TestAHitCarriesTheAnchorOfTheHeadingItsMatchIsUnder(t *testing.T) {
 // A fill and a search (or two programs) may both find the index missing and
 // build it at once. Neither may fail, and the result must be a sound index.
 func TestTwoBuildsAtOnceLeaveASoundIndexAndNeitherFails(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	fill(t, db, site(t, threePages))
 	ctx := context.Background()
@@ -261,9 +254,10 @@ func TestTwoBuildsAtOnceLeaveASoundIndexAndNeitherFails(t *testing.T) {
 // ---- one index folder, one corpus ----
 
 // openAt opens a second corpus file.
-func openAt(t *testing.T) *DB {
+// openIn opens a new index file whose configuration names dir for the indexes.
+func openIn(t *testing.T, dir string) *DB {
 	t.Helper()
-	db, err := Open(filepath.Join(t.TempDir(), "other.db"))
+	db, err := OpenConfig(Config{IndexFile: filepath.Join(t.TempDir(), "other.db"), IndexDir: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,13 +276,12 @@ func generationOf(t *testing.T, dir string) uint64 {
 
 func TestASecondCorpusIsRefusedAnIndexFolderTheFirstOwnsAndTheFirstIsLeftAlone(t *testing.T) {
 	shared := filepath.Join(t.TempDir(), "shared")
-	t.Setenv("CMARKFIND_INDEX", shared)
 	ctx := context.Background()
-	one, _ := open(t)
+	one := openIn(t, shared)
 	fill(t, one, site(t, threePages))
 	gen := generationOf(t, setDirOf(t, one))
 
-	two := openAt(t)
+	two := openIn(t, shared)
 	_, err := two.FillLocal(ctx, site(t, map[string]*string{"z.md": s("# Zebras\n\nstripes\n")}), tocLimits())
 	if !errors.Is(err, ErrIndexShared) {
 		t.Fatalf("fill into an owned folder: %v", err)
@@ -305,24 +298,22 @@ func TestASecondCorpusIsRefusedAnIndexFolderTheFirstOwnsAndTheFirstIsLeftAlone(t
 
 func TestAnIndexFolderWithNoOwnerIsAdoptedByTheFirstCorpusThatBuildsIt(t *testing.T) {
 	shared := filepath.Join(t.TempDir(), "old")
-	t.Setenv("CMARKFIND_INDEX", shared)
 	// an index from before folders had owners
 	if err := index.Build(shared, []index.Doc{{Address: "https://x.example/a.md", Title: "A", Body: "old"}}, index.BuildOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	db, _ := open(t)
+	db := openIn(t, shared)
 	fill(t, db, site(t, threePages))
 	if n := len(search(t, db, "otter").Hits); n != 1 {
 		t.Errorf("%d hits", n)
 	}
-	two := openAt(t)
+	two := openIn(t, shared)
 	if _, err := two.FillLocal(context.Background(), site(t, map[string]*string{"z.md": s("# Zebras\n\nstripes\n")}), tocLimits()); !errors.Is(err, ErrIndexShared) {
 		t.Errorf("the adopted folder should now be owned: %v", err)
 	}
 }
 
 func TestACopiedCorpusFileKeepsItsIndexFolder(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, path := open(t)
 	fill(t, db, site(t, threePages))
 	db.Close()
@@ -339,7 +330,6 @@ func TestACopiedCorpusFileKeepsItsIndexFolder(t *testing.T) {
 func tocLimits() toc.Limits { return toc.Limits{} }
 
 func TestAnIndexOfAnEarlierAnalyzerIsRebuiltByABuild(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	root := site(t, threePages)
 	fill(t, db, root)

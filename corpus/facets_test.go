@@ -37,7 +37,6 @@ func facetedFolder(t *testing.T, db *DB, host string, pages map[string]string) s
 
 // Each date field is queried under its own name; nothing picks "the" date.
 func TestEachDateFieldIsQueriedUnderItsOwnNameWithNoFacetNeeded(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	fill(t, db, hostFolder(t, "f.example", datedPages))
 	for q, want := range map[string][]string{
@@ -63,7 +62,6 @@ func TestEachDateFieldIsQueriedUnderItsOwnNameWithNoFacetNeeded(t *testing.T) {
 }
 
 func TestADateFieldOneSetNamesIsNotAFieldInAnotherSet(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	fill(t, db, hostFolder(t, "a.example", datedPages))
@@ -101,7 +99,6 @@ func values(f *FacetField) []string {
 
 // No set has a facet until it says so, whatever front matter its pages have.
 func TestThereAreNoFacetsUntilASetDefinesThem(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	fill(t, db, hostFolder(t, "f.example", datedPages))
 	r, err := db.SearchWith(context.Background(), "compilers", SearchOptions{Limit: 10})
@@ -111,7 +108,6 @@ func TestThereAreNoFacetsUntilASetDefinesThem(t *testing.T) {
 }
 
 func TestAResultHasTheFacetsASetDefinedCountedOverTheWholeResultNotThePageShown(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	facetedFolder(t, db, "f.example", datedPages)
 	r, err := db.SearchWith(context.Background(), "compilers", SearchOptions{Limit: 1}) // one hit shown, four found
@@ -145,7 +141,6 @@ func TestAResultHasTheFacetsASetDefinedCountedOverTheWholeResultNotThePageShown(
 // Following a facet is running its query: it finds exactly the pages that were
 // counted.
 func TestEveryFacetValuesQueryFindsExactlyTheCountedPages(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	facetedFolder(t, db, "f.example", datedPages)
 	r, _ := db.SearchWith(context.Background(), "compilers", SearchOptions{Limit: 20})
@@ -173,7 +168,6 @@ func TestEveryFacetValuesQueryFindsExactlyTheCountedPages(t *testing.T) {
 }
 
 func TestAFacetHasAtMostTwentyValuesAndAQuoteInAValueDoesNotBreakItsQuery(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	pages := map[string]string{}
 	for i := 1; i <= 25; i++ {
@@ -199,7 +193,6 @@ func TestAFacetHasAtMostTwentyValuesAndAQuoteInAValueDoesNotBreakItsQuery(t *tes
 
 // A facet counts the pages of the sets that define it.
 func TestFacetsAreSummedOverTheSetsThatDefineThemAndComeFromTheOneSetSearchedAlone(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	a := facetedFolder(t, db, "a.example", datedPages)
 	b := facetedFolder(t, db, "b.example", map[string]string{"q1.md": "---\nkeywords: [go, rust]\n---\ncompilers q\n", "q2.md": "---\nkeywords: [rust]\n---\ncompilers w\n"})
@@ -221,7 +214,6 @@ func TestFacetsAreSummedOverTheSetsThatDefineThemAndComeFromTheOneSetSearchedAlo
 }
 
 func TestThereAreNoFacetsWithoutValuesOrWithoutAQuery(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	ctx := context.Background()
 	facetedFolder(t, db, "f.example", datedPages)

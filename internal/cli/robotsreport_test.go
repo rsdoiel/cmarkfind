@@ -52,7 +52,7 @@ func absentLines(t *testing.T, out string, starts ...string) {
 
 func TestDiscoverReportsTheRulesAndTheOutlineEntriesTheyDisallow(t *testing.T) {
 	s := robotsSite(t, "User-agent: *\nCrawl-delay: 5\nDisallow: /private/\nDisallow: /tmp/\n")
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -68,7 +68,7 @@ func TestDiscoverReportsTheRulesAndTheOutlineEntriesTheyDisallow(t *testing.T) {
 
 func TestDiscoverSaysThereIsNoRobotsFile(t *testing.T) {
 	s := robotsSite(t, "")
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -83,10 +83,10 @@ func TestDiscoverShowsTwentyDisallowedPathsAndAllInJSON(t *testing.T) {
 	}
 	s := robotsSite(t, rules)
 	db := newDB(t)
-	r := do(t, "-db", db, "discover", s.root())
+	r := do(t, onFile, db, "discover", s.root())
 	lines(t, r.out, "robots.txt disallows /p19/", "robots.txt disallows 3 more paths")
 	absentLines(t, r.out, "robots.txt disallows /p20/")
-	j := parseJSON(t, do(t, "-db", db, "discover", "-json", s.root()).out)
+	j := parseJSON(t, do(t, onFile, db, "discover", "-json", s.root()).out)
 	rb, _ := j["robots"].(map[string]any)
 	if d, _ := rb["disallow"].([]any); len(d) != 23 {
 		t.Errorf("robots %v", j["robots"])
@@ -104,12 +104,12 @@ func TestDiscoverSaysWhyABuildWouldBeRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := robotsSite(t, c.rules)
 			db := newDB(t)
-			r := do(t, "-db", db, "discover", s.root())
+			r := do(t, onFile, db, "discover", s.root())
 			if r.code != 1 {
 				t.Errorf("%+v", r)
 			}
 			lines(t, r.out, "robots.txt found", c.want)
-			j := parseJSON(t, do(t, "-db", db, "discover", "-json", s.root()).out)
+			j := parseJSON(t, do(t, onFile, db, "discover", "-json", s.root()).out)
 			rb, _ := j["robots"].(map[string]any)
 			if got, _ := rb["build_refused"].(string); "build refused: "+got != c.want {
 				t.Errorf("robots %v", j["robots"])
@@ -122,10 +122,10 @@ func TestDiscoverWithRobotsOffReportsTheRulesAndSaysTheyAreNotObeyed(t *testing.
 	s := robotsSite(t, "User-agent: *\nCrawl-delay: 3600\nDisallow: /\n")
 	db := newDB(t)
 	createCorpus(t, db)
-	if r := do(t, "-db", db, "indexer", "robots", "off"); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "robots", "off"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	r := do(t, "-db", db, "discover", s.root())
+	r := do(t, onFile, db, "discover", s.root())
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -138,7 +138,7 @@ func TestDiscoverWithRobotsOffReportsTheRulesAndSaysTheyAreNotObeyed(t *testing.
 		"well-known toc.opml found",
 	)
 	absentLines(t, r.out, "build refused")
-	j := parseJSON(t, do(t, "-db", db, "discover", "-json", s.root()).out)
+	j := parseJSON(t, do(t, onFile, db, "discover", "-json", s.root()).out)
 	rb, _ := j["robots"].(map[string]any)
 	if rb["obeyed"] != false || rb["found"] != true || rb["crawl_delay_seconds"] != float64(3600) || rb["toc_disallowed"] != float64(2) || rb["toc_entries"] != float64(3) {
 		t.Errorf("robots %v", rb)

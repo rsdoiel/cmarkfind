@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,30 +20,18 @@ import (
 	"github.com/rsdoiel/cmarkfind"
 	"github.com/rsdoiel/cmarkfind/corpus"
 	"github.com/rsdoiel/cmarkfind/internal/render"
+	"github.com/rsdoiel/cmarkfind/server"
 	"github.com/rsdoiel/markdownweb/fetch"
 	"github.com/rsdoiel/markdownweb/toc"
 )
 
 const appName = "cmarkfind"
 
-/** DefaultDB returns where the corpus lives when neither -db nor CMARKFIND_DB
- * names it: cmarkfind/index.db in the user's data directory
- * ($XDG_DATA_HOME or ~/.local/share on Linux, ~/Library/Application Support on
- * macOS, %LocalAppData% on Windows).
- *
- * Returns:
- *   string — the path
- *
- * Example:
- *   p := cli.DefaultDB() // "/home/me/.local/share/cmarkfind/index.db"
- */
-func DefaultDB() string { return corpus.DefaultPath() }
-
 // out carries where a verb writes and whether it is in JSON mode.
 type out struct {
 	stdout, stderr io.Writer
 	json           bool
-	fileFrom       string        // where the index file's path came from (corpus.Locate)
+	cfg            corpus.Config // the configuration, for the verbs that use the index
 	probing        bool          // verbFlags: stop at parse and keep the FlagSet
 	probed         *flag.FlagSet // the FlagSet parse was asked to read
 }
@@ -83,7 +72,6 @@ func Run(args []string, stdout, stderr io.Writer) int {
  */
 func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	o := &out{stdout: stdout, stderr: stderr}
-	var dbFlag, dirFlag string
 	help := func() {
 		fmt.Fprint(stdout, cmarkfind.FmtHelp(HelpText, appName, cmarkfind.Version, cmarkfind.ReleaseDate, cmarkfind.ReleaseHash))
 	}
@@ -111,34 +99,12 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer) in
 			o.json = b
 			args = args[1:]
 			continue
-		case "db":
-			args = args[1:]
-			if !hasVal {
-				if len(args) == 0 {
-					return o.fail(fmt.Errorf("%w: -db needs a file", ErrUsage))
-				}
-				val, args = args[0], args[1:]
-			}
-			dbFlag = val
-			continue
-		case "dir":
-			args = args[1:]
-			if !hasVal {
-				if len(args) == 0 {
-					return o.fail(fmt.Errorf("%w: -dir needs a directory", ErrUsage))
-				}
-				val, args = args[0], args[1:]
-			}
-			dirFlag = val
-			continue
 		}
 		return o.fail(fmt.Errorf("%w: unknown option %s", ErrUsage, args[0]))
 	}
 	if len(args) == 0 {
 		return o.fail(fmt.Errorf("%w: no verb (%s)", ErrUsage, verbList()))
 	}
-	dbFile, why := corpus.Locate(dbFlag, dirFlag)
-	o.fileFrom = why
 	verb, rest := args[0], args[1:]
 	switch verb {
 	case "help":
@@ -167,7 +133,14 @@ func RunContext(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return o.fail(fmt.Errorf("%w: there is no index verb; did you mean indexer (build, validate, list)?", ErrUsage))
 	}
 	if v, ok := findVerb(verb); ok && v.run != nil {
-		return o.fail(v.run(o, ctx, dbFile, rest))
+		if !v.noIndex {
+			if err := o.loadConfig(); err != nil {
+				// the verb has not read its options, so look for its -json here
+				o.json = o.json || slices.Contains(rest, "-json") || slices.Contains(rest, "--json")
+				return o.fail(err)
+			}
+		}
+		return o.fail(v.run(o, ctx, o.cfg.IndexFile, rest))
 	}
 	return o.fail(fmt.Errorf("%w: unknown verb %q (%s)", ErrUsage, verb, verbList()))
 }
@@ -207,12 +180,29 @@ func parse(fs *flag.FlagSet, args []string, o *out, j *bool) error {
 	return nil
 }
 
-// openExisting opens a corpus that must already exist.
-func openExisting(path string) (*corpus.DB, error) {
-	if _, err := os.Stat(path); err != nil {
-		return nil, fmt.Errorf("no index sets at %s: %w", path, err)
+// loadConfig reads the configuration in force and refuses the whole file when
+// any of it cannot be used, the server's settings included.
+func (o *out) loadConfig() error {
+	c, err := corpus.LoadConfig()
+	if err != nil {
+		return err
 	}
-	return corpus.Open(path)
+	if _, _, err := server.ConfigSettings(c); err != nil {
+		return err
+	}
+	o.cfg = c
+	return nil
+}
+
+// open opens the configuration's index file, making it when it is not there.
+func (o *out) open() (*corpus.DB, error) { return corpus.OpenConfig(o.cfg) }
+
+// openExisting opens an index file that must already exist.
+func (o *out) openExisting() (*corpus.DB, error) {
+	if _, err := os.Stat(o.cfg.IndexFile); err != nil {
+		return nil, fmt.Errorf("no index sets at %s: %w", o.cfg.IndexFile, err)
+	}
+	return o.open()
 }
 
 func (o *out) build(ctx context.Context, dbFile string, args []string) error {
@@ -275,8 +265,8 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 	}
 	// The default directory gets a configuration file when the build makes it.
 	newDefault := false
-	if o.fileFrom == "default" {
-		_, err := os.Stat(filepath.Dir(dbFile))
+	if o.cfg.From == "default" {
+		_, err := os.Stat(filepath.Dir(o.cfg.File))
 		newDefault = errors.Is(err, fs.ErrNotExist)
 	}
 	if err := os.MkdirAll(filepath.Dir(dbFile), 0o755); err != nil {
@@ -286,11 +276,11 @@ func (o *out) build(ctx context.Context, dbFile string, args []string) error {
 		return fmt.Errorf("%w: %v", ErrCantCreate, err)
 	}
 	if newDefault {
-		if _, _, err := writeConfig(filepath.Dir(dbFile)); err != nil {
+		if _, _, err := writeConfig(filepath.Dir(o.cfg.File)); err != nil {
 			return err
 		}
 	}
-	db, err := corpus.Open(dbFile)
+	db, err := o.open()
 	if err != nil {
 		if errors.Is(err, corpus.ErrSchema) || errors.Is(err, corpus.ErrLocked) || errors.Is(err, fs.ErrPermission) {
 			return err
@@ -451,7 +441,7 @@ func (o *out) runSearch(ctx context.Context, dbFile string, args []string, verb 
 	if len(rest) == 0 {
 		return fmt.Errorf("%w: %s needs a query", ErrUsage, verb)
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}
@@ -534,7 +524,7 @@ func (o *out) deleteSet(ctx context.Context, dbFile string, args []string) error
 	if (*all && fset.NArg() != 0) || (!*all && fset.NArg() != 1) {
 		return fmt.Errorf("%w: indexer delete takes one INDEX-SET, or -all", ErrUsage)
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}

@@ -16,7 +16,7 @@ func downloaded(t *testing.T, verb string) (*site, string) {
 	t.Helper()
 	s := publish(t, buildPublished(t, 1))
 	db := newDB(t)
-	if r := do(t, "-db", db, "indexer", verb, s.root()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", verb, s.root()); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	return s, db
@@ -48,7 +48,7 @@ func beside(t *testing.T, dir string) []string {
 func TestReplaceOfAnUnchangedDownloadAsksForTheManifestOnce(t *testing.T) {
 	s, db := downloaded(t, "download")
 	before := len(s.asked())
-	if r := do(t, "-db", db, "indexer", "replace", s.setName()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "replace", s.setName()); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if got := s.asked()[before:]; !slices.Equal(got, []string{"/robots.txt", "/cmarkfind/manifest.json"}) {
@@ -61,13 +61,13 @@ func TestReplaceRepairsADamagedDownloadWithOneFile(t *testing.T) {
 	f := indexFile(t, setIndexDir(t, db, s.setName()))
 	os.WriteFile(f, []byte("damaged"), 0o644)
 	before := len(s.asked())
-	if r := do(t, "-db", db, "indexer", "replace", s.setName()); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "replace", s.setName()); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	if got := s.asked()[before:]; len(got) != 3 || got[2] != "/cmarkfind/w/"+filepath.Base(f) {
 		t.Errorf("asked %q", got)
 	}
-	if r := do(t, "-db", db, "search", "tomatoes"); r.code != 0 {
+	if r := do(t, onFile, db, "search", "tomatoes"); r.code != 0 {
 		t.Errorf("%+v", r)
 	}
 }
@@ -83,20 +83,20 @@ func TestAFailedReplaceKeepsTheIndexSetAndDeleteRemovesWhatWasKept(t *testing.T)
 		} else {
 			s.put("/cmarkfind/manifest.json", "not a manifest")
 		}
-		if r := do(t, "-db", db, "indexer", "replace", s.setName()); r.code != 65 {
+		if r := do(t, onFile, db, "indexer", "replace", s.setName()); r.code != 65 {
 			t.Fatalf("%s: %+v", verb, r)
 		}
 		if got := sourceOf(t, db, s.setName()); got == "" {
 			t.Fatalf("%s: the index set was lost", verb)
 		}
-		r := do(t, "-db", db, "list", "-json")
+		r := do(t, onFile, db, "list", "-json")
 		if !strings.Contains(r.out, s.setName()) {
 			t.Errorf("%s: %s", verb, r.out)
 		}
 		if _, err := os.Stat(filepath.Join(dir, "source.json")); err != nil {
 			t.Errorf("%s: %v", verb, err)
 		}
-		if r := do(t, "-db", db, "indexer", "delete", s.setName()); r.code != 0 {
+		if r := do(t, onFile, db, "indexer", "delete", s.setName()); r.code != 0 {
 			t.Fatalf("%s: %+v", verb, r)
 		}
 		if left := beside(t, dir); len(left) != 0 {
@@ -110,15 +110,15 @@ func TestAReplaceOfANamedFolderThatIsGoneKeepsTheIndexSet(t *testing.T) {
 	os.MkdirAll(folder, 0o755)
 	os.WriteFile(filepath.Join(folder, "a.md"), []byte("# Otters\n\nThe otter swims.\n"), 0o644)
 	db := dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", "-name", "notes", folder); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", "-name", "notes", folder); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	name := setNames(t, db)[0]
 	os.Rename(folder, folder+".moved")
-	if r := do(t, "-db", db, "indexer", "replace", name); r.code == 0 {
+	if r := do(t, onFile, db, "indexer", "replace", name); r.code == 0 {
 		t.Fatalf("%+v", r)
 	}
-	if r := do(t, "-db", db, "search", "otter"); r.code != 0 {
+	if r := do(t, onFile, db, "search", "otter"); r.code != 0 {
 		t.Errorf("the index set was lost: %+v", r)
 	}
 }
@@ -126,7 +126,7 @@ func TestAReplaceOfANamedFolderThatIsGoneKeepsTheIndexSet(t *testing.T) {
 func TestReplaceBuildsADamagedWebSetAgain(t *testing.T) {
 	srv := webSite(t)
 	db := dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", srv.URL); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", srv.URL); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	name := setNames(t, db)[0]
@@ -134,10 +134,10 @@ func TestReplaceBuildsADamagedWebSetAgain(t *testing.T) {
 	for _, f := range m {
 		os.Remove(f)
 	}
-	if r := do(t, "-db", db, "indexer", "replace", name); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "replace", name); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	if r := do(t, "-db", db, "search", "badgers"); r.code != 0 {
+	if r := do(t, onFile, db, "search", "badgers"); r.code != 0 {
 		t.Errorf("%+v", r)
 	}
 }

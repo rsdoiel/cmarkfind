@@ -33,6 +33,7 @@ type flagInfo struct {
  *   Subverbs ([]string) — the words that may follow the verb (indexer)
  *   run                 — the verb itself
  *   static ([]flagInfo) — the flags of a verb that does not use a FlagSet (help)
+ *   noIndex (bool)      — the verb reads no configuration (init, completion)
  *
  * Example:
  *   for _, v := range verbSpecs() { fmt.Println(v.Name, v.Summary) }
@@ -42,6 +43,7 @@ type verbSpec struct {
 	Subverbs      []string
 	run           func(o *out, ctx context.Context, dbFile string, args []string) error
 	static        []flagInfo
+	noIndex       bool // the verb reads no configuration
 }
 
 // Paths are the names verbFlags understands for this verb: the verb, or each of
@@ -68,14 +70,14 @@ func (v verbSpec) Paths() []string {
  */
 func verbSpecs() []verbSpec {
 	specs := []verbSpec{
-		{Name: "init", run: (*out).initVerb},
+		{Name: "init", run: (*out).initVerb, noIndex: true},
 		{Name: "search", run: (*out).search},
 		{Name: "search-set", run: (*out).searchSet},
 		{Name: "list", run: (*out).list},
 		{Name: "discover", run: (*out).indexDiscover},
 		{Name: "indexer", Subverbs: []string{"build", "delete", "download", "reference", "replace", "refresh", "validate", "ignore", "unignore", "fields", "robots", "user-agent"}, run: (*out).indexer},
 		{Name: "server", Subverbs: []string{"port", "set", "show"}, run: (*out).serverVerb},
-		{Name: "completion", Subverbs: []string{"bash", "powershell", "install", "uninstall", "check"}, run: (*out).completion},
+		{Name: "completion", Subverbs: []string{"bash", "powershell", "install", "uninstall", "check"}, run: (*out).completion, noIndex: true},
 		{Name: "help", Summary: "show this page or one topic's page", static: []flagInfo{}},
 	}
 	for i := range specs {

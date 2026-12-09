@@ -11,19 +11,19 @@ import (
 
 func TestDeleteAllRemovesUnfinishedDownloadsAndSaysHowMany(t *testing.T) {
 	_, db, left := unfinished(t, func(s *site) string { return s.root() })
-	r := do(t, "-db", db, "indexer", "delete", "-all", "-dry-run")
+	r := do(t, onFile, db, "indexer", "delete", "-all", "-dry-run")
 	if r.code != 0 || r.out != "would delete 0 pages\nwould remove 1 unfinished download\n" || len(left()) != 1 {
 		t.Errorf("dry run: %+v, left %q", r, left())
 	}
-	r = do(t, "-db", db, "-json", "indexer", "delete", "-all", "-dry-run")
+	r = do(t, onFile, db, "-json", "indexer", "delete", "-all", "-dry-run")
 	if r.code != 0 || r.out != `{"deleted":0,"dry_run":true,"unfinished_downloads":1}`+"\n" {
 		t.Errorf("json: %+v", r)
 	}
-	r = do(t, "-db", db, "indexer", "delete", "-all")
+	r = do(t, onFile, db, "indexer", "delete", "-all")
 	if r.code != 0 || r.out != "deleted 0 pages\nremoved 1 unfinished download\n" || len(left()) != 0 {
 		t.Errorf("delete: %+v, left %q", r, left())
 	}
-	r = do(t, "-db", db, "indexer", "delete", "-all")
+	r = do(t, onFile, db, "indexer", "delete", "-all")
 	if r.code != 0 || r.out != "deleted 0 pages\n" {
 		t.Errorf("a second delete: %+v", r)
 	}
@@ -38,7 +38,7 @@ func TestDeleteAllLeavesOtherFoldersInTheIndexFolder(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if r := do(t, "-db", db, "indexer", "delete", "-all"); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "delete", "-all"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
 	for _, d := range others {
@@ -51,11 +51,9 @@ func TestDeleteAllLeavesOtherFoldersInTheIndexFolder(t *testing.T) {
 func TestDeleteAllLeavesTheDownloadsInAFolderAnotherIndexFileOwns(t *testing.T) {
 	_, _, left := unfinished(t, func(s *site) string { return s.root() })
 	held := left()
-	ix := os.Getenv("CMARKFIND_INDEX")
-	other := newDB(t) // clears CMARKFIND_INDEX, so set it again
-	t.Setenv("CMARKFIND_INDEX", ix)
+	other := newDB(t)
 	createCorpus(t, other)
-	r := do(t, "-db", other, "indexer", "delete", "-all")
+	r := do(t, onFile, other, "indexer", "delete", "-all")
 	if r.code != 0 || r.out != "deleted 0 pages\n" {
 		t.Errorf("%+v", r)
 	}

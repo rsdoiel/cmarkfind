@@ -13,20 +13,6 @@ import (
 	"github.com/rsdoiel/cmarkfind/index"
 )
 
-/** DefaultIndexDir returns where the index lives when no directory is named:
- * the CMARKFIND_INDEX variable, else an index folder beside the corpus file.
- *
- * Parameters:
- *   dbFile (string) — the corpus file in use
- *
- * Returns:
- *   string — the directory
- *
- * Example:
- *   d := cli.DefaultIndexDir("/home/me/.local/share/cmarkfind/index.db") // ".../cmarkfind/index"
- */
-func DefaultIndexDir(dbFile string) string { return corpus.DefaultIndexDir(dbFile) }
-
 func (o *out) indexer(ctx context.Context, dbFile string, args []string) error {
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		return fmt.Errorf("%w: indexer takes a verb (build, delete, download, reference, replace, refresh, validate, ignore, unignore, fields, robots, user-agent)", ErrUsage)
@@ -86,7 +72,7 @@ func (o *out) indexValidate(ctx context.Context, dbFile string, args []string) e
 	if err := parse(fset, args, o, j); err != nil {
 		return err
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}
@@ -144,7 +130,7 @@ func (o *out) fetchSetting(ctx context.Context, dbFile, name string, args []stri
 	if fset.NArg() > 1 {
 		return fmt.Errorf("%w: indexer %s takes at most one value", ErrUsage, name)
 	}
-	db, err := openExisting(dbFile)
+	db, err := o.openExisting()
 	if err != nil {
 		return err
 	}

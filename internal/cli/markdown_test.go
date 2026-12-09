@@ -12,8 +12,6 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	t.Setenv("CMARKFIND_DB", "")
-	t.Setenv("CMARKFIND_INDEX", "")
 }
 
 // ---- search output as Markdown ----
@@ -40,7 +38,7 @@ func markdownSite(t *testing.T) string {
 func TestSearchPrintsEachHitAsAMarkdownLink(t *testing.T) {
 	clearEnv(t)
 	db := filled(t)
-	r := do(t, "-db", db, "search", "badgers")
+	r := do(t, onFile, db, "search", "badgers")
 	if !strings.Contains(r.out, "- [Badgers](https://example.org/b.md)\n") {
 		t.Errorf("not a Markdown link:\n%s", r.out)
 	}
@@ -52,10 +50,10 @@ func TestSearchPrintsEachHitAsAMarkdownLink(t *testing.T) {
 func TestMarkdownLinkTextAndDestinationAreEscapedAndTerminalSafe(t *testing.T) {
 	clearEnv(t)
 	db := dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", markdownSite(t)); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", markdownSite(t)); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	r := do(t, "-db", db, "search", "zebra")
+	r := do(t, onFile, db, "search", "zebra")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -75,7 +73,7 @@ func TestMarkdownLinkTextAndDestinationAreEscapedAndTerminalSafe(t *testing.T) {
 func TestSearchJSONIsUnchangedByTheMarkdownOutput(t *testing.T) {
 	clearEnv(t)
 	db := filled(t)
-	j := parseJSON(t, do(t, "-db", db, "search", "-json", "badgers").out)
+	j := parseJSON(t, do(t, onFile, db, "search", "-json", "badgers").out)
 	h := j["hits"].([]any)[0].(map[string]any)
 	if h["address"] != "https://example.org/b.md" || !strings.Contains(fmt.Sprint(h["snippet"]), "[Badgers]") {
 		t.Errorf("%v", h)
@@ -85,7 +83,7 @@ func TestSearchJSONIsUnchangedByTheMarkdownOutput(t *testing.T) {
 func TestSearchIndexPrintsTheSameMarkdownLinks(t *testing.T) {
 	clearEnv(t)
 	db, _, _ := built(t)
-	r := do(t, "-db", db, "search", "badgers")
+	r := do(t, onFile, db, "search", "badgers")
 	if !strings.Contains(r.out, "- [Badgers](https://example.org/b.md)\n") {
 		t.Errorf("%s", r.out)
 	}
@@ -99,14 +97,14 @@ func TestSearchLinksTheHeadingTheMatchIsUnder(t *testing.T) {
 	os.WriteFile(filepath.Join(root, ".well-known", "toc.opml"),
 		[]byte(`<?xml version="1.0"?><opml version="2.0"><head/><body><outline text="w" url="https://example.org/w.md"/></body></opml>`), 0o644)
 	db := dbPath(t)
-	if r := do(t, "-db", db, "indexer", "build", root); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "build", root); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	r := do(t, "-db", db, "search", "crane")
+	r := do(t, onFile, db, "search", "crane")
 	if !strings.Contains(r.out, "(https://example.org/w.md#shallow-water)") {
 		t.Errorf("no fragment:\n%s", r.out)
 	}
-	j := parseJSON(t, do(t, "-db", db, "search", "-json", "crane").out)
+	j := parseJSON(t, do(t, onFile, db, "search", "-json", "crane").out)
 	h := j["hits"].([]any)[0].(map[string]any)
 	if h["anchor"] != "shallow-water" || h["address"] != "https://example.org/w.md" {
 		t.Errorf("%v", h)

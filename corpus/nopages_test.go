@@ -13,7 +13,6 @@ import (
 // DR-0022: a fill keeps nothing of a page; the index set is all that is left.
 func TestAFillStoresNoPagesAndTheSetIsSearchableAndCounted(t *testing.T) {
 	ctx := context.Background()
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, path := open(t)
 	fill(t, db, site(t, threePages))
 	w := newWebSite(t, remote(t))
@@ -51,7 +50,6 @@ func TestAFillStoresNoPagesAndTheSetIsSearchableAndCounted(t *testing.T) {
 
 // A run with a failed page leaves the index set as it was (DR-0022 item 2).
 func TestAFailedPageLeavesThePreviousIndexSetAsItWas(t *testing.T) {
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	w := newWebSite(t, remote(t))
 	fillRemote(t, db, w, fetch.Options{}, toc.Limits{})
@@ -72,7 +70,6 @@ func TestAFailedPageLeavesThePreviousIndexSetAsItWas(t *testing.T) {
 // Search never builds: a set whose index is gone is reported, not rebuilt.
 func TestASearchNeverRebuildsAMissingIndex(t *testing.T) {
 	ctx := context.Background()
-	t.Setenv("CMARKFIND_INDEX", "")
 	db, _ := open(t)
 	fill(t, db, site(t, threePages))
 	sets, _ := db.Sets(ctx)

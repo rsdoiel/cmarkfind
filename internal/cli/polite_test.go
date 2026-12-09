@@ -55,7 +55,7 @@ func TestDiscoverPausesSaysSoAndMakesNoIndexFile(t *testing.T) {
 	s.put("/.well-known/toc.opml", oneOutline)
 	db := filepath.Join(t.TempDir(), "none.db")
 	resetWaits()
-	r := do(t, "-db", db, "discover", s.root())
+	r := do(t, onFile, db, "discover", s.root())
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -74,7 +74,7 @@ func TestDiscoverBlockedByRobotsPrintsTheReportAndExits1(t *testing.T) {
 	s := publish(t, "")
 	s.put("/robots.txt", "User-agent: *\nDisallow: /\n")
 	s.put("/.well-known/toc.opml", oneOutline)
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 1 {
 		t.Fatalf("%+v", r)
 	}
@@ -92,7 +92,7 @@ func TestDiscoverBlockedByRobotsPrintsTheReportAndExits1(t *testing.T) {
 		t.Errorf("asked %q", got)
 	}
 
-	r = do(t, "-db", newDB(t), "discover", "-json", s.root())
+	r = do(t, onFile, newDB(t), "discover", "-json", s.root())
 	first, rest, _ := strings.Cut(r.out, "\n")
 	m := parseJSON(t, first)
 	if r.code != 1 || m["blocked"] != true || !strings.Contains(rest, `"code":1`) {
@@ -110,7 +110,7 @@ func TestDiscoverBlockedByRobotsPrintsTheReportAndExits1(t *testing.T) {
 func TestDiscoverWithACrawlDelayOverTheBoundReportsOnlyThat(t *testing.T) {
 	s := publish(t, "")
 	s.put("/robots.txt", "User-agent: *\nCrawl-delay: 3600\n")
-	r := do(t, "-db", newDB(t), "discover", s.root())
+	r := do(t, onFile, newDB(t), "discover", s.root())
 	if r.code != 1 {
 		t.Fatalf("%+v", r)
 	}
@@ -130,16 +130,16 @@ func TestDiscoverUsesTheStoredSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Close()
-	if r := do(t, "-db", db, "indexer", "user-agent", "me/1"); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "user-agent", "me/1"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	if r := do(t, "-db", db, "discover", s.root()); r.code != 1 {
+	if r := do(t, onFile, db, "discover", s.root()); r.code != 1 {
 		t.Errorf("the group of the stored user agent applies: %+v", r)
 	}
-	if r := do(t, "-db", db, "indexer", "robots", "off"); r.code != 0 {
+	if r := do(t, onFile, db, "indexer", "robots", "off"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	r := do(t, "-db", db, "discover", s.root())
+	r := do(t, onFile, db, "discover", s.root())
 	if r.code != 0 || !strings.Contains(r.errOut, "robots.txt is not obeyed (stored setting)") {
 		t.Errorf("%+v", r)
 	}
@@ -151,7 +151,7 @@ func TestDiscoverWarnsAboutAnUnreadableIndexFileAndUsesTheDefaults(t *testing.T)
 	s.put("/.well-known/toc.opml", oneOutline)
 	db := filepath.Join(t.TempDir(), "bad.db")
 	os.WriteFile(db, []byte(strings.Repeat("not a database ", 20)), 0o644)
-	r := do(t, "-db", db, "discover", s.root())
+	r := do(t, onFile, db, "discover", s.root())
 	if r.code != 0 || !strings.Contains(r.errOut, "cmarkfind: warning: cannot read the settings in "+db) {
 		t.Errorf("%+v", r)
 	}

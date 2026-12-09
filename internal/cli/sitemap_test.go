@@ -12,7 +12,7 @@ func TestDiscoverReportsSitemapProblemsAndAddressesOutsideTheFolder(t *testing.T
 	s := publish(t, "")
 	s.put("/robots.txt", "Sitemap: "+s.URL+"/sitemap.xml\nSitemap: "+s.URL+"/gone.xml\n")
 	s.put("/sitemap.xml", "<urlset><url><loc>"+s.URL+"/blog/a.md</loc></url><url><loc>"+s.URL+"/b.md</loc></url></urlset>")
-	r := do(t, "-db", newDB(t), "discover", s.URL+"/blog/")
+	r := do(t, onFile, newDB(t), "discover", s.URL+"/blog/")
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
@@ -25,7 +25,7 @@ func TestDiscoverReportsSitemapProblemsAndAddressesOutsideTheFolder(t *testing.T
 			t.Errorf("no line %q in\n%s", want, r.out)
 		}
 	}
-	r = do(t, "-db", newDB(t), "discover", "-json", s.URL+"/blog/")
+	r = do(t, onFile, newDB(t), "discover", "-json", s.URL+"/blog/")
 	maps, _ := parseJSON(t, r.out)["sitemaps"].([]any)
 	if len(maps) != 2 {
 		t.Fatalf("%s", r.out)
