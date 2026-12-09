@@ -3,7 +3,9 @@ package server
 import (
 	"encoding/xml"
 	"fmt"
+	"net"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -31,7 +33,7 @@ type osdDoc struct {
 // description answers /opensearch.xml: one document, for the Host asked for,
 // that names no corpus.
 func (s *Server) description(w http.ResponseWriter, r *http.Request) {
-	base := "http://" + r.Host
+	base := baseURL(r)
 	params := "?q={searchTerms}&count={count?}&startIndex={startIndex?}"
 	doc := osdDoc{
 		ShortName:   s.set.Title,
@@ -206,4 +208,44 @@ func statRows(s *Server, m map[string]any) [][2]string {
 		[2]string{"index sets", fmt.Sprint(c["sets"])}, [2]string{"pages", fmt.Sprint(c["pages"])},
 		[2]string{"built index sets", fmt.Sprint(c["local"])}, [2]string{"downloaded index sets", fmt.Sprint(c["mirror"])}, [2]string{"referenced index sets", fmt.Sprint(c["reference"])})
 	return rows
+}
+
+// ---- the address a client used ----------------------------------------------------------
+
+// forwardedHost matches a host name, an IPv4 address or a bracketed IPv6 address,
+// with an optional port: nothing that could end an XML attribute or add a path.
+var forwardedHost = regexp.MustCompile(`^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?)(:[0-9]{1,5})?$`)
+
+// firstListed is the first of a comma separated header value, trimmed: the
+// address the client first asked for when proxies were chained.
+func firstListed(v string) string {
+	first, _, _ := strings.Cut(v, ",")
+	return strings.TrimSpace(first)
+}
+
+// baseURL is the scheme and host a client used to reach the service. It is the
+// request's Host, unless the request came from this machine (a proxy here) and
+// carries a well-formed X-Forwarded-Host, and X-Forwarded-Proto of http or
+// https; a value that is not well formed is ignored, never repaired.
+func baseURL(r *http.Request) string {
+	host, scheme := r.Host, "http"
+	if peerIsLoopback(r) {
+		if h := firstListed(r.Header.Get("X-Forwarded-Host")); forwardedHost.MatchString(h) {
+			host = h
+			if p := strings.ToLower(firstListed(r.Header.Get("X-Forwarded-Proto"))); p == "https" {
+				scheme = "https"
+			}
+		}
+	}
+	return scheme + "://" + host
+}
+
+// peerIsLoopback is true when the request's connection came from this machine.
+func peerIsLoopback(r *http.Request) bool {
+	h, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }
