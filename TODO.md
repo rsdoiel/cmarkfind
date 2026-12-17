@@ -11,6 +11,15 @@
 
 - [x] The partitioned static index is the search engine (Phase 4 done 2026-11-27). Still to explore: a site publishing its own index for cmarkfind and cmarkbrowser to read (Phase 5 index sets).
 
+## Interactive Markdown web, after BonBon (exploration, 2026-12-17)
+
+Notes: `agents/projects/bonbon/notes/interactive-markdown-web-exploration-20261217.md` in the Laboratory workspace.
+
+- [ ] Build cmarkfind DR-0036 item 5: `cmarkfind server` serves `/.well-known/bonbon.json` (`urlSearch`) and `/.well-known/toc.opml`. Then try a search from an unmodified BonBon.
+- [ ] Explore searching a CMarkFind server from any page in the BonBon fork (a personal search address in `config.json`). Decide after using the item above.
+- [ ] Recheck DS-0001 and PL-0009 (the WASM search) against BonBon 0.6.64 before building: editing changed `index.js` and `main.js`.
+- [ ] Explore how a changed site could tell cmarkfind to build it again (`urlUpdateSocket` or a feed). Not looked at.
+
 ## Someday, Maybe
 
 - [ ] A web GUI to configure and manage a cmarkfind instance (sets, fill, curation, server settings).
